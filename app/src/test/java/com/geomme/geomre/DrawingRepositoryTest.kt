@@ -129,4 +129,41 @@ class DrawingRepositoryTest {
         assertTrue(threw)
         assertTrue(repository.list().isEmpty())
     }
+
+    @Test
+    fun archiveMovesDrawingToTrashAndRestoreBringsItBack() {
+        val repository = DrawingRepository(context)
+        val keep = repository.create("Keep")
+        val trashed = repository.create("Trashed")
+        repository.archive(trashed.id)
+
+        assertEquals(listOf(keep.id), repository.list().map { it.id })
+        assertTrue(repository.trash().none { it.id == keep.id })
+
+        val reopened = DrawingRepository(context)
+        assertEquals(listOf(trashed.id), reopened.trash().map { it.id })
+        assertNotNull(reopened.load(trashed.id))
+
+        reopened.restore(trashed.id)
+        assertEquals(2, reopened.list().size)
+        assertTrue(reopened.trash().isEmpty())
+    }
+
+    @Test
+    fun emptyTrashRemovesOnlyArchivedDrawings() {
+        val repository = DrawingRepository(context)
+        val active = repository.create("Active")
+        val first = repository.create("First")
+        val second = repository.create("Second")
+        repository.archive(first.id)
+        repository.archive(second.id)
+
+        val reopened = DrawingRepository(context)
+        assertEquals(2, reopened.emptyTrash())
+        assertEquals(listOf(active.id), reopened.list().map { it.id })
+        assertNull(reopened.load(first.id))
+        assertNull(reopened.load(second.id))
+        assertNotNull(reopened.load(active.id))
+        assertTrue(reopened.trash().isEmpty())
+    }
 }

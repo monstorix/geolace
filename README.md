@@ -9,7 +9,10 @@ This repository is a runnable baseline with a Material 3 UI. It compiles as a
 modern Android app (compileSdk 36) and reproduces the core drawing workflow:
 free-form polygons, circles, quarter/half circular arcs, selection/reordering,
 fill, erase, colour picking, palettes, undo/redo, and `.gmm`/SVG/PNG import and
-export. The home screen starts empty; the bundled chick sample is opened
+export. Drawings can be moved to a Trash view, restored with Undo, or
+permanently deleted/emptied from there. The About screen includes the original
+open-source licence entries (with MIT/Apache texts) and a local privacy page.
+The home screen starts empty; the bundled chick sample is opened
 read-only from its toolbar icon instead of being auto-seeded as a user drawing.
 The editor uses icon tool buttons and a colour sheet with All/None group
 filters and deduplicated swatches. Dark mode uses explicit Material 3 day/night
@@ -55,10 +58,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The baseline is verified by building the APK, by JVM unit tests of the codec,
-geometry, shape builder and exporters, and by 16 Robolectric tests (repository
-persistence, palette generation, PNG viewport output, the home/editor/sample
-Compose flows and the long-press camera-mode transition).
-`./gradlew :app:testDebugUnitTest` runs 38 tests in total. The four device
+geometry, shape builder and exporters, and by 20 Robolectric tests (repository
+persistence, palette generation, PNG viewport output, the home/editor/sample,
+trash and About flow tests and the long-press camera-mode transition).
+`./gradlew :app:testDebugUnitTest` runs 42 tests in total. The four device
 gesture tests in `app/src/androidTest/java/.../EditorGestureTest.kt` pass with
 `./gradlew :app:connectedDebugAndroidTest` on a physical device; the debug
 build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs resolve the
@@ -73,7 +76,8 @@ viewport PNG capture and `Pictures/Geomme` gallery save were verified on the sam
 device (a 2880×5566 PNG was saved under `Pictures/Geomme` and visible in
 MediaStore; captures larger than 8192 px or 24 MP are scaled down while keeping
 the viewport aspect ratio). The palette sheet, SAF/share and rotation still need
-a visual on-device pass.
+a visual on-device pass; the new trash and legal screens are covered by
+Robolectric Compose tests but were not visually checked on the device.
 
 ## Source layout
 
@@ -90,7 +94,7 @@ app/src/main/java/com/geomme/geomre/
   io/PngExporter.kt          # off-screen PNG export + 2x editor viewport capture
   io/GallerySaver.kt         # MediaStore / pre-Q public Pictures/Geomme capture
   render/ShapeRenderer.kt    # Compose Path / Bitmap drawing of shapes
-  data/DrawingRepository.kt  # local drawing files + JSON index, legacy seed cleanup
+  data/DrawingRepository.kt  # local drawing files + JSON index, trash/restore, legacy seed cleanup
   data/SampleDrawing.kt      # bundled chick sample loaded on demand
   ui/EditorController.kt     # editor state, undo/redo, tools, save logic
   ui/EditorScreen.kt         # canvas, gestures, toolbars, palette sheet
@@ -98,9 +102,11 @@ app/src/main/java/com/geomme/geomre/
   ui/SampleScreen.kt         # read-only pan/zoom view of the chick sample
   ui/TutorialsScreen.kt      # bundled tutorial videos in Material 3 cards
   ui/TutorialVideo.kt        # TextureView-backed tutorial player with poster frames
-  ui/AboutScreen.kt          # version, feature summary and credits
+  ui/AboutScreen.kt          # version, feature summary, credits and legal links
+  ui/TrashScreen.kt          # archived drawings: restore, delete, empty trash
+  ui/LegalScreens.kt         # open-source licence list/dialogs and privacy page
   ui/Theme.kt, ui/App.kt, ui/ShareUtils.kt
-app/src/main/res/raw/       # GMM sample and tutorial MP4s copied from the APK
+app/src/main/res/raw/       # GMM sample, tutorial MP4s and licence templates from the APK
 app/src/main/res/drawable-nodpi/  # poster frames extracted from the tutorial MP4s
 app/src/main/res/values*/themes.xml  # light/night platform themes; force-dark disabled
   app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter/Palettes JVM tests,
@@ -132,7 +138,8 @@ sample's eggshell/eye orientation on-device.
 1. Visually check the palette sheet on-device under both light and dark themes,
    plus SAF/share and rotation/state restoration.
 2. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
-   especially reorder/mode edge cases and gallery archive/trash.
+   especially reorder/mode edge cases and the remaining sharing/wallpaper
+   differences.
 3. Wire the instrumentation tests into CI.
 4. Add release signing/versioning and an adaptive launcher icon.
 

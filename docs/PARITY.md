@@ -48,8 +48,8 @@ no equivalent in this baseline.
 | `.gmm` v2 load/save with Gson and version migration (v0/v1 → v2) | `GmmCodec`; legacy vertices recovery, camera normalization, palette key compatibility | Done (unit tested) |
 | Sample `chick_tutorial.gmm` opens | Copied into `res/raw` and opened read-only from the home toolbar icon beside Tutorials; no longer auto-seeded into the gallery. A one-time migration deletes an untouched legacy auto-seed, keeping edited copies; test verifies 16 shapes / 9 arcs / 6 polygons / 1 circle | Done |
 | Import `.gmm` via `ACTION_VIEW` / OpenDocument | Exported launcher activity with VIEW filters and in-app OpenDocument picker | Done |
-| Rename/duplicate/delete drawing | Dialog rename, duplicate adds " copy", permanent delete | Done |
-| Archive/trash table and restore | Index-based `DrawingMeta` list; no archive/trash | Partial |
+| Rename/duplicate/delete drawing | Dialog rename, duplicate adds " copy", "Move to trash" with Undo snackbar; permanent delete only from Trash with confirmation | Done |
+| Archive/trash table and restore | Index-based archived flag; Trash screen lists archived drawings, restores with Undo, permanently deletes with confirmation, and Empty trash; covered by repository + Compose smoke tests | Done (confirmation replaces old pending-delete undo) |
 | Share `.gmm`/SVG/PNG via `file://` | FileProvider content URIs + share sheet; exports via SAF CreateDocument | Done (modern replacement) |
 | Export SVG | `SvgExporter` emits circle/polygon and arcs closed by a chord (circular segment), matching both the old GL fan fill and old SVG exporter | Done (unit tested, XML parsed) |
 | Export PNG | `PngExporter` renders artwork off-screen at 1600 px, aspect clamped `0.25..4`; camera-mode viewport capture is covered by the row above | Partial: standalone artwork export; editor-viewport capture is handled by the camera-mode row |
@@ -60,19 +60,19 @@ no equivalent in this baseline.
 | Old capability | GeommeRE | Status |
 | --- | --- | --- |
 | 9 tutorial entries (8 bundled MP4s: polygon, circle, zoom, segment, go-back/undo, edit-line, last-point/close, capture-screen; reorder shown as text) | `TutorialsScreen` plays bundled raw videos in a `TextureView` player (`TutorialVideo.kt`) with poster frames and original tutorial wording; play/pause verified on-device | Done |
-| Open-source licences / privacy policy WebView | Simple About screen with version only | Partial |
+| Open-source licences / privacy policy WebView | About screen links to local `LicensesScreen` (original four entries plus AndroidX/Compose/Kotlin, MIT/Apache text from raw templates) and `PrivacyScreen`; no WebView or network | Done (modern local replacement) |
 | Google Play Analytics + crash reporting, opt-out preference | Not ported (intentionally removed) | Not yet (privacy-driven) |
 | Set-as-wallpaper / notification share actions | Not ported | Not yet |
-| Toolbar colour setting / navigation drawer / trash bin UI | Material 3 top bar with icon actions, bottom icon tool dock and palette sheet; no drawer/trash | Partial |
+| Toolbar colour setting / navigation drawer / trash bin UI | Material 3 top bar with icon actions (including Trash), bottom icon tool dock and palette sheet; trash view implemented; toolbar colour setting and drawer not ported | Partial |
 | Material Design / tonal surfaces for gallery, tutorial and about screens | Material 3 expressive colour schemes, tonal cards, rounded sheets, icon-only tool controls; theme changes with day/night mode | Done (device-checked light/dark for gallery, editor chrome and sample) |
 
 ## Verified in this baseline
 
 - `./gradlew :app:assembleDebug` succeeds (debug APK ~17.2 MB).
-- `./gradlew :app:testDebugUnitTest` passes 38 tests:
+- `./gradlew :app:testDebugUnitTest` passes 42 tests:
   `GmmCodecTest` (5), `GeoMathTest` (7), `ShapeBuilderTest` (8), `SvgExporterTest` (2),
-  `PngExporterTest` (3, Robolectric), `DrawingRepositoryTest` (6, Robolectric),
-  `PalettesTest` (3, Robolectric), `MainActivitySmokeTest` (4, Robolectric + Compose UI).
+  `PngExporterTest` (3, Robolectric), `DrawingRepositoryTest` (8, Robolectric),
+  `PalettesTest` (3, Robolectric), `MainActivitySmokeTest` (6, Robolectric + Compose UI).
 - `./gradlew :app:connectedDebugAndroidTest` passes 4 device instrumentation tests
   (`EditorGestureTest`) on the physical device: closing a polygon by tapping its
   first point, dragging an arc endpoint into a `-2` semicircle, pinch-zoom
@@ -83,7 +83,9 @@ no equivalent in this baseline.
   toolbar icon actions, open the editor and check icon tools, open the palette
   sheet and exercise colour-group None/All filtering, open the read-only
   sample then return home, and enter/exit the long-press camera mode while
-  checking the capture FAB. `PngExporterTest` verifies a viewport capture keeps
+  checking the capture FAB. Two additional tests move a drawing to Trash,
+  restore it, trash and permanently delete it, and open the licence/privacy
+  pages from About. `PngExporterTest` verifies a viewport capture keeps
   the requested pixel dimensions and an oversized capture scales down while
   preserving aspect ratio. Repository tests cover no auto-seed, one-time legacy
   seed cleanup (untouched removed, edited kept), save/reload, duplicate,
@@ -105,6 +107,11 @@ no equivalent in this baseline.
   sweeps +180° and `flag < 0` −180°, matching `gl/e/a.java::b()`.
   `GeoMathTest.halfArcBulgeDirectionMatchesLegacyFlagSign` locks the
   eggshell/eye orientation; the corrected sample was rendered on-device.
+- P4 parity work added the original archive/trash flow: the index has an
+  `archived` flag, drawing cards move items to Trash with an Undo snackbar, and
+  `TrashScreen` supports restore-with-Undo, confirmed permanent delete and
+  confirmed Empty trash; About now links to local licence and privacy pages
+  using the bundled MIT/Apache templates.
 - Dark mode previously left the sample screen with inverted colours. The
   activity now resolves a genuine dark platform theme from
   `values-night/themes.xml`; `forceDarkAllowed=false` is set in both theme
@@ -143,7 +150,8 @@ no equivalent in this baseline.
   four gesture flows (polygon close, arc drag, pinch-zoom persistence, reorder
   entry/exit) were verified (the gestures by instrumentation tests). The palette
   sheet, SAF chooser, sharing and rotation remain unverified on-device; so do
-  other OEM force-dark engines.
+  other OEM force-dark engines. The Trash and legal screens are exercised by
+  Robolectric Compose tests but were not visually checked on the device.
 - Old-app compatibility of newly written `.gmm` files (GeommeRE → Geomme) has
   not been tested against a running old APK (the original cannot run on the
   modern target); the writer follows the observed Gson schema.

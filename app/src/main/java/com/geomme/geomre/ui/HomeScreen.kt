@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -41,6 +42,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,6 +93,7 @@ fun HomeScreen(
     openTutorials: () -> Unit,
     openSample: () -> Unit,
     openAbout: () -> Unit,
+    openTrash: () -> Unit,
     onChanged: () -> Unit
 ) {
     val context = LocalContext.current
@@ -95,7 +101,7 @@ fun HomeScreen(
     var items by remember { mutableStateOf<List<DrawingMeta>?>(null) }
     var renameTarget by remember { mutableStateOf<DrawingMeta?>(null) }
     var renameText by remember { mutableStateOf("") }
-    var deleteTarget by remember { mutableStateOf<DrawingMeta?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     fun reload() {
         scope.launch {
@@ -107,6 +113,24 @@ fun HomeScreen(
     }
 
     LaunchedEffect(refreshKey) { reload() }
+
+    fun moveToTrash(meta: DrawingMeta) {
+        scope.launch {
+            withContext(Dispatchers.IO) { repository.archive(meta.id) }
+            reload()
+            onChanged()
+            val result = snackbarHostState.showSnackbar(
+                message = "File moved to trash",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                withContext(Dispatchers.IO) { repository.restore(meta.id) }
+                reload()
+                onChanged()
+            }
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -143,6 +167,9 @@ fun HomeScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = openTrash) {
+                        Icon(Icons.Default.Delete, contentDescription = "Trash")
+                    }
                     IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
                         Icon(
                             painterResource(R.drawable.ic_folder),
@@ -164,6 +191,7 @@ fun HomeScreen(
                 }
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -231,7 +259,7 @@ fun HomeScreen(
                                     reload()
                                 }
                             },
-                            onDelete = { deleteTarget = meta }
+                            onDelete = { moveToTrash(meta) }
                         )
                     }
                 }
@@ -265,23 +293,6 @@ fun HomeScreen(
         )
     }
 
-    deleteTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete drawing?") },
-            text = { Text("\"${target.title}\" will be removed from this device.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteTarget = null
-                    scope.launch {
-                        withContext(Dispatchers.IO) { repository.delete(target.id) }
-                        reload()
-                    }
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
-        )
-    }
 }
 
 @Composable
@@ -376,7 +387,7 @@ private fun DrawingCard(
                         onClick = { menuOpen = false; onDuplicate() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete") },
+                        text = { Text("Move to trash") },
                         onClick = { menuOpen = false; onDelete() }
                     )
                 }

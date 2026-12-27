@@ -20,7 +20,8 @@ data class DrawingMeta(
     val id: String,
     val title: String,
     val createdAt: Long,
-    val editedAt: Long
+    val editedAt: Long,
+    val archived: Boolean = false
 )
 
 class DrawingRepository(private val context: Context) {
@@ -51,7 +52,8 @@ class DrawingRepository(private val context: Context) {
                             id = id,
                             title = o.get("title")?.asString ?: "Untitled",
                             createdAt = o.get("createdAt")?.asLong ?: System.currentTimeMillis(),
-                            editedAt = o.get("editedAt")?.asLong ?: System.currentTimeMillis()
+                            editedAt = o.get("editedAt")?.asLong ?: System.currentTimeMillis(),
+                            archived = o.get("archived")?.asBoolean ?: false
                         )
                     )
                 }
@@ -78,6 +80,7 @@ class DrawingRepository(private val context: Context) {
                 addProperty("title", m.title)
                 addProperty("createdAt", m.createdAt)
                 addProperty("editedAt", m.editedAt)
+                addProperty("archived", m.archived)
             })
         }
         val tmp = File(context.filesDir, "index.json.tmp")
@@ -89,7 +92,11 @@ class DrawingRepository(private val context: Context) {
     }
 
     fun list(): List<DrawingMeta> = synchronized(lock) {
-        ArrayList(loadIndexLocked()).sortedByDescending { it.editedAt }
+        ArrayList(loadIndexLocked()).filter { !it.archived }.sortedByDescending { it.editedAt }
+    }
+
+    fun trash(): List<DrawingMeta> = synchronized(lock) {
+        ArrayList(loadIndexLocked()).filter { it.archived }.sortedByDescending { it.editedAt }
     }
 
     fun load(id: String): DrawingFile? = synchronized(lock) {
@@ -174,6 +181,35 @@ class DrawingRepository(private val context: Context) {
         val list = loadIndexLocked()
         fileFor(id).delete()
         if (list.removeAll { it.id == id }) writeIndexLocked()
+    }
+
+    fun archive(id: String) = synchronized(lock) {
+        val list = loadIndexLocked()
+        val idx = list.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            list[idx] = list[idx].copy(archived = true)
+            writeIndexLocked()
+        }
+    }
+
+    fun restore(id: String) = synchronized(lock) {
+        val list = loadIndexLocked()
+        val idx = list.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            list[idx] = list[idx].copy(archived = false)
+            writeIndexLocked()
+        }
+    }
+
+    fun emptyTrash(): Int = synchronized(lock) {
+        val list = loadIndexLocked()
+        val trashed = list.filter { it.archived }
+        trashed.forEach { fileFor(it.id).delete() }
+        if (trashed.isNotEmpty()) {
+            list.removeAll { it.archived }
+            writeIndexLocked()
+        }
+        trashed.size
     }
 
     /**

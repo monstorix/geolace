@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
@@ -31,6 +32,13 @@ class MainActivitySmokeTest {
     private fun waitForText(text: String) {
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForTextPart(text: String) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(text, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -94,5 +102,63 @@ class MainActivitySmokeTest {
         waitForDescription("Draw")
         composeRule.onNodeWithContentDescription("Take screenshot").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Back").assertExists()
+    }
+
+    @Test
+    fun drawingsCanBeMovedToTrashRestoredAndDeleted() {
+        waitForText("A blank canvas awaits")
+        composeRule.onNodeWithText("New drawing", useUnmergedTree = true).performClick()
+        waitForDescription("Colors")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("Untitled")
+
+        composeRule.onNodeWithContentDescription("More").performClick()
+        waitForText("Move to trash")
+        composeRule.onNodeWithText("Move to trash").performClick()
+        waitForText("A blank canvas awaits")
+
+        composeRule.onNodeWithContentDescription("Trash").performClick()
+        waitForText("1 item in trash")
+        composeRule.onNodeWithContentDescription("More").performClick()
+        waitForText("Restore")
+        composeRule.onNodeWithText("Restore").performClick()
+        waitForText("Trash is empty")
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("Untitled")
+        composeRule.onNodeWithContentDescription("More").performClick()
+        waitForText("Move to trash")
+        composeRule.onNodeWithText("Move to trash").performClick()
+        waitForText("A blank canvas awaits")
+        composeRule.onNodeWithContentDescription("Trash").performClick()
+        waitForText("1 item in trash")
+        composeRule.onNodeWithContentDescription("More").performClick()
+        waitForText("Delete")
+        composeRule.onNodeWithText("Delete").performClick()
+        waitForText("Delete drawing?")
+        composeRule.onNodeWithText("Delete").performClick()
+        waitForText("Trash is empty")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("A blank canvas awaits")
+    }
+
+    @Test
+    fun aboutOpensLicensesAndPrivacy() {
+        waitForText("A blank canvas awaits")
+        composeRule.onNodeWithContentDescription("About").performClick()
+        waitForText("About GeommeRE")
+        composeRule.onNodeWithText("Open source licenses").performScrollTo().performClick()
+        waitForText("CursorRecyclerAdapter")
+        composeRule.onNodeWithText("CursorRecyclerAdapter").performClick()
+        waitForTextPart("The MIT License (MIT)")
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("About GeommeRE")
+        composeRule.onNodeWithText("Privacy policy").performScrollTo().performClick()
+        waitForText("No analytics or network features")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("About GeommeRE")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("A blank canvas awaits")
     }
 }

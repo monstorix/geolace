@@ -20,6 +20,9 @@ sealed interface Screen {
     data object Tutorials : Screen
     data object Sample : Screen
     data object About : Screen
+    data object Trash : Screen
+    data object Licenses : Screen
+    data object Privacy : Screen
 }
 
 @Composable
@@ -33,8 +36,14 @@ fun GeommeApp(
     var homeRefresh by remember { mutableStateOf(0) }
 
     BackHandler(enabled = screen != Screen.Home) {
-        if (screen is Screen.Editor) homeRefresh++
-        screen = Screen.Home
+        when (screen) {
+            Screen.Licenses, Screen.Privacy -> screen = Screen.About
+            is Screen.Editor -> {
+                homeRefresh++
+                screen = Screen.Home
+            }
+            else -> screen = Screen.Home
+        }
     }
 
     LaunchedEffect(incomingUri) {
@@ -68,6 +77,7 @@ fun GeommeApp(
             openTutorials = { screen = Screen.Tutorials },
             openSample = { screen = Screen.Sample },
             openAbout = { screen = Screen.About },
+            openTrash = { screen = Screen.Trash },
             onChanged = { homeRefresh++ }
         )
         is Screen.Editor -> EditorScreen(
@@ -80,6 +90,20 @@ fun GeommeApp(
         )
         Screen.Tutorials -> TutorialsScreen(onBack = { screen = Screen.Home })
         Screen.Sample -> SampleScreen(onBack = { screen = Screen.Home })
-        Screen.About -> AboutScreen(onBack = { screen = Screen.Home })
+        Screen.About -> AboutScreen(
+            onBack = { screen = Screen.Home },
+            onLicenses = { screen = Screen.Licenses },
+            onPrivacy = { screen = Screen.Privacy }
+        )
+        Screen.Trash -> TrashScreen(
+            repository = repository,
+            onBack = {
+                homeRefresh++
+                screen = Screen.Home
+            },
+            onChanged = { homeRefresh++ }
+        )
+        Screen.Licenses -> LicensesScreen(onBack = { screen = Screen.About })
+        Screen.Privacy -> PrivacyScreen(onBack = { screen = Screen.About })
     }
 }
