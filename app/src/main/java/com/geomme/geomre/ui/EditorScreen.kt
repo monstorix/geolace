@@ -1,11 +1,21 @@
 package com.geomme.geomre.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,11 +49,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +64,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +100,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -97,6 +111,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.Palettes
+import com.geomme.geomre.io.GallerySaver
 import com.geomme.geomre.model.PalettePrefs
 import com.geomme.geomre.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
@@ -109,7 +124,9 @@ import kotlin.math.round
 @Composable
 fun EditorScreen(repository: DrawingRepository, id: String, onBack: () -> Unit) {
     val controller = remember(id) { EditorController(repository, id) }
-    BackHandler(onBack = onBack)
+    BackHandler {
+        if (controller.cameraMode) controller.exitCameraMode() else onBack()
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, controller) {
@@ -181,6 +198,50 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
         }
     }
 
+    var captureInProgress by remember { mutableStateOf(false) }
+
+    fun saveViewportToGallery() {
+        if (captureInProgress) return
+        val bytes = controller.viewportPngBytes()
+        if (bytes == null) {
+            Toast.makeText(context, "Could not capture drawing", Toast.LENGTH_SHORT).show()
+            return
+        }
+        captureInProgress = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { GallerySaver.save(context, bytes) }
+            }
+            captureInProgress = false
+            Toast.makeText(
+                context,
+                if (saved.isSuccess) "Screenshot saved to gallery" else "Could not save screenshot",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            saveViewportToGallery()
+        } else {
+            Toast.makeText(context, "Storage permission is required", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun onCaptureClick() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            saveViewportToGallery()
+        } else {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
     fun share(kind: String) {
         scope.launch {
             val bytes = when (kind) {
@@ -222,65 +283,97 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                     )
                 },
                 actions = {
-                    IconButton(onClick = { controller.undo() }, enabled = controller.canUndo) {
-                        Icon(Icons.Default.Undo, contentDescription = "Undo")
-                    }
-                    IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
-                        Icon(Icons.Default.Redo, contentDescription = "Redo")
-                    }
-                    IconButton(onClick = { showPalette = true }) {
-                        Icon(
-                            painterResource(R.drawable.ic_palette),
-                            contentDescription = "Colors"
-                        )
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Default.Share, contentDescription = "Export or share")
+                    if (!controller.cameraMode) {
+                        IconButton(onClick = { controller.undo() }, enabled = controller.canUndo) {
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Save a copy (.gmm)") },
-                                onClick = {
-                                    menuOpen = false
-                                    gmmLauncher.launch(safeTitle(controller.title, "gmm"))
-                                }
+                        IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
+                            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
+                        }
+                        IconButton(onClick = { showPalette = true }) {
+                            Icon(
+                                painterResource(R.drawable.ic_palette),
+                                contentDescription = "Colors"
                             )
-                            DropdownMenuItem(
-                                text = { Text("Export SVG") },
-                                onClick = {
-                                    menuOpen = false
-                                    svgLauncher.launch(safeTitle(controller.title, "svg"))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Export PNG") },
-                                onClick = {
-                                    menuOpen = false
-                                    pngLauncher.launch(safeTitle(controller.title, "png"))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Share .gmm") },
-                                onClick = { menuOpen = false; share("gmm") }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Share SVG") },
-                                onClick = { menuOpen = false; share("svg") }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Share PNG") },
-                                onClick = { menuOpen = false; share("png") }
-                            )
+                        }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Default.Share, contentDescription = "Export or share")
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Save a copy (.gmm)") },
+                                    onClick = {
+                                        menuOpen = false
+                                        gmmLauncher.launch(safeTitle(controller.title, "gmm"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Export SVG") },
+                                    onClick = {
+                                        menuOpen = false
+                                        svgLauncher.launch(safeTitle(controller.title, "svg"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Export PNG") },
+                                    onClick = {
+                                        menuOpen = false
+                                        pngLauncher.launch(safeTitle(controller.title, "png"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Share .gmm") },
+                                    onClick = { menuOpen = false; share("gmm") }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Share SVG") },
+                                    onClick = { menuOpen = false; share("svg") }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Share PNG") },
+                                    onClick = { menuOpen = false; share("png") }
+                                )
+                            }
                         }
                     }
                 }
             )
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            DrawingCanvas(controller, Modifier.weight(1f).fillMaxWidth())
-            EditorControls(controller)
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            DrawingCanvas(controller, Modifier.fillMaxSize())
+            AnimatedVisibility(
+                visible = !controller.cameraMode,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut()
+            ) {
+                EditorControls(controller)
+            }
+            AnimatedVisibility(
+                visible = controller.cameraMode,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(24.dp)
+                    .navigationBarsPadding(),
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                FloatingActionButton(onClick = { onCaptureClick() }) {
+                    if (captureInProgress) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.PhotoCamera,
+                            contentDescription = "Take screenshot"
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -325,11 +418,13 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val pending = controller.pendingPoints
     val previewArc = controller.previewArcOutline()
     val selectedIndex = controller.selectedIndex
+    val cameraMode = controller.cameraMode
     val density = LocalDensity.current.density
 
     Box(
         modifier = modifier
             .background(Color(bgColor))
+            .semantics { contentDescription = "Drawing canvas" }
             .onSizeChanged { controller.onViewportChanged(it.width, it.height, density) }
             .pointerInput(controller.id) {
                 detectTapGestures(
@@ -382,7 +477,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         shapes.forEach { shape ->
                             drawPath(ShapeRenderer.composePath(shape), Color(shape.color))
                         }
-                        if (gridSpacingWorld > 0f) {
+                        if (!cameraMode && gridSpacingWorld > 0f) {
                             val spacingPx = gridSpacingWorld * pxPerWorld
                             if (spacingPx >= 2f) {
                                 val left = centerX - (size.width / 2f) * upp
@@ -406,7 +501,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 }
                             }
                         }
-                        selectedIndex?.let { index ->
+                        if (!cameraMode) selectedIndex?.let { index ->
                             shapes.getOrNull(index)?.let { shape ->
                                 drawPath(
                                     ShapeRenderer.composePath(shape),
@@ -415,7 +510,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 )
                             }
                         }
-                        if (pending.size > 1) {
+                        if (!cameraMode && pending.size > 1) {
                             val path = Path()
                             path.moveTo(pending[0].first, pending[0].second)
                             for (i in 1 until pending.size) {
@@ -423,7 +518,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                             }
                             drawPath(path, gray, style = Stroke(width = 2f * upp))
                         }
-                        if (previewArc.size > 1) {
+                        if (!cameraMode && previewArc.size > 1) {
                             val path = Path()
                             path.moveTo(previewArc[0].first, previewArc[0].second)
                             for (i in 1 until previewArc.size) {
@@ -433,7 +528,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         }
                         val halfSide = pointSizePx * 0.5f / pxPerWorld
                         val hasArcPreview = previewArc.isNotEmpty()
-                        pending.forEachIndexed { index, p ->
+                        if (!cameraMode) pending.forEachIndexed { index, p ->
                             val pointColor = if (hasArcPreview && index >= pending.size - 2) {
                                 Color(color)
                             } else {

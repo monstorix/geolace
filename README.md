@@ -55,15 +55,25 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The baseline is verified by building the APK, by JVM unit tests of the codec,
-geometry, shape builder and exporters, and by 12 Robolectric tests (repository
-persistence, palette generation, the home/editor/sample Compose flows).
-`./gradlew :app:testDebugUnitTest` runs 34 tests in total. It was also installed
-on a physical Redmi K60 (Android 17): launch, the home/editor/read-only sample
-screens, light and dark system themes, the corrected sample geometry and back
-navigation were checked visually. Tutorial video playback and pause were also
-verified on-device (TextureView player with poster frames; the old
-`VideoView`/`SurfaceView` stayed black inside rounded Compose cards). Gestures,
-the palette sheet, SAF/share and rotation still need an on-device pass.
+geometry, shape builder and exporters, and by 16 Robolectric tests (repository
+persistence, palette generation, PNG viewport output, the home/editor/sample
+Compose flows and the long-press camera-mode transition).
+`./gradlew :app:testDebugUnitTest` runs 38 tests in total. The four device
+gesture tests in `app/src/androidTest/java/.../EditorGestureTest.kt` pass with
+`./gradlew :app:connectedDebugAndroidTest` on a physical device; the debug
+build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs resolve the
+same CoroutineExceptionHandler service provider.
+
+It was also installed on a physical Redmi K60 (Android 17): launch, the
+home/editor/read-only sample screens, light and dark system themes, the corrected
+sample geometry, back navigation and tutorial video playback/pause were checked
+visually (TextureView player with poster frames; the old `VideoView`/`SurfaceView`
+stayed black inside rounded Compose cards). The long-press camera mode, 2x
+viewport PNG capture and `Pictures/Geomme` gallery save were verified on the same
+device (a 2880×5566 PNG was saved under `Pictures/Geomme` and visible in
+MediaStore; captures larger than 8192 px or 24 MP are scaled down while keeping
+the viewport aspect ratio). The palette sheet, SAF/share and rotation still need
+a visual on-device pass.
 
 ## Source layout
 
@@ -77,7 +87,8 @@ app/src/main/java/com/geomme/geomre/
   geometry/Palettes.kt       # 19 material colour groups and scheme generator
   io/GmmCodec.kt             # .gmm v2 reader/writer with legacy migration
   io/SvgExporter.kt          # SVG export
-  io/PngExporter.kt          # off-screen PNG export
+  io/PngExporter.kt          # off-screen PNG export + 2x editor viewport capture
+  io/GallerySaver.kt         # MediaStore / pre-Q public Pictures/Geomme capture
   render/ShapeRenderer.kt    # Compose Path / Bitmap drawing of shapes
   data/DrawingRepository.kt  # local drawing files + JSON index, legacy seed cleanup
   data/SampleDrawing.kt      # bundled chick sample loaded on demand
@@ -92,8 +103,9 @@ app/src/main/java/com/geomme/geomre/
 app/src/main/res/raw/       # GMM sample and tutorial MP4s copied from the APK
 app/src/main/res/drawable-nodpi/  # poster frames extracted from the tutorial MP4s
 app/src/main/res/values*/themes.xml  # light/night platform themes; force-dark disabled
-app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter/Palettes JVM tests,
-                            # DrawingRepository + Compose MainActivity Robolectric tests
+  app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter/Palettes JVM tests,
+                            # DrawingRepository/PngExporter + Compose MainActivity Robolectric tests
+  app/src/androidTest/java/... # EditorGestureTest: on-device Compose gesture checks
 ```
 
 ## `.gmm` compatibility
@@ -117,15 +129,12 @@ sample's eggshell/eye orientation on-device.
 
 ## Next work
 
-1. Verify the remaining UI on a device/emulator (gesture handling, palette
-   sheet, SAF share/export, rotation/state restoration).
-2. Visually check the palette sheet on-device under both light and dark themes
-   (home/editor/sample and tutorial playback were already checked).
-3. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
-   especially reorder/mode edge cases, image/screenshot export fidelity and
-   gallery archive/trash.
-4. Add instrumentation tests on a device and wire CI.
-5. Add release signing/versioning and an adaptive launcher icon.
+1. Visually check the palette sheet on-device under both light and dark themes,
+   plus SAF/share and rotation/state restoration.
+2. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
+   especially reorder/mode edge cases and gallery archive/trash.
+3. Wire the instrumentation tests into CI.
+4. Add release signing/versioning and an adaptive launcher icon.
 
 The original Geomme APK is used only as a behavioural reference; check the
 original project's licensing before distributing anything derived from its

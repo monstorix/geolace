@@ -17,6 +17,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         release {
@@ -86,4 +87,12 @@ dependencies {
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    // Compose UI tests run TestScope in the target app's classloader. The target app already
+    // ships kotlinx-coroutines; without the test ServiceLoader provider its exception-handler
+    // initialization cannot find the test collector. Keep this debug-only so release is unaffected.
+    debugImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
 }

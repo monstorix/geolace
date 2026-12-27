@@ -1,0 +1,211 @@
+package com.geomme.geomre
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.geomme.geomre.data.DrawingRepository
+import com.geomme.geomre.model.DrawingFile
+import com.geomme.geomre.model.ShapeType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.floor
+import kotlin.math.log2
+import kotlin.math.pow
+
+/**
+ * Device-side regression tests for the touch gestures that drive the canvas. These run on the
+ * real Canvas/Compose pipeline, unlike the Robolectric unit tests that only exercise the
+ * controller model.
+ */
+@RunWith(AndroidJUnit4::class)
+class EditorGestureTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun freshList() = DrawingRepository(ApplicationProvider.getApplicationContext()).list()
+
+    private fun freshLoad(id: String) =
+        DrawingRepository(ApplicationProvider.getApplicationContext()).load(id)
+
+    private fun waitForDescription(description: String) {
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription(description)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForText(text: String) {
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun openNewDrawing(): String {
+        waitForDescription("Import")
+        val before = freshList().map { it.id }.toSet()
+        rule.onNodeWithText("New drawing", useUnmergedTree = true).performClick()
+        waitForDescription("Colors")
+        var id: String? = null
+        rule.waitUntil(10_000) {
+            val fresh = freshList().firstOrNull { it.id !in before }
+            if (fresh != null) id = fresh.id
+            fresh != null
+        }
+        return id!!
+    }
+
+    private fun waitForShape(
+        id: String,
+        predicate: (List<com.geomme.geomre.model.GeoShape>) -> Boolean
+    ): List<com.geomme.geomre.model.GeoShape> {
+        val deadline = System.currentTimeMillis() + 10_000
+        var last: DrawingFile? = null
+        while (System.currentTimeMillis() < deadline) {
+            last = runCatching { freshLoad(id) }.getOrNull()
+            val shapes = last?.shapes
+            if (shapes != null && predicate(shapes)) return shapes
+            Thread.sleep(100)
+        }
+        fail("Timed out waiting for saved shape; last file=$last")
+        throw AssertionError()
+    }
+
+    private fun canvasSize() =
+        rule.onNodeWithContentDescription("Drawing canvas").fetchSemanticsNode().size
+
+    private fun center(size: androidx.compose.ui.unit.IntSize) =
+        Offset(size.width / 2f, size.height / 2f)
+
+    /** Initial half-height is 100 world units; grid spacing is 2^floor(log2(192*100/dpHeight)). */
+    private fun spacingPx(size: androidx.compose.ui.unit.IntSize): Float {
+        val density = rule.density.density
+        val dpHeight = size.height / density
+        val gridWorld = 2f.pow(floor(log2(192f * 100f / dpHeight)))
+        val pxPerWorld = size.height / 200f
+        return gridWorld * pxPerWorld
+    }
+
+    private fun canvas() = rule.onNodeWithContentDescription("Drawing canvas")
+
+    @Test
+    fun polygonClosesWhenTappingFirstPointAgain() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a = c + Offset(-2 * s, -2 * s)
+        val b = c + Offset(2 * s, -2 * s)
+        val d = c + Offset(0f, 2 * s)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+
+        val shapes = waitForShape(id) { it.isNotEmpty() }
+        assertEquals(1, shapes.size)
+        val shape = shapes.single()
+        assertEquals(ShapeType.POLYGON, shape.shapeType)
+        assertEquals(0, shape.vertexFormat)
+        assertEquals(6, shape.points.size)
+    }
+
+    @Test
+    fun arcDragFromEndpointCreatesSemicircle() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a = c + Offset(-2 * s, 0f)
+        val b = c + Offset(2 * s, 0f)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        val drag = 48f * rule.density.density * 2.2f
+        canvas().performTouchInput {
+            swipe(start = b, end = b + Offset(0f, drag), durationMillis = 500)
+        }
+
+        val shapes = waitForShape(id) { it.isNotEmpty() }
+        assertEquals(1, shapes.size)
+        val shape = shapes.single()
+        assertEquals(ShapeType.ARC, shape.shapeType)
+        assertEquals(-2, shape.segmentFlag)
+    }
+
+    @Test
+    fun pinchChangesSavedZoomAndBackSaves() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        canvas().performTouchInput {
+            pinch(
+                start0 = c + Offset(-s, 0f),
+                end0 = c + Offset(-3 * s, 0f),
+                start1 = c + Offset(s, 0f),
+                end1 = c + Offset(3 * s, 0f),
+                durationMillis = 400
+            )
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Back").performClick()
+        waitForDescription("Import")
+        val deadline = System.currentTimeMillis() + 10_000
+        var zoom = 0f
+        while (System.currentTimeMillis() < deadline) {
+            zoom = freshLoad(id)?.zoom ?: 0f
+            if (zoom in 0.1f..90f) break
+            Thread.sleep(100)
+        }
+        assertTrue("Expected pinch to reduce saved zoom, got $zoom", zoom in 0.1f..90f)
+    }
+
+    @Test
+    fun longPressShapeEntersReorderAndTapBackgroundExits() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a = c + Offset(-2 * s, -2 * s)
+        val b = c + Offset(2 * s, -2 * s)
+        val d = c + Offset(0f, 2 * s)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+        waitForShape(id) { it.isNotEmpty() }
+
+        val centroid = (a + b + d) / 3f
+        canvas().performTouchInput { longClick(centroid) }
+        waitForDescription("To back")
+
+        val empty = c + Offset(0f, -4 * s)
+        canvas().performTouchInput { click(empty) }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription("To back").fetchSemanticsNodes().isEmpty()
+        }
+        waitForDescription("Draw")
+    }
+}

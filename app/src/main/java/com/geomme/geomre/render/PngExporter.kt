@@ -33,13 +33,37 @@ object PngExporter {
             halfHeight = fit.third
         }
         val bitmap = ShapeRenderer.drawBitmap(shapes, bgColor, width, height, cx, cy, halfHeight)
-        return try {
-            ByteArrayOutputStream().use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                out.toByteArray()
-            }
-        } finally {
-            bitmap.recycle()
+        return compress(bitmap)
+    }
+
+    /** Renders exactly the passed viewport, used by the legacy 2x camera screenshot. */
+    fun viewportBytes(
+        shapes: List<GeoShape>,
+        bgColor: Int,
+        width: Int,
+        height: Int,
+        centerX: Float,
+        centerY: Float,
+        halfHeight: Float
+    ): ByteArray {
+        val bitmap = ShapeRenderer.drawBitmap(
+            shapes,
+            bgColor,
+            width,
+            height,
+            centerX,
+            centerY,
+            halfHeight
+        )
+        return compress(bitmap)
+    }
+
+    private fun compress(bitmap: Bitmap): ByteArray = try {
+        ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
         }
+    } finally {
+        bitmap.recycle()
     }
 }

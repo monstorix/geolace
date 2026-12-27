@@ -82,6 +82,8 @@ class EditorController(
         private set
     var selectedIndex by mutableStateOf<Int?>(null)
         private set
+    var cameraMode by mutableStateOf(false)
+        private set
     var centerX by mutableStateOf(0f)
         private set
     var centerY by mutableStateOf(0f)
@@ -209,14 +211,28 @@ class EditorController(
     }
 
     fun onLongPressScreen(x: Float, y: Float) {
-        if (tool == Tool.SELECT) return
+        if (cameraMode) return
+        if (tool == Tool.SELECT) {
+            selectedIndex = null
+            tool = Tool.DRAW
+            return
+        }
         val (wx, wy) = screenToWorld(x, y)
-        val hit = findShapeAt(wx, wy) ?: return
-        tool = Tool.SELECT
-        selectedIndex = hit
+        val hit = findShapeAt(wx, wy)
+        if (hit != null) {
+            tool = Tool.SELECT
+            selectedIndex = hit
+        } else {
+            cameraMode = true
+            selectedIndex = null
+        }
     }
 
     fun onTapScreen(x: Float, y: Float) {
+        if (cameraMode) {
+            exitCameraMode()
+            return
+        }
         val (wx, wy) = screenToWorld(x, y)
         when (tool) {
             Tool.DRAW -> {
@@ -279,7 +295,7 @@ class EditorController(
      * 24dp of either endpoint. Returns true when the gesture was captured.
      */
     fun onArcDragStart(x: Float, y: Float): Boolean {
-        if (tool != Tool.DRAW || builder.points.size != 2) return false
+        if (cameraMode || tool != Tool.DRAW || builder.points.size != 2) return false
         val (wx, wy) = screenToWorld(x, y)
         val upp = 2f * halfHeight / max(1, viewHeight)
         val tolerance = 24f * density * upp
@@ -385,6 +401,10 @@ class EditorController(
         halfHeight = newHalf
     }
 
+    fun exitCameraMode() {
+        cameraMode = false
+    }
+
     private fun flatten(points: List<Pair<Float, Float>>): List<Float> {
         val result = ArrayList<Float>(points.size * 2)
         points.forEach { result.add(it.first); result.add(it.second) }
@@ -475,6 +495,20 @@ class EditorController(
     fun svgBytes(): ByteArray = SvgExporter.export(shapes, bgColor).toByteArray(Charsets.UTF_8)
     fun pngBytes(): ByteArray? =
         if (shapes.isEmpty()) PngExporter.bytes(emptyList(), bgColor) else PngExporter.bytes(shapes, bgColor)
+
+    /** Renders the current viewport at 2x, matching the legacy camera capture. */
+    fun viewportPngBytes(): ByteArray? {
+        if (viewWidth <= 0 || viewHeight <= 0) return null
+        return PngExporter.viewportBytes(
+            shapes = shapes,
+            bgColor = bgColor,
+            width = viewWidth * 2,
+            height = viewHeight * 2,
+            centerX = centerX,
+            centerY = centerY,
+            halfHeight = halfHeight
+        )
+    }
 
     fun saveNow() {
         val file = currentFile()

@@ -44,58 +44,59 @@ private data class Tutorial(
 private val tutorials = listOf(
     Tutorial(
         "Draw a polygon",
-        "Connect 3 points or more. Lines can't intersect.",
+        "Connect 3 points or more. Lines can't intersect",
         R.raw.polygon,
         R.drawable.tutorial_polygon
     ),
     Tutorial(
         "Draw a circle",
         "Draw a line and click the second point again to create a circle. " +
-            "The first point will be the centre of the circle.",
+            "The first point will be the center of the circle",
         R.raw.circle,
         R.drawable.tutorial_circle
     ),
     Tutorial(
         "Zoom in & out",
-        "Use pinch to zoom to see more dots on the grid.",
+        "Use pinch to zoom to see more dots on the grid",
         R.raw.zoom,
         R.drawable.tutorial_zoom
     ),
     Tutorial(
         "Draw a segment",
-        "Draw a line and pull on one of the ends to create a segment.",
+        "Draw a line and pull on one of the ends to create a segment",
         R.raw.segment,
         R.drawable.tutorial_segment
     ),
     Tutorial(
         "Undo last point",
-        "To remove the last point, click the previous point.",
+        "To remove the last point, click the previous point",
         R.raw.go_back,
         R.drawable.tutorial_go_back
     ),
     Tutorial(
         "Edit line",
-        "Add a point in the same direction of the last line to change its length.",
+        "Add a point in the same direction of the last line to change it's length",
         R.raw.edit_line,
         R.drawable.tutorial_edit_line
     ),
     Tutorial(
         "Close a polygon",
         "You can also close a polygon by clicking the last point a second time. " +
-            "Lines can't intersect.",
+            "Lines can't intersect",
         R.raw.last_point,
         R.drawable.tutorial_last_point
     ),
     Tutorial(
         "Save to gallery",
-        "Use Export or share in the editor to save or share the drawing.",
+        "Long press on the background to enter camera mode. Click the camera button " +
+            "to take a screenshot. Click anywhere to exit camera mode",
         R.raw.capture_screen,
         R.drawable.tutorial_capture_screen
     ),
     Tutorial(
         "Reorder Shape",
         "Long press on a shape to enter reorder mode. Use the new toolbar to reorder " +
-            "the shape. Click the background to exit reorder mode.",
+            "the shape. Click the background to exit reorder mode",
         null,
         null
     )

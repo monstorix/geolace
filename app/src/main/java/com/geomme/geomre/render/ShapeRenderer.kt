@@ -9,10 +9,33 @@ import androidx.compose.ui.graphics.Path as ComposePath
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.model.GeoShape
 import com.geomme.geomre.model.ShapeType
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Builds drawable paths for a [GeoShape]. X is right, Y is up (world coordinates). */
 object ShapeRenderer {
     private const val ARC_SEGMENTS = 48
+    private const val MAX_BITMAP_DIMENSION = 8192
+    private const val MAX_BITMAP_PIXELS = 24_000_000L
+
+    /**
+     * Keeps the requested aspect ratio while staying inside bitmap limits.
+     * A 2x viewport capture on a typical 1440x3200 phone fits at full size.
+     */
+    internal fun fittedSize(width: Int, height: Int): Pair<Int, Int> {
+        val w0 = width.coerceAtLeast(1)
+        val h0 = height.coerceAtLeast(1)
+        var scale = 1.0
+        if (w0 > MAX_BITMAP_DIMENSION) scale = minOf(scale, MAX_BITMAP_DIMENSION / w0.toDouble())
+        if (h0 > MAX_BITMAP_DIMENSION) scale = minOf(scale, MAX_BITMAP_DIMENSION / h0.toDouble())
+        val pixels = w0.toDouble() * h0
+        if (pixels * scale * scale > MAX_BITMAP_PIXELS) {
+            scale = minOf(scale, sqrt(MAX_BITMAP_PIXELS / pixels))
+        }
+        val w = (w0 * scale).roundToInt().coerceIn(1, MAX_BITMAP_DIMENSION)
+        val h = (h0 * scale).roundToInt().coerceIn(1, MAX_BITMAP_DIMENSION)
+        return w to h
+    }
 
     fun androidPath(shape: GeoShape): AndroidPath {
         val path = AndroidPath()
@@ -76,8 +99,7 @@ object ShapeRenderer {
         centerY: Float,
         halfHeight: Float
     ): Bitmap {
-        val w = width.coerceIn(1, 4096)
-        val h = height.coerceIn(1, 4096)
+        val (w, h) = fittedSize(width, height)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(bgColor)

@@ -29,7 +29,7 @@ no equivalent in this baseline.
 | Grid overlay and snap-to-grid | Adaptive grid `2^floor(log2(192*halfHeight/dpHeight))`; grey point-sprite-like dots, `round(world/spacing)*spacing` snapping | Done (logic) |
 | OpenGL ES 2 high-DPI rendering | Compose `Canvas`, viewport in pixels; draw scale follows `halfHeight` | Done (engine changed) |
 | Picking by GPU depth/colour readback | Analytical hit testing in shape order | Done (engine changed) |
-| Screen-capture FAB saved to `Pictures/Geomme` | Export PNG via document picker/SAF instead; no public-Pictures direct write | Partial |
+| Screen-capture FAB saved to `Pictures/Geomme` | Long-press empty canvas enters camera mode (editing chrome, grid, pending points and selection hidden; capture FAB shown); tap anywhere exits. The FAB renders the current viewport at 2x via `PngExporter.viewportBytes` and writes `Pictures/Geomme/yyyy-MM-dd-HHmmss.png` through `GallerySaver` (MediaStore on API 29+, public directory + media scan below) | Done (logic + `PngExporterTest` + Compose smoke; verified on-device: PNG 2880×5566 in `Pictures/Geomme`) |
 | Forced-dark system inversion tinted the canvas/palette | Explicit Material 3 day/night colour schemes plus a dark platform theme in `values-night`; `forceDarkAllowed=false` in both themes and recursively on views; MIUI `force_dark_google` opt-out metadata; canvas/sample colours stay true in dark mode | Done (unit tests + device check, light and dark) |
 
 ## Colours
@@ -52,8 +52,8 @@ no equivalent in this baseline.
 | Archive/trash table and restore | Index-based `DrawingMeta` list; no archive/trash | Partial |
 | Share `.gmm`/SVG/PNG via `file://` | FileProvider content URIs + share sheet; exports via SAF CreateDocument | Done (modern replacement) |
 | Export SVG | `SvgExporter` emits circle/polygon and arcs closed by a chord (circular segment), matching both the old GL fan fill and old SVG exporter | Done (unit tested, XML parsed) |
-| Export PNG | `PngExporter` renders drawing off-screen at 1600 px, aspect clamped `0.25..4` | Partial: standalone artwork, not a screenshot of the editor viewport |
-| Direct filesystem access under `Android/data`/`Pictures` with runtime storage permission | No broad storage permission; SAF/FileProvider/cache exports | Done (modern replacement) |
+| Export PNG | `PngExporter` renders artwork off-screen at 1600 px, aspect clamped `0.25..4`; camera-mode viewport capture is covered by the row above | Partial: standalone artwork export; editor-viewport capture is handled by the camera-mode row |
+| Direct filesystem access under `Android/data`/`Pictures` with runtime storage permission | API 29+ uses MediaStore without a storage permission; API 24–28 requests `WRITE_EXTERNAL_STORAGE` for `Pictures/Geomme` capture. Drawings/exports otherwise stay in app storage or use SAF/FileProvider | Done (modern replacement) |
 
 ## Other screens and integrations
 
@@ -69,14 +69,23 @@ no equivalent in this baseline.
 ## Verified in this baseline
 
 - `./gradlew :app:assembleDebug` succeeds (debug APK ~17.2 MB).
-- `./gradlew :app:testDebugUnitTest` passes 34 tests:
+- `./gradlew :app:testDebugUnitTest` passes 38 tests:
   `GmmCodecTest` (5), `GeoMathTest` (7), `ShapeBuilderTest` (8), `SvgExporterTest` (2),
-  `DrawingRepositoryTest` (6, Robolectric), `PalettesTest` (3, Robolectric),
-  `MainActivitySmokeTest` (3, Robolectric + Compose UI).
+  `PngExporterTest` (3, Robolectric), `DrawingRepositoryTest` (6, Robolectric),
+  `PalettesTest` (3, Robolectric), `MainActivitySmokeTest` (4, Robolectric + Compose UI).
+- `./gradlew :app:connectedDebugAndroidTest` passes 4 device instrumentation tests
+  (`EditorGestureTest`) on the physical device: closing a polygon by tapping its
+  first point, dragging an arc endpoint into a `-2` semicircle, pinch-zoom
+  persistence, and long-press reorder entry/background exit. The debug build
+  includes `kotlinx-coroutines-test:1.7.3` so the app/test APKs share the
+  CoroutineExceptionHandler ServiceLoader provider required by `runTest`.
 - Compose smoke tests launch `MainActivity`, verify the empty home state and
   toolbar icon actions, open the editor and check icon tools, open the palette
-  sheet and exercise colour-group None/All filtering, and open the read-only
-  sample then return home. Repository tests cover no auto-seed, one-time legacy
+  sheet and exercise colour-group None/All filtering, open the read-only
+  sample then return home, and enter/exit the long-press camera mode while
+  checking the capture FAB. `PngExporterTest` verifies a viewport capture keeps
+  the requested pixel dimensions and an oversized capture scales down while
+  preserving aspect ratio. Repository tests cover no auto-seed, one-time legacy
   seed cleanup (untouched removed, edited kept), save/reload, duplicate,
   rename, delete, `.gmm` re-decode, SVG output and PNG output. Palette tests
   verify all 192 group colours are unique and every scheme/hue/neutrals
@@ -103,8 +112,8 @@ no equivalent in this baseline.
   metadata was added. `BackHandler` now returns non-home screens to the
   gallery. Verified on device in both light and dark system themes.
 - The unified draw gesture now offers grid dots, square pending markers, arc
-  outline preview during endpoint drag, and long-press selection; these are
-  covered by logic/tests, though not every gesture was exercised on-device.
+  outline preview during endpoint drag, and long-press selection; the four key
+  gestures are exercised on-device by `EditorGestureTest`.
 - The Material 3 redesign replaced text tool buttons with icon controls and
   rebuilt the palette sheet: colour-group filters gained All/None controls and
   an active-group count, and duplicated generated swatches are removed before
@@ -116,15 +125,25 @@ no equivalent in this baseline.
   `SurfaceView` that is not composited inside the clipped/rounded Compose card
   hierarchy. They now render through `TextureView` with extracted poster frames;
   playback frames and pause state were verified on-device.
+- The camera mode from the original "Save to gallery" tutorial was ported:
+  long-press on empty canvas hides the editing toolbars/grid, shows the capture
+  FAB, and a tap exits; the FAB saves a 2x viewport PNG into
+  `Pictures/Geomme`. The nine tutorial descriptions were restored to the
+  original strings, so the on-screen instructions now describe the implemented
+  gesture flows. Automated checks cover the mode transition and PNG dimensions;
+  the full-resolution capture run (2880×5566 PNG saved to `Pictures/Geomme`)
+  was verified on-device.
 
 ## Not verified
 
 - A physical Redmi K60 (`22127RK46C`, Android 17) was used for a check:
   install/launch, home, editor chrome, the read-only sample, light and dark
   system themes, the corrected sample geometry, tutorial video playback/pause
-  and system back navigation were verified. Gestures, the palette sheet, SAF
-  chooser, sharing and rotation remain unverified on-device; so do other OEM
-  force-dark engines.
+  and system back navigation were verified. Camera-mode capture/gallery save and
+  four gesture flows (polygon close, arc drag, pinch-zoom persistence, reorder
+  entry/exit) were verified (the gestures by instrumentation tests). The palette
+  sheet, SAF chooser, sharing and rotation remain unverified on-device; so do
+  other OEM force-dark engines.
 - Old-app compatibility of newly written `.gmm` files (GeommeRE → Geomme) has
   not been tested against a running old APK (the original cannot run on the
   modern target); the writer follows the observed Gson schema.
