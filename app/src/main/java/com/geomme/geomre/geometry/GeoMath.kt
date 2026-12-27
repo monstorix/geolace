@@ -30,8 +30,9 @@ object GeoMath {
      * Computes the circle supporting an arc. Points are the two chord endpoints and the
      * offset is the original Geomme SegmentFlag convention (quarter = +/-1, half = +/-2).
      * The returned sweep describes traversal from point 0 to point 1 in world coordinates
-     * (Y up). Arc shapes are rendered as circular sectors (centre + arc + centre), matching
-     * the original GL renderer's triangle fans.
+     * (Y up). The original GL renderer fills arcs as a triangle fan whose centre vertex is
+     * the chord midpoint, so the filled region is the circular segment between the chord
+     * and the arc (not the sector through the supporting circle's centre).
      */
     fun arcSpec(shape: GeoShape): ArcSpec? {
         val p = shape.points
@@ -113,15 +114,14 @@ object GeoMath {
             }
             ShapeType.ARC -> {
                 val spec = arcSpec(shape) ?: return false
-                val dx = x - spec.centerX
-                val dy = y - spec.centerY
-                if (dx * dx + dy * dy > spec.radius * spec.radius) return false
-                val angle = Math.toDegrees(atan2(dy, dx).toDouble())
-                var rel = (angle - spec.startDeg) % 360.0
-                if (rel > 180.0) rel -= 360.0
-                if (rel <= -180.0) rel += 360.0
-                if (spec.sweepDeg >= 0.0) rel >= -0.01 && rel <= spec.sweepDeg + 0.01
-                else rel <= 0.01 && rel >= spec.sweepDeg - 0.01
+                // Circular segment: chord from the last arc point back to the first.
+                val arc = arcPoints(spec, 48)
+                val poly = ArrayList<Float>(arc.size * 2)
+                for ((px, py) in arc) {
+                    poly.add(px)
+                    poly.add(py)
+                }
+                pointInPolygon(poly, x, y)
             }
             else -> pointInPolygon(shape.points, x, y)
         }
@@ -170,7 +170,6 @@ object GeoMath {
                 }
                 ShapeType.ARC -> {
                     val spec = arcSpec(shape) ?: continue
-                    include(spec.centerX, spec.centerY)
                     for ((px, py) in arcPoints(spec, 32)) include(px, py)
                 }
                 else -> for ((px, py) in points(shape)) include(px, py)

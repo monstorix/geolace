@@ -8,15 +8,14 @@ no equivalent in this baseline.
 
 | Old Geomme capability | GeommeRE implementation | Status |
 | --- | --- | --- |
-| Free-form polygon; tap points, repeat first/last point to close, ignore backtracking/collinear points | `EditorController` pending points + `finishPolygon`; polygon tap-close/duplicate handling | Done (logic) |
-| Triangle format / self-intersection protection while drawing | Polygon closes when >=3 points; no live winding/self-intersection checker yet | Partial |
-| Circle from centre and radius point | Circle tool; picks two points, radius in world units, 14 px screen hit tolerance | Done |
-| Quarter arc (`±1`) and half arc (`±2`), clockwise/counter-clockwise | Arc tool with four segment chips and the original centre formulas | Done (arc geometry tests) |
-| Arc preview while dragging between two endpoints | Arc tool preview uses current segment flag and pointer position | Partial (tools are two-step rather than old drag-endpoint gesture) |
+| Free-form polygon; tap points, repeat first/last point to close, ignore backtracking/collinear points | `ShapeBuilder` unified point state machine: duplicate point, two-back removal, collinear fold, self-intersection rejection, closing by first/last repeat; `finishPolygon` added as an explicit button | Done (`ShapeBuilderTest`) |
+| Circle from centre and radius point | Same `ShapeBuilder`: two points, repeat the radius point to close a circle | Done (`ShapeBuilderTest`) |
+| Quarter arc (`±1`) and half arc (`±2`), clockwise/counter-clockwise | Same `ShapeBuilder`: tap two points, then drag away from either endpoint; 24 dp endpoint capture, each 48 dp perpendicular step selects ±1/±2; original centre formulas | Done (geometry + gesture review) |
+| Arc preview while dragging between two endpoints | Outline polyline from `GeoMath.arcPoints` shown while the arc step is non-zero; pending points drawn as squares with the last two in the active colour | Done (logic) |
 | Fill a shape or the whole canvas | Fill tool changes hit shape colour, otherwise background colour | Done |
 | Pick colour under the pointer | Pick tool uses hit shape colour or background | Done |
 | Erase a shape | Erase tool deletes the hit shape | Done |
-| Select shape, drag to move | Select tool / long press and `moveSelectedTo` | Done |
+| Long-press selects a shape and enters reorder mode; tapping empty canvas returns to drawing | `Tool.SELECT` selection outline; long press selects topmost hit, empty tap clears | Done |
 | Reorder: to back, backward, forward, to front | Toolbar chips in select mode | Done |
 | Undo / redo | Snapshot stack (100 entries), covering add/delete/colour/background/move/reorder | Done |
 | Delete selected shape | Select-mode delete button | Done |
@@ -27,7 +26,7 @@ no equivalent in this baseline.
 | --- | --- | --- |
 | Pan, pinch zoom, inertial fling | `detectTransformGestures` pan/pinch in Compose; no fling inertia | Partial |
 | Zoom saved/restored with the drawing | `centerX/centerY/halfHeight` saved through `DrawingFile` | Done |
-| Grid overlay and snap-to-grid | Not implemented | Not yet |
+| Grid overlay and snap-to-grid | Adaptive grid `2^floor(log2(192*halfHeight/dpHeight))`; grey point-sprite-like dots, `round(world/spacing)*spacing` snapping | Done (logic) |
 | OpenGL ES 2 high-DPI rendering | Compose `Canvas`, viewport in pixels; draw scale follows `halfHeight` | Done (engine changed) |
 | Picking by GPU depth/colour readback | Analytical hit testing in shape order | Done (engine changed) |
 | Screen-capture FAB saved to `Pictures/Geomme` | Export PNG via document picker/SAF instead; no public-Pictures direct write | Partial |
@@ -51,7 +50,7 @@ no equivalent in this baseline.
 | Rename/duplicate/delete drawing | Dialog rename, duplicate adds " copy", permanent delete | Done |
 | Archive/trash table and restore | Index-based `DrawingMeta` list; no archive/trash | Partial |
 | Share `.gmm`/SVG/PNG via `file://` | FileProvider content URIs + share sheet; exports via SAF CreateDocument | Done (modern replacement) |
-| Export SVG | `SvgExporter` emits circle/polygon and arcs as circular sectors | Partial: old SVG closed arcs with a chord; GeommeRE deliberately follows the GL sector rendering, so SVGs differ on arc closure |
+| Export SVG | `SvgExporter` emits circle/polygon and arcs closed by a chord (circular segment), matching both the old GL fan fill and old SVG exporter | Done (unit tested, XML parsed) |
 | Export PNG | `PngExporter` renders drawing off-screen at 1600 px, aspect clamped `0.25..4` | Partial: standalone artwork, not a screenshot of the editor viewport |
 | Direct filesystem access under `Android/data`/`Pictures` with runtime storage permission | No broad storage permission; SAF/FileProvider/cache exports | Done (modern replacement) |
 
@@ -68,8 +67,8 @@ no equivalent in this baseline.
 ## Verified in this baseline
 
 - `./gradlew :app:assembleDebug` succeeds (debug APK 16.7 MB).
-- `./gradlew :app:testDebugUnitTest` passes 17 tests:
-  `GmmCodecTest` (5), `GeoMathTest` (6), `SvgExporterTest` (2),
+- `./gradlew :app:testDebugUnitTest` passes 25 tests:
+  `GmmCodecTest` (5), `GeoMathTest` (6), `ShapeBuilderTest` (8), `SvgExporterTest` (2),
   `DrawingRepositoryTest` (3, Robolectric), `MainActivitySmokeTest`
   (1, Robolectric + Compose UI test).
 - Robolectric smoke test launches `MainActivity`, verifies the seeded
@@ -82,6 +81,13 @@ no equivalent in this baseline.
   file writes in save/create/duplicate/delete/seed; titles are trimmed.
 - The test build initially caught a real geometry bug: `GeoMath.arcSpec` derived
   an arc for non-arc shapes; it now rejects non-ARC shapes and invalid flags.
+- A later parity review corrected the arc fill from a sector to a chord-bounded
+  circular segment; `ShapeBuilderTest` now covers duplicate/two-back/collinear/
+  self-intersection transitions and arc preview polylines, and hit testing is
+  verified against the segment region.
+- The unified draw gesture now offers grid dots, square pending markers, arc
+  outline preview during endpoint drag, and long-press selection; these were
+  verified by logic/build/tests, not on a device.
 
 ## Not verified
 

@@ -91,14 +91,16 @@ class GeoMathTest {
         assertFalse(GeoMath.shapeContains(triangle, 8f, 8f))
         assertTrue(GeoMath.pointInPolygon(triangle.points, 2f, 2f))
 
-        val sector = GeoShape(
+        val segment = GeoShape(
             points = listOf(1f, 0f, 0f, 1f),
             segmentFlag = SegmentFlag.QUARTER_CLOCKWISE,
             shapeType = ShapeType.ARC,
             vertexFormat = 1
         )
-        assertTrue(GeoMath.shapeContains(sector, 0.4f, 0.4f))
-        assertFalse(GeoMath.shapeContains(sector, -0.5f, 0.5f))
+        // The fill is the circular segment outside the chord x + y = 1.
+        assertTrue(GeoMath.shapeContains(segment, 0.7f, 0.7f))
+        assertFalse(GeoMath.shapeContains(segment, 0.2f, 0.2f))
+        assertFalse(GeoMath.shapeContains(segment, -0.5f, 0.5f))
     }
 
     @Test

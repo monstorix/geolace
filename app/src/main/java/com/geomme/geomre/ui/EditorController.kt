@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Offset
 import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.geometry.Palettes
+import com.geomme.geomre.geometry.ShapeBuilder
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.io.SvgExporter
 import com.geomme.geomre.model.DEFAULT_BACKGROUND
@@ -14,7 +15,6 @@ import com.geomme.geomre.model.DEFAULT_COLOR
 import com.geomme.geomre.model.DrawingFile
 import com.geomme.geomre.model.GeoShape
 import com.geomme.geomre.model.PalettePrefs
-import com.geomme.geomre.model.SegmentFlag
 import com.geomme.geomre.model.ShapeType
 import com.geomme.geomre.render.PngExporter
 import kotlinx.coroutines.CoroutineScope
@@ -25,10 +25,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.log2
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.round
 
-enum class Tool { POLYGON, CIRCLE, ARC, FILL, PICK, ERASE, SELECT }
+enum class Tool { DRAW, FILL, PICK, ERASE, SELECT }
 
 private data class EditorSnapshot(
     val shapes: List<GeoShape>,
@@ -49,6 +55,7 @@ class EditorController(
     private val saveMutex = Mutex()
     private val undoStack = ArrayDeque<EditorSnapshot>()
     private val redoStack = ArrayDeque<EditorSnapshot>()
+    private val builder = ShapeBuilder()
     private var needsInitialFit = false
 
     var loaded by mutableStateOf(false)
@@ -67,11 +74,11 @@ class EditorController(
         private set
     var colorFilter by mutableStateOf(Palettes.defaultColorFilter.toList())
         private set
-    var tool by mutableStateOf(Tool.POLYGON)
-        private set
-    var arcFlag by mutableStateOf(SegmentFlag.QUARTER_CLOCKWISE)
+    var tool by mutableStateOf(Tool.DRAW)
         private set
     var pendingPoints by mutableStateOf<List<Pair<Float, Float>>>(emptyList())
+        private set
+    var previewStep by mutableStateOf(0)
         private set
     var selectedIndex by mutableStateOf<Int?>(null)
         private set
@@ -81,12 +88,17 @@ class EditorController(
         private set
     var halfHeight by mutableStateOf(100f)
         private set
+    var density by mutableStateOf(1f)
+        private set
     var canUndo by mutableStateOf(false)
         private set
     var canRedo by mutableStateOf(false)
         private set
-    private var viewWidth = 0
-    private var viewHeight = 0
+    private var viewWidth by mutableStateOf(0)
+    private var viewHeight by mutableStateOf(0)
+    private var arcDragging = false
+    private var arcDownX = 0f
+    private var arcDownY = 0f
 
     init {
         scope.launch {
@@ -115,9 +127,10 @@ class EditorController(
         }
     }
 
-    fun onViewportChanged(width: Int, height: Int) {
+    fun onViewportChanged(width: Int, height: Int, newDensity: Float = density) {
         viewWidth = width
         viewHeight = height
+        density = if (newDensity > 0f) newDensity else 1f
         if (needsInitialFit && width > 0 && height > 0) {
             needsInitialFit = false
             fitTo()
@@ -136,16 +149,25 @@ class EditorController(
         scheduleSave()
     }
 
-    fun chooseTool(newTool: Tool) {
-        if (tool == newTool) return
-        tool = newTool
-        pendingPoints = emptyList()
-        if (newTool != Tool.SELECT) selectedIndex = null
+    /** Grid spacing in fine world units (legacy grid: 2^floor(log2(192*halfHeight/dpHeight))). */
+    fun gridSpacing(): Float {
+        if (viewHeight <= 0) return 1f
+        val dpHeight = viewHeight / density
+        if (dpHeight <= 0f) return 1f
+        val j = halfHeight * 192f / dpHeight
+        if (j <= 0f) return 1f
+        return 2f.pow(floor(log2(j)))
     }
 
-    fun chooseArcFlag(flag: Int) {
-        arcFlag = flag
-        pendingPoints = emptyList()
+    fun chooseTool(newTool: Tool) {
+        if (newTool == Tool.SELECT) return
+        if (tool == newTool) {
+            if (newTool == Tool.DRAW) return
+            tool = Tool.DRAW
+        } else {
+            tool = newTool
+        }
+        selectedIndex = null
     }
 
     fun chooseColor(newColor: Int) {
@@ -164,95 +186,53 @@ class EditorController(
     }
 
     fun cancelPending() {
-        pendingPoints = emptyList()
+        builder.clear()
+        syncBuilder()
     }
 
+    fun previewArcOutline(): List<Pair<Float, Float>> =
+        if (tool == Tool.DRAW && previewStep != 0) builder.previewArcOutline() else emptyList()
+
     fun finishPolygon() {
-        if (pendingPoints.size >= 3) addShape(
-            GeoShape(
-                points = flatten(pendingPoints),
+        if (builder.points.size >= 3) {
+            val shape = GeoShape(
+                points = flatten(builder.points),
                 segmentFlag = 0,
                 color = color,
                 shapeType = ShapeType.POLYGON,
                 vertexFormat = 0
             )
-        )
-        pendingPoints = emptyList()
+            builder.clear()
+            syncBuilder()
+            addShape(shape)
+        }
     }
 
     fun onLongPressScreen(x: Float, y: Float) {
+        if (tool == Tool.SELECT) return
         val (wx, wy) = screenToWorld(x, y)
-        val hit = findShapeAt(wx, wy)
-        if (hit != null) {
-            tool = Tool.SELECT
-            pendingPoints = emptyList()
-            selectedIndex = hit
-        }
+        val hit = findShapeAt(wx, wy) ?: return
+        tool = Tool.SELECT
+        selectedIndex = hit
     }
 
     fun onTapScreen(x: Float, y: Float) {
         val (wx, wy) = screenToWorld(x, y)
-        val worldPerPixel = 2f * halfHeight / max(1, viewHeight)
-        val tolerance = 14f * worldPerPixel
-        val p = wx to wy
         when (tool) {
-            Tool.POLYGON -> {
-                if (pendingPoints.isEmpty()) {
-                    pendingPoints = listOf(p)
-                } else if (pendingPoints.size >= 3 &&
-                    hypot(p.first - pendingPoints.first().first, p.second - pendingPoints.first().second) <= tolerance
-                ) {
-                    finishPolygon()
-                } else if (hypot(p.first - pendingPoints.last().first, p.second - pendingPoints.last().second) <= tolerance) {
-                    // Ignore duplicate taps on the last vertex.
-                } else if (pendingPoints.size >= 2 && hypot(
-                        p.first - pendingPoints[pendingPoints.size - 2].first,
-                        p.second - pendingPoints[pendingPoints.size - 2].second
-                    ) <= tolerance
-                ) {
-                    // Tapping the previous vertex removes the last vertex (old last-point behaviour).
-                    pendingPoints = pendingPoints.dropLast(1)
+            Tool.DRAW -> {
+                val spacing = gridSpacing()
+                val sx = round(wx / spacing) * spacing
+                val sy = round(wy / spacing) * spacing
+                if (abs(sx) >= MAX_WORLD || abs(sy) >= MAX_WORLD) return
+                builder.addPoint(sx, sy)
+                val closed = builder.closed
+                if (closed) {
+                    val shape = builder.buildShape(color)
+                    builder.clear()
+                    syncBuilder()
+                    if (shape != null) addShape(shape)
                 } else {
-                    pendingPoints = pendingPoints + p
-                }
-            }
-            Tool.CIRCLE -> {
-                if (pendingPoints.isEmpty()) {
-                    pendingPoints = listOf(p)
-                } else {
-                    val c = pendingPoints[0]
-                    val r = hypot(p.first - c.first, p.second - c.second)
-                    if (r > tolerance) {
-                        addShape(
-                            GeoShape(
-                                points = listOf(c.first, c.second, p.first, p.second),
-                                segmentFlag = 0,
-                                color = color,
-                                shapeType = ShapeType.CIRCLE,
-                                vertexFormat = 1
-                            )
-                        )
-                        pendingPoints = emptyList()
-                    }
-                }
-            }
-            Tool.ARC -> {
-                if (pendingPoints.isEmpty()) {
-                    pendingPoints = listOf(p)
-                } else {
-                    val a = pendingPoints[0]
-                    if (hypot(p.first - a.first, p.second - a.second) > tolerance) {
-                        addShape(
-                            GeoShape(
-                                points = listOf(a.first, a.second, p.first, p.second),
-                                segmentFlag = arcFlag,
-                                color = color,
-                                shapeType = ShapeType.ARC,
-                                vertexFormat = 1
-                            )
-                        )
-                        pendingPoints = emptyList()
-                    }
+                    syncBuilder()
                 }
             }
             Tool.FILL -> {
@@ -283,9 +263,72 @@ class EditorController(
                 }
             }
             Tool.SELECT -> {
-                selectedIndex = findShapeAt(wx, wy)
+                val hit = findShapeAt(wx, wy)
+                if (hit == null) {
+                    selectedIndex = null
+                    tool = Tool.DRAW
+                } else {
+                    selectedIndex = hit
+                }
             }
         }
+    }
+
+    /**
+     * Starts an arc drag when there are exactly two pending points and the touch is within
+     * 24dp of either endpoint. Returns true when the gesture was captured.
+     */
+    fun onArcDragStart(x: Float, y: Float): Boolean {
+        if (tool != Tool.DRAW || builder.points.size != 2) return false
+        val (wx, wy) = screenToWorld(x, y)
+        val upp = 2f * halfHeight / max(1, viewHeight)
+        val tolerance = 24f * density * upp
+        val a = builder.points[0]
+        val b = builder.points[1]
+        val hit = hypot(wx - a.first, wy - a.second) <= tolerance ||
+            hypot(wx - b.first, wy - b.second) <= tolerance
+        if (!hit) return false
+        arcDragging = true
+        arcDownX = x
+        arcDownY = y
+        builder.setArcStep(0)
+        syncBuilder()
+        return true
+    }
+
+    fun onArcDragMove(x: Float, y: Float) {
+        if (!arcDragging || builder.points.size != 2) return
+        val a = worldToScreen(builder.points[0].first, builder.points[0].second)
+        val b = worldToScreen(builder.points[1].first, builder.points[1].second)
+        val chordX = b.x - a.x
+        val chordY = b.y - a.y
+        val len = hypot(chordX, chordY)
+        if (len < 0.001f) return
+        val cross = chordX * (y - arcDownY) - chordY * (x - arcDownX)
+        val perpendicular = cross / len
+        val threshold = 48f * density
+        val target = (-(perpendicular / threshold)).toInt().coerceIn(-2, 2)
+        if (target != builder.arcStep) {
+            builder.setArcStep(target)
+            syncBuilder()
+        }
+    }
+
+    /** Finishes an arc drag. Returns true when an arc shape was created. */
+    fun onArcDragEnd(): Boolean {
+        if (!arcDragging) return false
+        arcDragging = false
+        val step = builder.arcStep
+        if (step == 0) {
+            builder.setArcStep(0)
+            syncBuilder()
+            return false
+        }
+        val shape = builder.buildArcShape(color)
+        builder.clear()
+        syncBuilder()
+        if (shape != null) addShape(shape)
+        return shape != null
     }
 
     private fun addShape(shape: GeoShape) {
@@ -295,11 +338,23 @@ class EditorController(
         scheduleSave()
     }
 
+    private fun syncBuilder() {
+        pendingPoints = builder.points
+        previewStep = builder.arcStep
+    }
+
     private fun screenToWorld(x: Float, y: Float): Pair<Float, Float> {
         val upp = 2f * halfHeight / max(1, viewHeight)
         val wx = centerX + (x - viewWidth / 2f) * upp
         val wy = centerY - (y - viewHeight / 2f) * upp
         return wx to wy
+    }
+
+    private fun worldToScreen(wx: Float, wy: Float): Offset {
+        val upp = 2f * halfHeight / max(1, viewHeight)
+        val sx = (wx - centerX) / upp + viewWidth / 2f
+        val sy = (centerY - wy) / upp + viewHeight / 2f
+        return Offset(sx, sy)
     }
 
     private fun findShapeAt(wx: Float, wy: Float): Int? {
@@ -310,15 +365,23 @@ class EditorController(
     }
 
     fun onTransform(centroid: Offset, pan: Offset, zoom: Float) {
+        if (arcDragging) return
         if (viewWidth <= 0 || viewHeight <= 0) return
+        val aspect = viewWidth.toFloat() / viewHeight
         val oldHalf = halfHeight
         val oldUpp = 2f * oldHalf / viewHeight
         val worldX = centerX + (centroid.x - viewWidth / 2f) * oldUpp
         val worldY = centerY - (centroid.y - viewHeight / 2f) * oldUpp
-        val newHalf = (oldHalf / if (zoom > 0.0001f) zoom else 1f).coerceIn(0.05f, 1_000_000f)
+        val maxHalf = min(MAX_WORLD / aspect.coerceAtLeast(0.001f), MAX_WORLD)
+        val newHalf = (oldHalf / if (zoom > 0.0001f) zoom else 1f).coerceIn(MIN_HALF_HEIGHT, maxHalf)
         val newUpp = 2f * newHalf / viewHeight
-        centerX = worldX - (centroid.x - viewWidth / 2f) * newUpp - pan.x * newUpp
-        centerY = worldY + (centroid.y - viewHeight / 2f) * newUpp + pan.y * newUpp
+        var cx = worldX - (centroid.x - viewWidth / 2f) * newUpp - pan.x * newUpp
+        var cy = worldY + (centroid.y - viewHeight / 2f) * newUpp + pan.y * newUpp
+        val halfW = newHalf * aspect
+        cx = if (halfW < MAX_WORLD) cx.coerceIn(-MAX_WORLD + halfW, MAX_WORLD - halfW) else 0f
+        cy = if (newHalf < MAX_WORLD) cy.coerceIn(-MAX_WORLD + newHalf, MAX_WORLD - newHalf) else 0f
+        centerX = cx
+        centerY = cy
         halfHeight = newHalf
     }
 
@@ -336,10 +399,6 @@ class EditorController(
     }
 
     fun undo() {
-        if (pendingPoints.isNotEmpty()) {
-            pendingPoints = emptyList()
-            return
-        }
         val snapshot = undoStack.removeLastOrNull() ?: return
         redoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex))
         applySnapshot(snapshot)
@@ -359,7 +418,6 @@ class EditorController(
         shapes = snapshot.shapes
         bgColor = snapshot.bgColor
         selectedIndex = snapshot.selectedIndex?.takeIf { it in shapes.indices }
-        pendingPoints = emptyList()
     }
 
     private fun updateUndoFlags() {
@@ -444,5 +502,10 @@ class EditorController(
             }
             scope.cancel()
         }
+    }
+
+    private companion object {
+        const val MAX_WORLD = 100_000f
+        const val MIN_HALF_HEIGHT = 1f
     }
 }

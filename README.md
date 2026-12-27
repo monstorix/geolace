@@ -60,6 +60,7 @@ app/src/main/java/com/geomme/geomre/
   MainActivity.kt
   model/Models.kt            # GeoShape, DrawingFile, palette and filter models
   geometry/GeoMath.kt        # arc geometry, hit testing, bounds/camera fitting
+  geometry/ShapeBuilder.kt   # legacy unified point/arc builder state machine
   geometry/Palettes.kt       # 19 material colour groups and scheme generator
   io/GmmCodec.kt             # .gmm v2 reader/writer with legacy migration
   io/SvgExporter.kt          # SVG export
@@ -73,7 +74,7 @@ app/src/main/java/com/geomme/geomre/
   ui/AboutScreen.kt
   ui/Theme.kt, ui/App.kt, ui/ShareUtils.kt
 app/src/main/res/raw/       # GMM sample and tutorial MP4s copied from the APK
-app/src/test/java/...       # GmmCodec/GeoMath/SvgExporter JVM tests,
+app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter JVM tests,
                             # DrawingRepository + MainActivity Robolectric tests
 ```
 
@@ -89,14 +90,17 @@ those into shape-space units when `surfaceChanged` is true and writes
 
 Shapes remain world-space Y-up. The editor converts screen coordinates with
 `halfHeight` and renders with a negated Y scale, matching the old GL camera
-expectations used by the sample file.
+expectations used by the sample file. Arc fills are circular segments bounded
+by the chord (the row arc and fill centre is the chord midpoint in the old GL
+fan), not sectors through the supporting circle's centre.
 
 ## Next work
 
 1. Verify the UI on a device/emulator (gesture handling, SAF share/export,
    VideoView playback, rotation/state restoration).
-2. Fill the parity gaps listed in [docs/PARITY.md](docs/PARITY.md), especially
-   grid/snap, image/screenshot export fidelity and gallery edge cases.
+2. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
+   especially reorder/mode edge cases, image/screenshot export fidelity and
+   gallery archive/trash.
 3. Add instrumentation tests on a device and wire CI.
 4. Add release signing/versioning and an adaptive launcher icon.
 

@@ -10,6 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -68,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -76,6 +79,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -84,11 +88,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.Palettes
 import com.geomme.geomre.model.PalettePrefs
-import com.geomme.geomre.model.SegmentFlag
 import com.geomme.geomre.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.round
 
 @Composable
 fun EditorScreen(repository: DrawingRepository, id: String, onBack: () -> Unit) {
@@ -302,13 +308,14 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val halfHeight = controller.halfHeight
     val color = controller.color
     val pending = controller.pendingPoints
+    val previewArc = controller.previewArcOutline()
     val selectedIndex = controller.selectedIndex
-    val tool = controller.tool
+    val density = LocalDensity.current.density
 
     Box(
         modifier = modifier
             .background(Color(bgColor))
-            .onSizeChanged { controller.onViewportChanged(it.width, it.height) }
+            .onSizeChanged { controller.onViewportChanged(it.width, it.height, density) }
             .pointerInput(controller.id) {
                 detectTapGestures(
                     onTap = { controller.onTapScreen(it.x, it.y) },
@@ -320,16 +327,69 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                     controller.onTransform(centroid, pan, zoom)
                 }
             }
+            .pointerInput(controller.id) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!controller.onArcDragStart(down.position.x, down.position.y)) {
+                        return@awaitEachGesture
+                    }
+                    var dragging = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (!dragging &&
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        ) {
+                            dragging = true
+                        }
+                        if (dragging) {
+                            change.consume()
+                            controller.onArcDragMove(change.position.x, change.position.y)
+                        }
+                    }
+                    controller.onArcDragEnd()
+                }
+            }
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val safeHalf = halfHeight.coerceAtLeast(0.001f)
             val upp = 2f * safeHalf / size.height.coerceAtLeast(1f)
+            val pxPerWorld = size.height.coerceAtLeast(1f) / (2f * safeHalf)
             val s = size.height / (2f * safeHalf)
+            val gridSpacingWorld = controller.gridSpacing()
+            val pointSizePx = round(1.6f * density) * 4f
+            val gridDiameterPx = round(1.6f * density).coerceAtLeast(1f)
+            val gray = Color(0xFF808080)
             translate(left = size.width / 2f, top = size.height / 2f) {
                 scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
                     translate(left = -centerX, top = -centerY) {
                         shapes.forEach { shape ->
                             drawPath(ShapeRenderer.composePath(shape), Color(shape.color))
+                        }
+                        if (gridSpacingWorld > 0f) {
+                            val spacingPx = gridSpacingWorld * pxPerWorld
+                            if (spacingPx >= 2f) {
+                                val left = centerX - (size.width / 2f) * upp
+                                val right = centerX + (size.width / 2f) * upp
+                                val bottom = centerY - (size.height / 2f) * upp
+                                val top = centerY + (size.height / 2f) * upp
+                                val i0 = ceil(left / gridSpacingWorld).toInt()
+                                val i1 = floor(right / gridSpacingWorld).toInt()
+                                val j0 = ceil(bottom / gridSpacingWorld).toInt()
+                                val j1 = floor(top / gridSpacingWorld).toInt()
+                                val radius = (gridDiameterPx * 0.5f) / pxPerWorld
+                                for (i in i0..i1) {
+                                    val wx = i * gridSpacingWorld
+                                    for (j in j0..j1) {
+                                        drawCircle(
+                                            gray,
+                                            radius = radius,
+                                            center = Offset(wx, j * gridSpacingWorld)
+                                        )
+                                    }
+                                }
+                            }
                         }
                         selectedIndex?.let { index ->
                             shapes.getOrNull(index)?.let { shape ->
@@ -340,33 +400,35 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 )
                             }
                         }
-                        if (pending.isNotEmpty()) {
-                            val previewColor = Color(color)
-                            if (pending.size > 1) {
-                                val path = Path()
-                                path.moveTo(pending[0].first, pending[0].second)
-                                for (i in 1 until pending.size) {
-                                    path.lineTo(pending[i].first, pending[i].second)
-                                }
-                                drawPath(path, previewColor, style = Stroke(width = 2f * upp))
-                                if (tool == Tool.POLYGON && pending.size >= 3) {
-                                    val lastPoint = pending.last()
-                                    val firstPoint = pending.first()
-                                    drawLine(
-                                        previewColor,
-                                        Offset(lastPoint.first, lastPoint.second),
-                                        Offset(firstPoint.first, firstPoint.second),
-                                        strokeWidth = 2f * upp
-                                    )
-                                }
+                        if (pending.size > 1) {
+                            val path = Path()
+                            path.moveTo(pending[0].first, pending[0].second)
+                            for (i in 1 until pending.size) {
+                                path.lineTo(pending[i].first, pending[i].second)
                             }
-                            pending.forEach { p ->
-                                drawCircle(
-                                    previewColor,
-                                    radius = 6f * upp,
-                                    center = Offset(p.first, p.second)
-                                )
+                            drawPath(path, gray, style = Stroke(width = 2f * upp))
+                        }
+                        if (previewArc.size > 1) {
+                            val path = Path()
+                            path.moveTo(previewArc[0].first, previewArc[0].second)
+                            for (i in 1 until previewArc.size) {
+                                path.lineTo(previewArc[i].first, previewArc[i].second)
                             }
+                            drawPath(path, gray, style = Stroke(width = 2f * upp))
+                        }
+                        val halfSide = pointSizePx * 0.5f / pxPerWorld
+                        val hasArcPreview = previewArc.isNotEmpty()
+                        pending.forEachIndexed { index, p ->
+                            val pointColor = if (hasArcPreview && index >= pending.size - 2) {
+                                Color(color)
+                            } else {
+                                gray
+                            }
+                            drawRect(
+                                color = pointColor,
+                                topLeft = Offset(p.first - halfSide, p.second - halfSide),
+                                size = Size(halfSide * 2f, halfSide * 2f)
+                            )
                         }
                     }
                 }
@@ -391,26 +453,12 @@ private fun EditorControls(controller: EditorController) {
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Tool.entries.forEach { t ->
+            listOf(Tool.DRAW, Tool.FILL, Tool.PICK, Tool.ERASE).forEach { t ->
                 FilterChip(
                     selected = controller.tool == t,
                     onClick = { controller.chooseTool(t) },
                     label = { Text(toolLabel(t)) }
                 )
-            }
-        }
-        if (controller.tool == Tool.ARC) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ArcFlagChip(controller, SegmentFlag.QUARTER_CLOCKWISE, "Quarter ↻")
-                ArcFlagChip(controller, SegmentFlag.QUARTER_COUNTERCLOCKWISE, "Quarter ↺")
-                ArcFlagChip(controller, SegmentFlag.HALF_CLOCKWISE, "Half ↻")
-                ArcFlagChip(controller, SegmentFlag.HALF_COUNTERCLOCKWISE, "Half ↺")
             }
         }
         val hasPending = controller.pendingPoints.isNotEmpty()
@@ -426,7 +474,7 @@ private fun EditorControls(controller: EditorController) {
                 if (hasPending) {
                     TextButton(
                         onClick = { controller.finishPolygon() },
-                        enabled = controller.tool == Tool.POLYGON && controller.pendingPoints.size >= 3
+                        enabled = controller.tool == Tool.DRAW && controller.pendingPoints.size >= 3
                     ) { Text("Finish") }
                     TextButton(onClick = { controller.cancelPending() }) { Text("Clear points") }
                 }
@@ -442,20 +490,8 @@ private fun EditorControls(controller: EditorController) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ArcFlagChip(controller: EditorController, flag: Int, label: String) {
-    FilterChip(
-        selected = controller.arcFlag == flag,
-        onClick = { controller.chooseArcFlag(flag) },
-        label = { Text(label) }
-    )
-}
-
 private fun toolLabel(tool: Tool): String = when (tool) {
-    Tool.POLYGON -> "Polygon"
-    Tool.CIRCLE -> "Circle"
-    Tool.ARC -> "Arc"
+    Tool.DRAW -> "Draw"
     Tool.FILL -> "Fill"
     Tool.PICK -> "Pick"
     Tool.ERASE -> "Erase"

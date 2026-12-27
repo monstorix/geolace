@@ -27,8 +27,7 @@ object ShapeRenderer {
                 if (pts.isEmpty()) return path
                 path.moveTo(pts[0].first, pts[0].second)
                 for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
-                // Original renderer fills circular sectors (centre + arc).
-                path.lineTo(spec.centerX, spec.centerY)
+                // Original renderer fills circular segments (chord + arc).
                 path.close()
             }
             else -> {
@@ -55,7 +54,6 @@ object ShapeRenderer {
                 if (pts.isEmpty()) return path
                 path.moveTo(pts[0].first, pts[0].second)
                 for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
-                path.lineTo(spec.centerX, spec.centerY)
                 path.close()
             }
             else -> {

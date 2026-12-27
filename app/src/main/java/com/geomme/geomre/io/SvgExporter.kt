@@ -9,8 +9,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Writes the drawing as an SVG. Arcs are emitted as circular sectors (matching Geomme's
- * on-screen OpenGL renderer rather than its older chord-bounded SVG exporter).
+ * Writes the drawing as an SVG. Arcs are emitted as chord-bounded circular segments,
+ * matching both Geomme's on-screen OpenGL triangle fans and its original SVG exporter.
  */
 object SvgExporter {
     fun export(shapes: List<GeoShape>, bgColor: Int): String {
@@ -50,8 +50,7 @@ object SvgExporter {
                     sb.append("    <path d=\"M ").append(fmt(ax)).append(" ").append(fmt(ay))
                         .append(" A ").append(fmt(spec.radius)).append(" ").append(fmt(spec.radius))
                         .append(" 0 0 ").append(sweepFlag).append(" ").append(fmt(bx)).append(" ")
-                        .append(fmt(by)).append(" L ").append(fmt(spec.centerX)).append(" ")
-                        .append(fmt(spec.centerY)).append(" Z\" fill=\"").append(fill)
+                        .append(fmt(by)).append(" Z\" fill=\"").append(fill)
                         .append("\"/>\n")
                 }
                 else -> {
