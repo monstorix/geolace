@@ -18,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -38,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Undo
@@ -48,14 +51,17 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -76,15 +82,19 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.Palettes
 import com.geomme.geomre.model.PalettePrefs
@@ -218,7 +228,12 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                     IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
                         Icon(Icons.Default.Redo, contentDescription = "Redo")
                     }
-                    TextButton(onClick = { showPalette = true }) { Text("Colors") }
+                    IconButton(onClick = { showPalette = true }) {
+                        Icon(
+                            painterResource(R.drawable.ic_palette),
+                            contentDescription = "Colors"
+                        )
+                    }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(Icons.Default.Share, contentDescription = "Export or share")
@@ -440,62 +455,138 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorControls(controller: EditorController) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .navigationBarsPadding()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .navigationBarsPadding()
+                .padding(vertical = 10.dp)
         ) {
-            listOf(Tool.DRAW, Tool.FILL, Tool.PICK, Tool.ERASE).forEach { t ->
-                FilterChip(
-                    selected = controller.tool == t,
-                    onClick = { controller.chooseTool(t) },
-                    label = { Text(toolLabel(t)) }
-                )
-            }
-        }
-        val hasPending = controller.pendingPoints.isNotEmpty()
-        val hasSelection = controller.selectedIndex != null
-        if (hasPending || hasSelection) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (hasPending) {
-                    TextButton(
-                        onClick = { controller.finishPolygon() },
-                        enabled = controller.tool == Tool.DRAW && controller.pendingPoints.size >= 3
-                    ) { Text("Finish") }
-                    TextButton(onClick = { controller.cancelPending() }) { Text("Clear points") }
-                }
-                if (hasSelection) {
-                    TextButton(onClick = { controller.sendToBack() }) { Text("To back") }
-                    TextButton(onClick = { controller.sendBackward() }) { Text("Backward") }
-                    TextButton(onClick = { controller.bringForward() }) { Text("Forward") }
-                    TextButton(onClick = { controller.bringToFront() }) { Text("To front") }
-                    TextButton(onClick = { controller.deleteSelected() }) { Text("Delete") }
+                ToolToggle(
+                    icon = { Icon(Icons.Default.Edit, contentDescription = "Draw") },
+                    selected = controller.tool == Tool.DRAW,
+                    onClick = { controller.chooseTool(Tool.DRAW) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_fill),
+                            contentDescription = "Fill"
+                        )
+                    },
+                    selected = controller.tool == Tool.FILL,
+                    onClick = { controller.chooseTool(Tool.FILL) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_pick),
+                            contentDescription = "Pick"
+                        )
+                    },
+                    selected = controller.tool == Tool.PICK,
+                    onClick = { controller.chooseTool(Tool.PICK) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_eraser),
+                            contentDescription = "Erase"
+                        )
+                    },
+                    selected = controller.tool == Tool.ERASE,
+                    onClick = { controller.chooseTool(Tool.ERASE) }
+                )
+            }
+            val hasPending = controller.pendingPoints.isNotEmpty()
+            val hasSelection = controller.selectedIndex != null
+            if (hasPending || hasSelection) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 8.dp, end = 8.dp, top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasPending) {
+                        FilledTonalIconButton(
+                            onClick = { controller.finishPolygon() },
+                            enabled = controller.tool == Tool.DRAW && controller.pendingPoints.size >= 3
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_check),
+                                contentDescription = "Finish"
+                            )
+                        }
+                        FilledTonalIconButton(onClick = { controller.cancelPending() }) {
+                            Icon(
+                                painterResource(R.drawable.ic_clear),
+                                contentDescription = "Clear points"
+                            )
+                        }
+                    }
+                    if (hasSelection) {
+                        FilledTonalIconButton(onClick = { controller.sendToBack() }) {
+                            Icon(
+                                painterResource(R.drawable.send_to_back),
+                                contentDescription = "To back"
+                            )
+                        }
+                        FilledTonalIconButton(onClick = { controller.sendBackward() }) {
+                            Icon(
+                                painterResource(R.drawable.send_backward),
+                                contentDescription = "Backward"
+                            )
+                        }
+                        FilledTonalIconButton(onClick = { controller.bringForward() }) {
+                            Icon(
+                                painterResource(R.drawable.bring_forward),
+                                contentDescription = "Forward"
+                            )
+                        }
+                        FilledTonalIconButton(onClick = { controller.bringToFront() }) {
+                            Icon(
+                                painterResource(R.drawable.bring_to_front),
+                                contentDescription = "To front"
+                            )
+                        }
+                        FilledTonalIconButton(onClick = { controller.deleteSelected() }) {
+                            Icon(
+                                painterResource(R.drawable.ic_delete),
+                                contentDescription = "Delete"
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-private fun toolLabel(tool: Tool): String = when (tool) {
-    Tool.DRAW -> "Draw"
-    Tool.FILL -> "Fill"
-    Tool.PICK -> "Pick"
-    Tool.ERASE -> "Erase"
-    Tool.SELECT -> "Select"
+@Composable
+private fun ToolToggle(
+    icon: @Composable () -> Unit,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    FilledIconToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        modifier = Modifier.size(52.dp)
+    ) { icon() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -505,116 +596,211 @@ private fun PaletteSheet(controller: EditorController) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
-        Text("Colours", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        TabRow(selectedTabIndex = tab) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Colors",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Current color",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(controller.color))
+                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        PrimaryTabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Scheme") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Palette") })
         }
         if (tab == 0) {
-            LazyRow(
-                modifier = Modifier.padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                itemsIndexed(Palettes.schemeNames) { index, name ->
-                    FilterChip(
-                        selected = controller.palette.scheme == index,
-                        onClick = {
-                            controller.choosePalette(controller.palette.copy(scheme = index))
-                        },
-                        label = { Text(name) }
-                    )
+            Column(Modifier.padding(top = 10.dp)) {
+                Text("Scheme", style = MaterialTheme.typography.titleSmall)
+                LazyRow(
+                    modifier = Modifier.padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(Palettes.schemeNames) { index, name ->
+                        FilterChip(
+                            selected = controller.palette.scheme == index,
+                            onClick = {
+                                controller.choosePalette(controller.palette.copy(scheme = index))
+                            },
+                            label = { Text(name) }
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Base hue", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.width(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(12.dp))
+                Text("Base hue", style = MaterialTheme.typography.titleSmall)
+                LazyRow(
+                    modifier = Modifier.padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     itemsIndexed(Palettes.wheelColors.toList()) { index, color ->
                         val selected = controller.palette.hue == index
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(Color(color))
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onSurface
                                     } else {
-                                        Modifier
-                                    }
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    shape = CircleShape
                                 )
                                 .clickable {
                                     controller.choosePalette(controller.palette.copy(hue = index))
-                                }
-                        )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = "Selected hue",
+                                    tint = if (Color(color).luminance() > 0.5f) {
+                                        Color.Black
+                                    } else {
+                                        Color.White
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            FilterChip(
-                selected = controller.palette.withNeutrals,
-                onClick = {
-                    controller.choosePalette(
-                        controller.palette.copy(withNeutrals = !controller.palette.withNeutrals)
+                Spacer(Modifier.height(10.dp))
+                FilterChip(
+                    selected = controller.palette.withNeutrals,
+                    onClick = {
+                        controller.choosePalette(
+                            controller.palette.copy(withNeutrals = !controller.palette.withNeutrals)
+                        )
+                    },
+                    label = { Text("Include neutrals") }
+                )
+                Spacer(Modifier.height(12.dp))
+                val colors = Palettes.shadeColors(
+                    controller.palette.scheme,
+                    controller.palette.hue,
+                    controller.palette.withNeutrals
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Colors", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        colors.size.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                },
-                label = { Text("Include neutrals") }
-            )
-            Spacer(Modifier.height(8.dp))
-            val colors = Palettes.shades(
-                controller.palette.scheme,
-                controller.palette.hue,
-                controller.palette.withNeutrals
-            )
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(6),
-                modifier = Modifier.fillMaxWidth().height(220.dp)
-            ) {
-                items(colors) { color ->
-                    ColorSwatch(color, selected = controller.color == color) {
-                        controller.chooseColor(color)
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(6),
+                    modifier = Modifier.fillMaxWidth().height(216.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(colors, key = { it }) { color ->
+                        ColorSwatch(color, selected = controller.color == color) {
+                            controller.chooseColor(color)
+                        }
                     }
                 }
             }
         } else {
-            Spacer(Modifier.height(8.dp))
-            Text("Show or hide colour groups", style = MaterialTheme.typography.labelLarge)
-            LazyRow(
-                modifier = Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                itemsIndexed(Palettes.groupNames) { index, name ->
-                    FilterChip(
-                        selected = controller.colorFilter.getOrElse(index) { false },
+            Column(Modifier.padding(top = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Color groups", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "${controller.colorFilter.count { it }} of ${Palettes.groupNames.size} groups",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
                         onClick = {
-                            val filter = controller.colorFilter.toMutableList()
-                            if (index in filter.indices) {
-                                filter[index] = !filter[index]
-                            }
-                            controller.applyColorFilter(filter)
-                        },
-                        label = { Text(name) }
+                            controller.applyColorFilter(List(Palettes.groupNames.size) { true })
+                        }
+                    ) { Text("All") }
+                    TextButton(
+                        onClick = {
+                            controller.applyColorFilter(List(Palettes.groupNames.size) { false })
+                        }
+                    ) { Text("None") }
+                }
+                LazyRow(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    itemsIndexed(Palettes.groupNames) { index, name ->
+                        FilterChip(
+                            selected = controller.colorFilter.getOrElse(index) { false },
+                            onClick = {
+                                val filter = controller.colorFilter.toMutableList()
+                                if (index in filter.indices) {
+                                    filter[index] = !filter[index]
+                                }
+                                controller.applyColorFilter(filter)
+                            },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                val filtered = Palettes.filteredGroups(controller.colorFilter)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Colors", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        filtered.size.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            val filtered = Palettes.groups.flatMapIndexed { index, colors ->
-                if (controller.colorFilter.getOrElse(index) { false }) colors.toList() else emptyList()
-            }
-            if (filtered.isEmpty()) {
-                Text("All colour groups are hidden")
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(8),
-                    modifier = Modifier.fillMaxWidth().height(240.dp)
-                ) {
-                    items(filtered) { color ->
-                        ColorSwatch(color, selected = controller.color == color) {
-                            controller.chooseColor(color)
+                if (filtered.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().height(180.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "All color groups are hidden",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(42.dp),
+                        modifier = Modifier.fillMaxWidth().height(240.dp),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filtered, key = { it }) { color ->
+                            ColorSwatch(color, selected = controller.color == color) {
+                                controller.chooseColor(color)
+                            }
                         }
                     }
                 }
@@ -625,21 +811,33 @@ private fun PaletteSheet(controller: EditorController) {
 
 @Composable
 private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
+    val swatch = Color(color)
     Box(
         modifier = Modifier
-            .padding(3.dp)
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(color))
-            .then(
-                if (selected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(swatch)
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSurface
                 } else {
-                    Modifier
-                }
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                },
+                shape = RoundedCornerShape(10.dp)
             )
-            .clickable { onClick() }
-    )
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = "Selected color",
+                tint = if (swatch.luminance() > 0.55f) Color.Black else Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
 }
 
 private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, successMessage: String) {

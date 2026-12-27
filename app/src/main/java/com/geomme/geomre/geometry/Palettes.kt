@@ -52,6 +52,19 @@ object Palettes {
     const val DEFAULT_SCHEME = 7
     const val DEFAULT_WITH_NEUTRALS = true
 
+    /**
+     * Colours currently enabled by the group filter. The original grid only ever showed
+     * unique colours; distinguishing again here also protects imported filters.
+     */
+    fun filteredGroups(filter: List<Boolean>): List<Int> =
+        groups.flatMapIndexed { index, colors ->
+            if (filter.getOrElse(index) { false }) colors.toList() else emptyList()
+        }.distinct()
+
+    /** Scheme colours without duplicates (e.g. Square/Complementary reuse base hues). */
+    fun shadeColors(scheme: Int, hue: Int, withNeutrals: Boolean): List<Int> =
+        shades(scheme, hue, withNeutrals).distinct()
+
     fun shades(scheme: Int, hue: Int, withNeutrals: Boolean): List<Int> {
         val base = wheelColors[Math.floorMod(hue, wheelColors.size)]
         val angles: IntArray = when (Math.floorMod(scheme, 8)) {

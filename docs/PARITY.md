@@ -16,7 +16,7 @@ no equivalent in this baseline.
 | Pick colour under the pointer | Pick tool uses hit shape colour or background | Done |
 | Erase a shape | Erase tool deletes the hit shape | Done |
 | Long-press selects a shape and enters reorder mode; tapping empty canvas returns to drawing | `Tool.SELECT` selection outline; long press selects topmost hit, empty tap clears | Done |
-| Reorder: to back, backward, forward, to front | Toolbar chips in select mode | Done |
+| Reorder: to back, backward, forward, to front | Icon action row in select mode | Done |
 | Undo / redo | Snapshot stack (100 entries), covering add/delete/colour/background/move/reorder | Done |
 | Delete selected shape | Select-mode delete button | Done |
 
@@ -30,13 +30,14 @@ no equivalent in this baseline.
 | OpenGL ES 2 high-DPI rendering | Compose `Canvas`, viewport in pixels; draw scale follows `halfHeight` | Done (engine changed) |
 | Picking by GPU depth/colour readback | Analytical hit testing in shape order | Done (engine changed) |
 | Screen-capture FAB saved to `Pictures/Geomme` | Export PNG via document picker/SAF instead; no public-Pictures direct write | Partial |
+| Forced-dark system inversion tinted the canvas/palette | Explicit Material 3 day/night colour schemes; platform force-dark disabled at Activity/theme level; canvas colours stay true in dark mode | Done (logic; device visual check pending) |
 
 ## Colours
 
 | Old capability | GeommeRE | Status |
 | --- | --- | --- |
-| 19 material colour groups with enable/disable filter, 192 swatches | `Palettes.groups` / `defaultColorFilter` / palette sheet | Done |
-| Eight colour scheme families (`All`, `Analogous`, `Monochromatic`, `Complementary`, `Split complementary`, `Rectangle`, `Triadic`, `Square`) | `Palettes.schemeNames` + HSV generator | Partial (generated swatches, not the old exact wheel/ramp table) |
+| 19 material colour groups with enable/disable filter, 192 swatches | `Palettes.groups` / `defaultColorFilter`; palette sheet shows colour groups with All/None, active group count, empty hint, and single-swatch selection | Done (`PalettesTest` + Compose smoke) |
+| Eight colour scheme families (`All`, `Analogous`, `Monochromatic`, `Complementary`, `Split complementary`, `Rectangle`, `Triadic`, `Square`) | `Palettes.schemeNames` + HSV generator; swatches deduplicated before display (fixes repeated hues such as Square/Complementary) | Partial (generated swatches, not the old exact wheel/ramp table) |
 | Persist hue/scheme/neutrals in `.gmm` | Both semantic and legacy keys written; semantic preferred on read | Done |
 | Colour filter persisted in `.gmm` | `colorFilter` list written/read | Done |
 
@@ -45,7 +46,7 @@ no equivalent in this baseline.
 | Old capability | GeommeRE | Status |
 | --- | --- | --- |
 | `.gmm` v2 load/save with Gson and version migration (v0/v1 → v2) | `GmmCodec`; legacy vertices recovery, camera normalization, palette key compatibility | Done (unit tested) |
-| Sample `chick_tutorial.gmm` opens | Copied into `res/raw`, seeded on first run; test verifies 16 shapes / 9 arcs | Done |
+| Sample `chick_tutorial.gmm` opens | Copied into `res/raw` and opened read-only from the home toolbar icon beside Tutorials; no longer auto-seeded into the gallery. A one-time migration deletes an untouched legacy auto-seed, keeping edited copies; test verifies 16 shapes / 9 arcs / 6 polygons / 1 circle | Done |
 | Import `.gmm` via `ACTION_VIEW` / OpenDocument | Exported launcher activity with VIEW filters and in-app OpenDocument picker | Done |
 | Rename/duplicate/delete drawing | Dialog rename, duplicate adds " copy", permanent delete | Done |
 | Archive/trash table and restore | Index-based `DrawingMeta` list; no archive/trash | Partial |
@@ -62,19 +63,24 @@ no equivalent in this baseline.
 | Open-source licences / privacy policy WebView | Simple About screen with version only | Partial |
 | Google Play Analytics + crash reporting, opt-out preference | Not ported (intentionally removed) | Not yet (privacy-driven) |
 | Set-as-wallpaper / notification share actions | Not ported | Not yet |
-| Toolbar colour setting / navigation drawer / trash bin UI | Compose toolbar and palette sheet; no drawer/trash | Partial |
+| Toolbar colour setting / navigation drawer / trash bin UI | Material 3 top bar with icon actions, bottom icon tool dock and palette sheet; no drawer/trash | Partial |
+| Material Design / tonal surfaces for gallery, tutorial and about screens | Material 3 expressive colour schemes, tonal cards, rounded sheets, icon-only tool controls; theme changes with day/night mode | Done (logic; device visual check pending) |
 
 ## Verified in this baseline
 
 - `./gradlew :app:assembleDebug` succeeds (debug APK 16.7 MB).
-- `./gradlew :app:testDebugUnitTest` passes 25 tests:
+- `./gradlew :app:testDebugUnitTest` passes 33 tests:
   `GmmCodecTest` (5), `GeoMathTest` (6), `ShapeBuilderTest` (8), `SvgExporterTest` (2),
-  `DrawingRepositoryTest` (3, Robolectric), `MainActivitySmokeTest`
-  (1, Robolectric + Compose UI test).
-- Robolectric smoke test launches `MainActivity`, verifies the seeded
-  “Chick tutorial” appears, taps “New drawing”, verifies the editor opens, and
-  returns home. Repository tests cover seed-once, save/reload, duplicate,
-  rename, delete, `.gmm` re-decode, SVG output and PNG output.
+  `DrawingRepositoryTest` (6, Robolectric), `PalettesTest` (3, Robolectric),
+  `MainActivitySmokeTest` (3, Robolectric + Compose UI).
+- Compose smoke tests launch `MainActivity`, verify the empty home state and
+  toolbar icon actions, open the editor and check icon tools, open the palette
+  sheet and exercise colour-group None/All filtering, and open the read-only
+  sample then return home. Repository tests cover no auto-seed, one-time legacy
+  seed cleanup (untouched removed, edited kept), save/reload, duplicate,
+  rename, delete, `.gmm` re-decode, SVG output and PNG output. Palette tests
+  verify all 192 group colours are unique and every scheme/hue/neutrals
+  combination produces deduplicated swatches.
 - Repository tests caught and fixed a first-run duplicate-entry bug:
   `DrawingRepository.create()` wrote a new `.gmm` before loading the index, so
   a directory scan could add the same file twice. Index loading now precedes
@@ -88,6 +94,12 @@ no equivalent in this baseline.
 - The unified draw gesture now offers grid dots, square pending markers, arc
   outline preview during endpoint drag, and long-press selection; these were
   verified by logic/build/tests, not on a device.
+- The Material 3 redesign replaced text tool buttons with icon controls and
+  rebuilt the palette sheet: colour-group filters gained All/None controls and
+  an active-group count, and duplicated generated swatches are removed before
+  display. The sample is now a read-only checker screen with pan/zoom rather
+  than a seeded editable drawing. These UI flows are covered by Robolectric
+  Compose tests, but not yet visually verified on a device.
 
 ## Not verified
 

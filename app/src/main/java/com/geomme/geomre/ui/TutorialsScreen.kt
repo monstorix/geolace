@@ -4,24 +4,34 @@ import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.geomme.geomre.R
@@ -89,7 +99,13 @@ fun TutorialsScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Tutorials") },
+                title = {
+                    Text(
+                        "Tutorials",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -98,58 +114,98 @@ fun TutorialsScreen(onBack: () -> Unit) {
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        LazyColumn(
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TutorialHeader()
-            tutorials.forEach { tutorial ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tutorial.title, style = MaterialTheme.typography.titleMedium)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        tutorial.description,
+                        "Learn the gestures",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Short clips reproduced from the original Geomme app.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    val resource = tutorial.videoResource
-                    if (resource != null) {
-                        AndroidView(
-                            factory = { context ->
-                                VideoView(context).apply {
-                                    val controller = MediaController(context)
-                                    controller.setAnchorView(this)
-                                    setMediaController(controller)
-                                }
-                            },
-                            update = { video ->
-                                val uri = android.net.Uri.parse(
-                                    "android.resource://${video.context.packageName}/$resource"
-                                )
-                                if (video.tag != uri) {
-                                    video.tag = uri
-                                    video.setVideoURI(uri)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                        )
-                    }
                 }
-                Spacer(Modifier.height(4.dp))
+            }
+            items(tutorials, key = { it.title }) { tutorial ->
+                TutorialCard(tutorial)
             }
         }
     }
 }
 
 @Composable
-private fun TutorialHeader() {
-    Text(
-        "Original Geomme tutorial videos",
-        style = MaterialTheme.typography.titleSmall
-    )
+private fun TutorialCard(tutorial: Tutorial) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.padding(6.dp)
+                    )
+                }
+                Spacer(Modifier.size(10.dp))
+                Text(
+                    tutorial.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                tutorial.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val resource = tutorial.videoResource
+            if (resource != null) {
+                AndroidView(
+                    factory = { context ->
+                        VideoView(context).apply {
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                            val controller = MediaController(context)
+                            controller.setAnchorView(this)
+                            setMediaController(controller)
+                        }
+                    },
+                    update = { video ->
+                        val uri = android.net.Uri.parse(
+                            "android.resource://${video.context.packageName}/$resource"
+                        )
+                        if (video.tag != uri) {
+                            video.tag = uri
+                            video.setVideoURI(uri)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(196.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                )
+            }
+        }
+    }
 }

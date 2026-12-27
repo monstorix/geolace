@@ -5,11 +5,16 @@ GeommeRE is a modern Android rewrite of the legacy Geomme drawing app (package
 outside this repository as a reference; the old decompilation notes live in
 `../analysis/`.
 
-This repository is the first runnable baseline. It compiles as a modern
-Android app (compileSdk 36) and reproduces the core drawing workflow: free-form
-polygons, circles, quarter/half circular arcs, selection/reordering, fill,
-erase, colour picking, palettes, undo/redo, and `.gmm`/SVG/PNG import and
-export. It is not yet pixel- or feature-identical to the old app; see
+This repository is a runnable baseline with a Material 3 UI. It compiles as a
+modern Android app (compileSdk 36) and reproduces the core drawing workflow:
+free-form polygons, circles, quarter/half circular arcs, selection/reordering,
+fill, erase, colour picking, palettes, undo/redo, and `.gmm`/SVG/PNG import and
+export. The home screen starts empty; the bundled chick sample is opened
+read-only from its toolbar icon instead of being auto-seeded as a user drawing.
+The editor uses icon tool buttons and a colour sheet with All/None group
+filters and deduplicated swatches. Dark mode uses explicit Material 3 day/night
+colour schemes (platform forced-dark inversion is disabled). It is not yet
+pixel- or feature-identical to the old app; see
 [docs/PARITY.md](docs/PARITY.md).
 
 ## Stack
@@ -49,8 +54,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 No emulator or system image is present in the analysis environment, so the
 current baseline was verified by building the APK, by JVM unit tests of the
-codec and geometry, and by Robolectric tests of repository persistence and
-Compose home/editor navigation. It has not been tested on a physical device.
+codec, geometry, shape builder and exporters, and by 12 Robolectric tests
+(repository persistence, palette generation, the home/editor/sample Compose
+flows). `./gradlew :app:testDebugUnitTest` runs 33 tests in total. It has not
+been tested on a physical device.
 
 ## Source layout
 
@@ -66,16 +73,18 @@ app/src/main/java/com/geomme/geomre/
   io/SvgExporter.kt          # SVG export
   io/PngExporter.kt          # off-screen PNG export
   render/ShapeRenderer.kt    # Compose Path / Bitmap drawing of shapes
-  data/DrawingRepository.kt  # local drawing files + JSON index, seed import
+  data/DrawingRepository.kt  # local drawing files + JSON index, legacy seed cleanup
+  data/SampleDrawing.kt      # bundled chick sample loaded on demand
   ui/EditorController.kt     # editor state, undo/redo, tools, save logic
   ui/EditorScreen.kt         # canvas, gestures, toolbars, palette sheet
-  ui/HomeScreen.kt           # gallery, import, create, rename, delete
-  ui/TutorialsScreen.kt      # bundled tutorial videos
-  ui/AboutScreen.kt
+  ui/HomeScreen.kt           # empty-state gallery, import/create/rename/delete, sample & tutorials entry
+  ui/SampleScreen.kt         # read-only pan/zoom view of the chick sample
+  ui/TutorialsScreen.kt      # bundled tutorial videos in Material 3 cards
+  ui/AboutScreen.kt          # version, feature summary and credits
   ui/Theme.kt, ui/App.kt, ui/ShareUtils.kt
 app/src/main/res/raw/       # GMM sample and tutorial MP4s copied from the APK
-app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter JVM tests,
-                            # DrawingRepository + MainActivity Robolectric tests
+app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter/Palettes JVM tests,
+                            # DrawingRepository + Compose MainActivity Robolectric tests
 ```
 
 ## `.gmm` compatibility
@@ -98,11 +107,13 @@ fan), not sectors through the supporting circle's centre.
 
 1. Verify the UI on a device/emulator (gesture handling, SAF share/export,
    VideoView playback, rotation/state restoration).
-2. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
+2. Visually check the gallery, palette sheet and read-only sample on-device
+   under both light and dark themes.
+3. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
    especially reorder/mode edge cases, image/screenshot export fidelity and
    gallery archive/trash.
-3. Add instrumentation tests on a device and wire CI.
-4. Add release signing/versioning and an adaptive launcher icon.
+4. Add instrumentation tests on a device and wire CI.
+5. Add release signing/versioning and an adaptive launcher icon.
 
 The original Geomme APK is used only as a behavioural reference; check the
 original project's licensing before distributing anything derived from its

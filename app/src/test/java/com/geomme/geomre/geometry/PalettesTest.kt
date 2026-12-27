@@ -1,0 +1,40 @@
+package com.geomme.geomre.geometry
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PalettesTest {
+    @Test
+    fun allGroupsContainUniqueColors() {
+        val all = Palettes.groups.flatMap { it.toList() }
+        assertEquals(192, all.size)
+        assertEquals(all.size, all.toSet().size)
+        assertEquals(19, Palettes.groupNames.size)
+    }
+
+    @Test
+    fun defaultFilterHasUniqueColors() {
+        val colors = Palettes.filteredGroups(Palettes.defaultColorFilter.toList())
+        assertTrue(colors.isNotEmpty())
+        assertEquals(colors.size, colors.toSet().size)
+    }
+
+    @Test
+    fun schemeColorsAreDeduplicatedForEveryCombination() {
+        for (scheme in 0 until 8) {
+            for (hue in Palettes.wheelColors.indices) {
+                for (neutrals in listOf(false, true)) {
+                    val colors = Palettes.shadeColors(scheme, hue, neutrals)
+                    assertTrue(colors.isNotEmpty())
+                    assertEquals(colors.size, colors.toSet().size)
+                }
+            }
+        }
+    }
+}

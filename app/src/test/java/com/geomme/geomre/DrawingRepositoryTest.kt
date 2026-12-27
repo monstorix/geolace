@@ -3,6 +3,7 @@ package com.geomme.geomre
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.geomme.geomre.data.DrawingRepository
+import com.geomme.geomre.data.SampleDrawing
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.model.DrawingFile
 import com.geomme.geomre.model.GeoShape
@@ -30,19 +31,43 @@ class DrawingRepositoryTest {
     }
 
     @Test
-    fun seedsSampleOnceAndPersistsIndex() {
-        val repository = DrawingRepository(context)
-        repository.ensureSeed()
-        val items = repository.list()
-        assertEquals(1, items.size)
-        val sample = repository.load(items[0].id)
-        assertNotNull(sample)
-        assertEquals(16, sample!!.shapes.size)
+    fun sampleDrawingMatchesOriginalAsset() {
+        val sample = SampleDrawing.load(context)
+        assertEquals(16, sample.shapes.size)
+        assertEquals(9, sample.shapes.count { it.shapeType == ShapeType.ARC })
+        assertEquals(6, sample.shapes.count { it.shapeType == ShapeType.POLYGON })
+        assertEquals(1, sample.shapes.count { it.shapeType == ShapeType.CIRCLE })
+        assertEquals(-10453621, sample.bgColor)
+    }
 
-        // A new repository instance must see the persisted index.
-        val reloaded = DrawingRepository(context).list()
-        assertEquals(1, reloaded.size)
-        assertEquals(items[0].id, reloaded[0].id)
+    @Test
+    fun freshHomeDoesNotAutoSeedSampleDrawing() {
+        val repository = DrawingRepository(context)
+        repository.removeLegacyAutoSeed()
+        assertTrue(repository.list().isEmpty())
+    }
+
+    @Test
+    fun legacyAutoSeedIsRemovedOnlyWhenUntouched() {
+        val repository = DrawingRepository(context)
+        val untouched = repository.create("Chick tutorial", SampleDrawing.load(context))
+        assertEquals(16, repository.load(untouched.id)!!.shapes.size)
+        repository.removeLegacyAutoSeed()
+        assertTrue(repository.list().isEmpty())
+
+        // The migration runs once; a drawing created later is never auto-deleted.
+        val later = repository.create("Chick tutorial", SampleDrawing.load(context))
+        repository.removeLegacyAutoSeed()
+        assertEquals(listOf(later.id), repository.list().map { it.id })
+    }
+
+    @Test
+    fun editedLegacySampleIsKept() {
+        val repository = DrawingRepository(context)
+        val edited = SampleDrawing.load(context).copy(bgColor = 0xFF000000.toInt())
+        val meta = repository.create("Chick tutorial", edited)
+        repository.removeLegacyAutoSeed()
+        assertEquals(listOf(meta.id), repository.list().map { it.id })
     }
 
     @Test

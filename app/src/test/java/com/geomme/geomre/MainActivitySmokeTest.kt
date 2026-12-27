@@ -1,6 +1,7 @@
 package com.geomme.geomre
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -17,24 +18,61 @@ class MainActivitySmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    @Test
-    fun homeShowsSeededSampleAndOpensEditor() {
+    private fun waitForDescription(description: String) {
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("Chick tutorial").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription(description)
+                .fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun waitForText(text: String) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun homeStartsEmptyAndEditorUsesIconTools() {
+        waitForText("A blank canvas awaits")
         composeRule.onNodeWithText("GeommeRE").assertExists()
-        composeRule.onNodeWithText("Chick tutorial").assertExists()
+        composeRule.onNodeWithContentDescription("Sample drawing").assertExists()
+        composeRule.onNodeWithContentDescription("Tutorials").assertExists()
+        composeRule.onNodeWithContentDescription("Import").assertExists()
 
         composeRule.onNodeWithText("New drawing", useUnmergedTree = true).performClick()
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("Colors").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithContentDescription("Back").assertExists()
-        composeRule.onNodeWithText("Colors").assertExists()
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForDescription("Colors")
+        composeRule.onNodeWithContentDescription("Draw").assertExists()
+        composeRule.onNodeWithContentDescription("Fill").assertExists()
+        composeRule.onNodeWithContentDescription("Pick").assertExists()
+        composeRule.onNodeWithContentDescription("Erase").assertExists()
 
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("Chick tutorial").fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("Untitled")
+    }
+
+    @Test
+    fun paletteSheetFiltersGroupsWithoutDuplicates() {
+        waitForText("A blank canvas awaits")
+        composeRule.onNodeWithText("New drawing", useUnmergedTree = true).performClick()
+        waitForDescription("Colors")
+        composeRule.onNodeWithContentDescription("Colors").performClick()
+        waitForText("Scheme")
+        composeRule.onNodeWithText("Palette").performClick()
+        waitForText("Color groups")
+        composeRule.onNodeWithText("None").performClick()
+        waitForText("All color groups are hidden")
+        composeRule.onNodeWithText("All").performClick()
+        waitForText("19 of 19 groups")
+    }
+
+    @Test
+    fun sampleEntryOpensReadOnlyDrawing() {
+        waitForText("A blank canvas awaits")
+        composeRule.onNodeWithContentDescription("Sample drawing").performClick()
+        waitForText("Chick tutorial")
+        waitForDescription("Sample canvas")
+        composeRule.onNodeWithText("Original sample drawing").assertExists()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("A blank canvas awaits")
     }
 }

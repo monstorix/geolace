@@ -17,6 +17,7 @@ sealed interface Screen {
     data object Home : Screen
     data class Editor(val id: String) : Screen
     data object Tutorials : Screen
+    data object Sample : Screen
     data object About : Screen
 }
 
@@ -59,6 +60,7 @@ fun GeommeApp(
             refreshKey = homeRefresh,
             openEditor = { screen = Screen.Editor(it) },
             openTutorials = { screen = Screen.Tutorials },
+            openSample = { screen = Screen.Sample },
             openAbout = { screen = Screen.About },
             onChanged = { homeRefresh++ }
         )
@@ -71,6 +73,7 @@ fun GeommeApp(
             }
         )
         Screen.Tutorials -> TutorialsScreen(onBack = { screen = Screen.Home })
+        Screen.Sample -> SampleScreen(onBack = { screen = Screen.Home })
         Screen.About -> AboutScreen(onBack = { screen = Screen.Home })
     }
 }

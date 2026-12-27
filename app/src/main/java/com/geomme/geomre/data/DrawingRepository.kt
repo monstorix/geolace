@@ -1,7 +1,6 @@
 package com.geomme.geomre.data
 
 import android.content.Context
-import com.geomme.geomre.R
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.io.GmmFormatException
 import com.geomme.geomre.io.SvgExporter
@@ -177,27 +176,31 @@ class DrawingRepository(private val context: Context) {
         if (list.removeAll { it.id == id }) writeIndexLocked()
     }
 
-    /** Imports the bundled chick tutorial once, mirroring the original first-launch sample. */
-    fun ensureSeed() {
+    /**
+     * Previous development builds auto-seeded the bundled chick tutorial as a regular
+     * drawing. The sample now lives behind its own toolbar entry, so remove only an
+     * untouched auto-seeded copy from those installs; edited or renamed files are kept.
+     */
+    fun removeLegacyAutoSeed() {
         val prefs = context.getSharedPreferences("geomme", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("seeded", false)) return
+        if (prefs.getBoolean("seed_removed", false)) return
         synchronized(lock) {
             val list = loadIndexLocked()
-            if (list.isEmpty()) {
-                try {
-                    val text = context.resources.openRawResource(R.raw.chick_tutorial)
-                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    val drawing = GmmCodec.decode(text)
-                    val id = UUID.randomUUID().toString()
-                    val now = System.currentTimeMillis()
-                    fileFor(id).writeText(GmmCodec.encode(drawing))
-                    list.add(DrawingMeta(id, "Chick tutorial", now, now))
+            val normalized = runCatching {
+                GmmCodec.encode(GmmCodec.decode(SampleDrawing.text(context)))
+            }.getOrNull()
+            if (normalized != null) {
+                val ids = list.filter { meta ->
+                    meta.title == "Chick tutorial" &&
+                        fileFor(meta.id).let { it.exists() && it.readText() == normalized }
+                }.map { it.id }
+                if (ids.isNotEmpty()) {
+                    ids.forEach { fileFor(it).delete() }
+                    list.removeAll { it.id in ids }
                     writeIndexLocked()
-                } catch (_: Exception) {
-                    // The app still works without the sample.
                 }
             }
-            prefs.edit().putBoolean("seeded", true).apply()
+            prefs.edit().putBoolean("seed_removed", true).apply()
         }
     }
 
