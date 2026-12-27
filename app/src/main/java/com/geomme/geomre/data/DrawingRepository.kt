@@ -106,13 +106,15 @@ class DrawingRepository(private val context: Context) {
     fun save(id: String, drawing: DrawingFile) = synchronized(lock) {
         val f = fileFor(id)
         val text = GmmCodec.encode(drawing)
+        // Capture the index before creating a new file: otherwise a first-run
+        // directory scan would see the new .gmm and add a duplicate entry.
+        val list = loadIndexLocked()
         val tmp = File(drawingsDir, f.name + ".tmp")
         tmp.writeText(text)
         if (!tmp.renameTo(f)) {
             f.writeText(text)
             tmp.delete()
         }
-        val list = loadIndexLocked()
         val idx = list.indexOfFirst { it.id == id }
         val now = System.currentTimeMillis()
         if (idx >= 0) {
@@ -127,9 +129,10 @@ class DrawingRepository(private val context: Context) {
         synchronized(lock) {
             val id = UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
-            val meta = DrawingMeta(id, title.ifBlank { "Untitled" }, now, now)
+            val meta = DrawingMeta(id, title.trim().ifBlank { "Untitled" }, now, now)
+            val list = loadIndexLocked()
             fileFor(id).writeText(GmmCodec.encode(drawing))
-            loadIndexLocked().add(meta)
+            list.add(meta)
             writeIndexLocked()
             meta
         }
@@ -147,26 +150,30 @@ class DrawingRepository(private val context: Context) {
         val list = loadIndexLocked()
         val idx = list.indexOfFirst { it.id == id }
         if (idx >= 0) {
-            list[idx] = list[idx].copy(title = title.ifBlank { "Untitled" }, editedAt = System.currentTimeMillis())
+            list[idx] = list[idx].copy(
+                title = title.trim().ifBlank { "Untitled" },
+                editedAt = System.currentTimeMillis()
+            )
             writeIndexLocked()
         }
     }
 
     fun duplicate(id: String): DrawingMeta? = synchronized(lock) {
-        val meta = loadIndexLocked().firstOrNull { it.id == id } ?: return null
+        val list = loadIndexLocked()
+        val meta = list.firstOrNull { it.id == id } ?: return null
         val drawing = load(id) ?: return null
         val newId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         val copy = DrawingMeta(newId, meta.title + " copy", now, now)
         fileFor(newId).writeText(GmmCodec.encode(drawing))
-        loadIndexLocked().add(copy)
+        list.add(copy)
         writeIndexLocked()
         copy
     }
 
     fun delete(id: String) = synchronized(lock) {
-        fileFor(id).delete()
         val list = loadIndexLocked()
+        fileFor(id).delete()
         if (list.removeAll { it.id == id }) writeIndexLocked()
     }
 
@@ -175,7 +182,8 @@ class DrawingRepository(private val context: Context) {
         val prefs = context.getSharedPreferences("geomme", Context.MODE_PRIVATE)
         if (prefs.getBoolean("seeded", false)) return
         synchronized(lock) {
-            if (loadIndexLocked().isEmpty()) {
+            val list = loadIndexLocked()
+            if (list.isEmpty()) {
                 try {
                     val text = context.resources.openRawResource(R.raw.chick_tutorial)
                         .bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -183,7 +191,7 @@ class DrawingRepository(private val context: Context) {
                     val id = UUID.randomUUID().toString()
                     val now = System.currentTimeMillis()
                     fileFor(id).writeText(GmmCodec.encode(drawing))
-                    loadIndexLocked().add(DrawingMeta(id, "Chick tutorial", now, now))
+                    list.add(DrawingMeta(id, "Chick tutorial", now, now))
                     writeIndexLocked()
                 } catch (_: Exception) {
                     // The app still works without the sample.

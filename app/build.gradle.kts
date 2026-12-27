@@ -1,3 +1,6 @@
+import java.io.File
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -36,6 +39,30 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Keep Robolectric's SDK jar cache inside the project so the
+                // test JVM never depends on a writable home directory.
+                val robolectricHome = rootProject.layout.projectDirectory
+                    .dir(".robolectric-home").asFile.absolutePath
+                it.doFirst { File(robolectricHome).mkdirs() }
+                it.systemProperty("user.home", robolectricHome)
+                val proxy = System.getenv("https_proxy")
+                    ?: System.getenv("http_proxy")
+                if (!proxy.isNullOrBlank()) {
+                    val uri = URI(proxy)
+                    if (uri.host != null && uri.port > 0) {
+                        it.systemProperty("http.proxyHost", uri.host)
+                        it.systemProperty("http.proxyPort", uri.port.toString())
+                        it.systemProperty("https.proxyHost", uri.host)
+                        it.systemProperty("https.proxyPort", uri.port.toString())
+                    }
+                }
+            }
+        }
+    }
 }
 
 dependencies {
@@ -52,5 +79,11 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("com.google.code.gson:gson:2.11.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

@@ -59,7 +59,7 @@ no equivalent in this baseline.
 
 | Old capability | GeommeRE | Status |
 | --- | --- | --- |
-| 9 tutorial MP4s (chick, polygon, last-point, circle, segment, edit-line, zoom, go-back, capture) | `TutorialsScreen` plays bundled raw videos with `VideoView` | Done (not yet device-tested) |
+| 9 tutorial entries (8 bundled MP4s: polygon, circle, zoom, segment, go-back/undo, edit-line, last-point/close, capture-screen; reorder shown as text) | `TutorialsScreen` plays bundled raw videos with `VideoView` and uses the original titles/descriptions | Done (video playback not yet device-tested) |
 | Open-source licences / privacy policy WebView | Simple About screen with version only | Partial |
 | Google Play Analytics + crash reporting, opt-out preference | Not ported (intentionally removed) | Not yet (privacy-driven) |
 | Set-as-wallpaper / notification share actions | Not ported | Not yet |
@@ -68,8 +68,18 @@ no equivalent in this baseline.
 ## Verified in this baseline
 
 - `./gradlew :app:assembleDebug` succeeds (debug APK 16.7 MB).
-- `./gradlew :app:testDebugUnitTest` passes 13 JVM tests:
-  `GmmCodecTest` (5), `GeoMathTest` (6), `SvgExporterTest` (2).
+- `./gradlew :app:testDebugUnitTest` passes 17 tests:
+  `GmmCodecTest` (5), `GeoMathTest` (6), `SvgExporterTest` (2),
+  `DrawingRepositoryTest` (3, Robolectric), `MainActivitySmokeTest`
+  (1, Robolectric + Compose UI test).
+- Robolectric smoke test launches `MainActivity`, verifies the seeded
+  “Chick tutorial” appears, taps “New drawing”, verifies the editor opens, and
+  returns home. Repository tests cover seed-once, save/reload, duplicate,
+  rename, delete, `.gmm` re-decode, SVG output and PNG output.
+- Repository tests caught and fixed a first-run duplicate-entry bug:
+  `DrawingRepository.create()` wrote a new `.gmm` before loading the index, so
+  a directory scan could add the same file twice. Index loading now precedes
+  file writes in save/create/duplicate/delete/seed; titles are trimmed.
 - The test build initially caught a real geometry bug: `GeoMath.arcSpec` derived
   an arc for non-arc shapes; it now rejects non-ARC shapes and invalid flags.
 

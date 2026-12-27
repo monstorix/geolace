@@ -5,6 +5,7 @@ local.properties
 *.iml
 .idea/
 .kotlin/
+.robolectric-home/
 captures/
 *.apk
 *.aab

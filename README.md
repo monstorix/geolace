@@ -48,8 +48,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 No emulator or system image is present in the analysis environment, so the
-current baseline was verified by building the APK and by JVM unit tests of the
-codec and geometry, not by on-device UI testing.
+current baseline was verified by building the APK, by JVM unit tests of the
+codec and geometry, and by Robolectric tests of repository persistence and
+Compose home/editor navigation. It has not been tested on a physical device.
 
 ## Source layout
 
@@ -60,10 +61,10 @@ app/src/main/java/com/geomme/geomre/
   model/Models.kt            # GeoShape, DrawingFile, palette and filter models
   geometry/GeoMath.kt        # arc geometry, hit testing, bounds/camera fitting
   geometry/Palettes.kt       # 19 material colour groups and scheme generator
-  geometry/ShapeRenderer.kt  # Compose Path / Bitmap drawing of shapes
   io/GmmCodec.kt             # .gmm v2 reader/writer with legacy migration
   io/SvgExporter.kt          # SVG export
   io/PngExporter.kt          # off-screen PNG export
+  render/ShapeRenderer.kt    # Compose Path / Bitmap drawing of shapes
   data/DrawingRepository.kt  # local drawing files + JSON index, seed import
   ui/EditorController.kt     # editor state, undo/redo, tools, save logic
   ui/EditorScreen.kt         # canvas, gestures, toolbars, palette sheet
@@ -72,7 +73,8 @@ app/src/main/java/com/geomme/geomre/
   ui/AboutScreen.kt
   ui/Theme.kt, ui/App.kt, ui/ShareUtils.kt
 app/src/main/res/raw/       # GMM sample and tutorial MP4s copied from the APK
-app/src/test/java/...       # GmmCodec, GeoMath and SvgExporter JVM tests
+app/src/test/java/...       # GmmCodec/GeoMath/SvgExporter JVM tests,
+                            # DrawingRepository + MainActivity Robolectric tests
 ```
 
 ## `.gmm` compatibility
@@ -95,7 +97,7 @@ expectations used by the sample file.
    VideoView playback, rotation/state restoration).
 2. Fill the parity gaps listed in [docs/PARITY.md](docs/PARITY.md), especially
    grid/snap, image/screenshot export fidelity and gallery edge cases.
-3. Add UI/instrumentation tests and wire CI.
+3. Add instrumentation tests on a device and wire CI.
 4. Add release signing/versioning and an adaptive launcher icon.
 
 The original Geomme APK is used only as a behavioural reference; check the
