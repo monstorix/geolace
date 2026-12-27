@@ -1,0 +1,200 @@
+package com.geomme.geomre.geometry
+
+import com.geomme.geomre.model.GeoShape
+import com.geomme.geomre.model.ShapeType
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+data class ArcSpec(
+    val centerX: Float,
+    val centerY: Float,
+    val radius: Float,
+    val startDeg: Double,
+    val sweepDeg: Double
+)
+
+data class Bounds(val minX: Float, val minY: Float, val maxX: Float, val maxY: Float) {
+    val width: Float get() = maxX - minX
+    val height: Float get() = maxY - minY
+    val centerX: Float get() = (minX + maxX) / 2f
+    val centerY: Float get() = (minY + maxY) / 2f
+}
+
+object GeoMath {
+    /**
+     * Computes the circle supporting an arc. Points are the two chord endpoints and the
+     * offset is the original Geomme SegmentFlag convention (quarter = +/-1, half = +/-2).
+     * The returned sweep describes traversal from point 0 to point 1 in world coordinates
+     * (Y up). Arc shapes are rendered as circular sectors (centre + arc + centre), matching
+     * the original GL renderer's triangle fans.
+     */
+    fun arcSpec(shape: GeoShape): ArcSpec? {
+        val p = shape.points
+        if (shape.shapeType != ShapeType.ARC || p.size < 4) return null
+        val ax = p[0]; val ay = p[1]; val bx = p[2]; val by = p[3]
+        val flag = shape.segmentFlag
+        if (abs(flag) != 1 && abs(flag) != 2) return null
+        if (abs(flag) == 1) {
+            val cx: Float
+            val cy: Float
+            if (flag > 0) {
+                cy = (-ax + ay + bx + by) / 2f
+                cx = (ax + ay + bx - by) / 2f
+            } else {
+                cy = (ax + ay - bx + by) / 2f
+                cx = (ax - ay + bx + by) / 2f
+            }
+            val r = hypot(ax - cx, ay - cy)
+            if (r <= 0.0001f) return null
+            return ArcSpec(
+                cx, cy, r,
+                Math.toDegrees(atan2(ay - cy, ax - cx).toDouble()),
+                if (flag > 0) 90.0 else -90.0
+            )
+        } else {
+            val cx = (ax + bx) / 2f
+            val cy = (ay + by) / 2f
+            val r = hypot(ax - cx, ay - cy)
+            if (r <= 0.0001f) return null
+            return ArcSpec(
+                cx, cy, r,
+                Math.toDegrees(atan2(ay - cy, ax - cx).toDouble()),
+                if (flag > 0) -180.0 else 180.0
+            )
+        }
+    }
+
+    fun arcPoints(spec: ArcSpec, segments: Int = 48): List<Pair<Float, Float>> {
+        val result = ArrayList<Pair<Float, Float>>(segments + 1)
+        val start = Math.toRadians(spec.startDeg)
+        val sweep = Math.toRadians(spec.sweepDeg)
+        for (i in 0..segments) {
+            val a = start + sweep * i / segments
+            result.add(
+                (spec.centerX + spec.radius * cos(a)).toFloat() to
+                    (spec.centerY + spec.radius * sin(a)).toFloat()
+            )
+        }
+        return result
+    }
+
+    fun points(shape: GeoShape): List<Pair<Float, Float>> {
+        val result = ArrayList<Pair<Float, Float>>(shape.points.size / 2)
+        var i = 0
+        while (i + 1 < shape.points.size) {
+            result.add(shape.points[i] to shape.points[i + 1])
+            i += 2
+        }
+        return result
+    }
+
+    fun circle(shape: GeoShape): Triple<Float, Float, Float>? {
+        if (shape.points.size < 4) return null
+        val cx = shape.points[0]
+        val cy = shape.points[1]
+        val r = hypot(shape.points[2] - cx, shape.points[3] - cy)
+        if (r <= 0.0001f) return null
+        return Triple(cx, cy, r)
+    }
+
+    fun shapeContains(shape: GeoShape, x: Float, y: Float): Boolean {
+        if (shape.deleted) return false
+        return when (shape.shapeType) {
+            ShapeType.CIRCLE -> {
+                val c = circle(shape) ?: return false
+                val dx = x - c.first
+                val dy = y - c.second
+                dx * dx + dy * dy <= c.third * c.third
+            }
+            ShapeType.ARC -> {
+                val spec = arcSpec(shape) ?: return false
+                val dx = x - spec.centerX
+                val dy = y - spec.centerY
+                if (dx * dx + dy * dy > spec.radius * spec.radius) return false
+                val angle = Math.toDegrees(atan2(dy, dx).toDouble())
+                var rel = (angle - spec.startDeg) % 360.0
+                if (rel > 180.0) rel -= 360.0
+                if (rel <= -180.0) rel += 360.0
+                if (spec.sweepDeg >= 0.0) rel >= -0.01 && rel <= spec.sweepDeg + 0.01
+                else rel <= 0.01 && rel >= spec.sweepDeg - 0.01
+            }
+            else -> pointInPolygon(shape.points, x, y)
+        }
+    }
+
+    fun pointInPolygon(points: List<Float>, x: Float, y: Float): Boolean {
+        if (points.size < 6) return false
+        var inside = false
+        var j = points.size - 2
+        var i = 0
+        while (i + 1 < points.size) {
+            val xi = points[i]
+            val yi = points[i + 1]
+            val xj = points[j]
+            val yj = points[j + 1]
+            val crosses = (yi > y) != (yj > y) &&
+                x < (xj - xi) * (y - yi) / (yj - yi) + xi
+            if (crosses) inside = !inside
+            j = i
+            i += 2
+        }
+        return inside
+    }
+
+    fun bounds(shapes: List<GeoShape>, includeDeleted: Boolean = false): Bounds? {
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        fun include(px: Float, py: Float) {
+            if (px < minX) minX = px
+            if (py < minY) minY = py
+            if (px > maxX) maxX = px
+            if (py > maxY) maxY = py
+        }
+        var any = false
+        for (shape in shapes) {
+            if (!includeDeleted && shape.deleted) continue
+            if (shape.points.isEmpty()) continue
+            any = true
+            when (shape.shapeType) {
+                ShapeType.CIRCLE -> {
+                    val c = circle(shape) ?: continue
+                    include(c.first - c.third, c.second - c.third)
+                    include(c.first + c.third, c.second + c.third)
+                }
+                ShapeType.ARC -> {
+                    val spec = arcSpec(shape) ?: continue
+                    include(spec.centerX, spec.centerY)
+                    for ((px, py) in arcPoints(spec, 32)) include(px, py)
+                }
+                else -> for ((px, py) in points(shape)) include(px, py)
+            }
+        }
+        if (!any) return null
+        return Bounds(minX, minY, maxX, maxY)
+    }
+
+    /** Camera that shows all shapes with a small margin. Returns (centerX, centerY, halfHeight). */
+    fun fitCamera(bounds: Bounds, aspect: Float): Triple<Float, Float, Float> {
+        val safeAspect = if (aspect > 0.01f) aspect else 1f
+        val halfH = max(bounds.height / 2f, bounds.width / (2f * safeAspect))
+        return Triple(bounds.centerX, bounds.centerY, max(halfH * 1.15f, 10f))
+    }
+
+    fun round(value: Float, digits: Int = 3): String {
+        val p = Math.pow(10.0, digits.toDouble())
+        val v = (Math.round(value * p) / p).toFloat()
+        return if (v == v.toLong().toFloat()) v.toLong().toString() else v.toString()
+    }
+
+    fun samePoint(a: Pair<Float, Float>, b: Pair<Float, Float>, eps: Float): Boolean =
+        hypot(a.first - b.first, a.second - b.second) <= eps
+
+    fun clamp(v: Float, lo: Float, hi: Float) = min(max(v, lo), hi)
+}

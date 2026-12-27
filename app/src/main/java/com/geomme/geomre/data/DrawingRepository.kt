@@ -1,0 +1,212 @@
+package com.geomme.geomre.data
+
+import android.content.Context
+import com.geomme.geomre.R
+import com.geomme.geomre.io.GmmCodec
+import com.geomme.geomre.io.GmmFormatException
+import com.geomme.geomre.io.SvgExporter
+import com.geomme.geomre.model.DrawingFile
+import com.geomme.geomre.render.PngExporter
+import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+data class DrawingMeta(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    val editedAt: Long
+)
+
+class DrawingRepository(private val context: Context) {
+    private val drawingsDir = File(context.filesDir, "drawings").apply { mkdirs() }
+    private val indexFile = File(context.filesDir, "index.json")
+    private val gson = Gson()
+    private val lock = Any()
+    private var cachedIndex: MutableList<DrawingMeta>? = null
+
+    private fun fileFor(id: String): File {
+        val safe = id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+        return File(drawingsDir, "$safe.gmm")
+    }
+
+    private fun loadIndexLocked(): MutableList<DrawingMeta> {
+        cachedIndex?.let { return it }
+        val result = ArrayList<DrawingMeta>()
+        if (indexFile.exists()) {
+            try {
+                val arr = JsonParser.parseString(indexFile.readText()).asJsonArray
+                arr.forEach { el ->
+                    if (!el.isJsonObject) return@forEach
+                    val o = el.asJsonObject
+                    val id = o.get("id")?.asString ?: return@forEach
+                    if (!fileFor(id).exists()) return@forEach
+                    result.add(
+                        DrawingMeta(
+                            id = id,
+                            title = o.get("title")?.asString ?: "Untitled",
+                            createdAt = o.get("createdAt")?.asLong ?: System.currentTimeMillis(),
+                            editedAt = o.get("editedAt")?.asLong ?: System.currentTimeMillis()
+                        )
+                    )
+                }
+            } catch (_: Exception) {
+                // Fall back to scanning the drawings directory below.
+            }
+        }
+        if (result.isEmpty()) {
+            drawingsDir.listFiles { f -> f.isFile && f.name.endsWith(".gmm") }?.forEach { f ->
+                val id = f.name.removeSuffix(".gmm")
+                result.add(DrawingMeta(id, "Untitled", f.lastModified(), f.lastModified()))
+            }
+        }
+        result.sortByDescending { it.editedAt }
+        cachedIndex = result
+        return result
+    }
+
+    private fun writeIndexLocked() {
+        val arr = JsonArray()
+        cachedIndex?.forEach { m ->
+            arr.add(JsonObject().apply {
+                addProperty("id", m.id)
+                addProperty("title", m.title)
+                addProperty("createdAt", m.createdAt)
+                addProperty("editedAt", m.editedAt)
+            })
+        }
+        val tmp = File(context.filesDir, "index.json.tmp")
+        tmp.writeText(gson.toJson(arr))
+        if (!tmp.renameTo(indexFile)) {
+            indexFile.writeText(gson.toJson(arr))
+            tmp.delete()
+        }
+    }
+
+    fun list(): List<DrawingMeta> = synchronized(lock) {
+        ArrayList(loadIndexLocked()).sortedByDescending { it.editedAt }
+    }
+
+    fun load(id: String): DrawingFile? = synchronized(lock) {
+        val f = fileFor(id)
+        if (!f.exists()) return null
+        try {
+            GmmCodec.decode(f.readText())
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun save(id: String, drawing: DrawingFile) = synchronized(lock) {
+        val f = fileFor(id)
+        val text = GmmCodec.encode(drawing)
+        val tmp = File(drawingsDir, f.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(f)) {
+            f.writeText(text)
+            tmp.delete()
+        }
+        val list = loadIndexLocked()
+        val idx = list.indexOfFirst { it.id == id }
+        val now = System.currentTimeMillis()
+        if (idx >= 0) {
+            list[idx] = list[idx].copy(editedAt = now)
+        } else {
+            list.add(DrawingMeta(id, "Untitled", now, now))
+        }
+        writeIndexLocked()
+    }
+
+    fun create(title: String = "Untitled", drawing: DrawingFile = DrawingFile()): DrawingMeta =
+        synchronized(lock) {
+            val id = UUID.randomUUID().toString()
+            val now = System.currentTimeMillis()
+            val meta = DrawingMeta(id, title.ifBlank { "Untitled" }, now, now)
+            fileFor(id).writeText(GmmCodec.encode(drawing))
+            loadIndexLocked().add(meta)
+            writeIndexLocked()
+            meta
+        }
+
+    fun importText(text: String, title: String): DrawingMeta {
+        val drawing = try {
+            GmmCodec.decode(text)
+        } catch (e: GmmFormatException) {
+            throw e
+        }
+        return create(title, drawing)
+    }
+
+    fun rename(id: String, title: String) = synchronized(lock) {
+        val list = loadIndexLocked()
+        val idx = list.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            list[idx] = list[idx].copy(title = title.ifBlank { "Untitled" }, editedAt = System.currentTimeMillis())
+            writeIndexLocked()
+        }
+    }
+
+    fun duplicate(id: String): DrawingMeta? = synchronized(lock) {
+        val meta = loadIndexLocked().firstOrNull { it.id == id } ?: return null
+        val drawing = load(id) ?: return null
+        val newId = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        val copy = DrawingMeta(newId, meta.title + " copy", now, now)
+        fileFor(newId).writeText(GmmCodec.encode(drawing))
+        loadIndexLocked().add(copy)
+        writeIndexLocked()
+        copy
+    }
+
+    fun delete(id: String) = synchronized(lock) {
+        fileFor(id).delete()
+        val list = loadIndexLocked()
+        if (list.removeAll { it.id == id }) writeIndexLocked()
+    }
+
+    /** Imports the bundled chick tutorial once, mirroring the original first-launch sample. */
+    fun ensureSeed() {
+        val prefs = context.getSharedPreferences("geomme", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("seeded", false)) return
+        synchronized(lock) {
+            if (loadIndexLocked().isEmpty()) {
+                try {
+                    val text = context.resources.openRawResource(R.raw.chick_tutorial)
+                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val drawing = GmmCodec.decode(text)
+                    val id = UUID.randomUUID().toString()
+                    val now = System.currentTimeMillis()
+                    fileFor(id).writeText(GmmCodec.encode(drawing))
+                    loadIndexLocked().add(DrawingMeta(id, "Chick tutorial", now, now))
+                    writeIndexLocked()
+                } catch (_: Exception) {
+                    // The app still works without the sample.
+                }
+            }
+            prefs.edit().putBoolean("seeded", true).apply()
+        }
+    }
+
+    fun gmmString(id: String): String? = load(id)?.let { GmmCodec.encode(it) }
+
+    fun svgString(id: String): String? = load(id)?.let { SvgExporter.export(it.shapes, it.bgColor) }
+
+    fun pngBytes(id: String): ByteArray? {
+        val drawing = load(id) ?: return null
+        return PngExporter.bytes(drawing.shapes, drawing.bgColor)
+    }
+
+    fun safeName(title: String): String {
+        val cleaned = title.trim().replace(Regex("[\\\\/:*?\"<>|\\n\\r]"), "_")
+        return cleaned.ifBlank { "Untitled" }.take(60)
+    }
+
+    fun timestampName(): String =
+        SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
+}
