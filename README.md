@@ -60,8 +60,10 @@ persistence, palette generation, the home/editor/sample Compose flows).
 `./gradlew :app:testDebugUnitTest` runs 34 tests in total. It was also installed
 on a physical Redmi K60 (Android 17): launch, the home/editor/read-only sample
 screens, light and dark system themes, the corrected sample geometry and back
-navigation were checked visually. Gestures, the palette sheet, SAF/share,
-tutorial video playback and rotation still need an on-device pass.
+navigation were checked visually. Tutorial video playback and pause were also
+verified on-device (TextureView player with poster frames; the old
+`VideoView`/`SurfaceView` stayed black inside rounded Compose cards). Gestures,
+the palette sheet, SAF/share and rotation still need an on-device pass.
 
 ## Source layout
 
@@ -84,9 +86,11 @@ app/src/main/java/com/geomme/geomre/
   ui/HomeScreen.kt           # empty-state gallery, import/create/rename/delete, sample & tutorials entry
   ui/SampleScreen.kt         # read-only pan/zoom view of the chick sample
   ui/TutorialsScreen.kt      # bundled tutorial videos in Material 3 cards
+  ui/TutorialVideo.kt        # TextureView-backed tutorial player with poster frames
   ui/AboutScreen.kt          # version, feature summary and credits
   ui/Theme.kt, ui/App.kt, ui/ShareUtils.kt
 app/src/main/res/raw/       # GMM sample and tutorial MP4s copied from the APK
+app/src/main/res/drawable-nodpi/  # poster frames extracted from the tutorial MP4s
 app/src/main/res/values*/themes.xml  # light/night platform themes; force-dark disabled
 app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter/Palettes JVM tests,
                             # DrawingRepository + Compose MainActivity Robolectric tests
@@ -114,9 +118,9 @@ sample's eggshell/eye orientation on-device.
 ## Next work
 
 1. Verify the remaining UI on a device/emulator (gesture handling, palette
-   sheet, SAF share/export, VideoView playback, rotation/state restoration).
-2. Visually check the palette sheet and tutorial playback on-device under both
-   light and dark themes (home/editor/sample were already checked).
+   sheet, SAF share/export, rotation/state restoration).
+2. Visually check the palette sheet on-device under both light and dark themes
+   (home/editor/sample and tutorial playback were already checked).
 3. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
    especially reorder/mode edge cases, image/screenshot export fidelity and
    gallery archive/trash.

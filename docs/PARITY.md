@@ -59,7 +59,7 @@ no equivalent in this baseline.
 
 | Old capability | GeommeRE | Status |
 | --- | --- | --- |
-| 9 tutorial entries (8 bundled MP4s: polygon, circle, zoom, segment, go-back/undo, edit-line, last-point/close, capture-screen; reorder shown as text) | `TutorialsScreen` plays bundled raw videos with `VideoView` and uses the original titles/descriptions | Done (video playback not yet device-tested) |
+| 9 tutorial entries (8 bundled MP4s: polygon, circle, zoom, segment, go-back/undo, edit-line, last-point/close, capture-screen; reorder shown as text) | `TutorialsScreen` plays bundled raw videos in a `TextureView` player (`TutorialVideo.kt`) with poster frames and original tutorial wording; play/pause verified on-device | Done |
 | Open-source licences / privacy policy WebView | Simple About screen with version only | Partial |
 | Google Play Analytics + crash reporting, opt-out preference | Not ported (intentionally removed) | Not yet (privacy-driven) |
 | Set-as-wallpaper / notification share actions | Not ported | Not yet |
@@ -112,14 +112,19 @@ no equivalent in this baseline.
   than a seeded editable drawing. These UI flows are covered by Robolectric
   Compose tests; the gallery, editor chrome and sample were visually verified
   on a device, while the palette sheet was not.
+- Tutorial clips were reproduced as black frames because `VideoView` uses a
+  `SurfaceView` that is not composited inside the clipped/rounded Compose card
+  hierarchy. They now render through `TextureView` with extracted poster frames;
+  playback frames and pause state were verified on-device.
 
 ## Not verified
 
 - A physical Redmi K60 (`22127RK46C`, Android 17) was used for a check:
   install/launch, home, editor chrome, the read-only sample, light and dark
-  system themes, the corrected sample geometry and system back navigation were
-  verified. Gestures, the palette sheet, SAF chooser, sharing, video playback
-  and rotation remain unverified on-device; so do other OEM force-dark engines.
+  system themes, the corrected sample geometry, tutorial video playback/pause
+  and system back navigation were verified. Gestures, the palette sheet, SAF
+  chooser, sharing and rotation remain unverified on-device; so do other OEM
+  force-dark engines.
 - Old-app compatibility of newly written `.gmm` files (GeommeRE → Geomme) has
   not been tested against a running old APK (the original cannot run on the
   modern target); the writer follows the observed Gson schema.
