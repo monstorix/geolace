@@ -65,7 +65,7 @@ object GeoMath {
             return ArcSpec(
                 cx, cy, r,
                 Math.toDegrees(atan2(ay - cy, ax - cx).toDouble()),
-                if (flag > 0) -180.0 else 180.0
+                if (flag > 0) 180.0 else -180.0
             )
         }
     }

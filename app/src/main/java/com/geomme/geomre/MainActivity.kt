@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,6 +43,21 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+        window.decorView.post { disableForceDark(window.decorView) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        disableForceDark(window.decorView)
+    }
+
+    private fun disableForceDark(view: View) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            view.isForceDarkAllowed = false
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) disableForceDark(view.getChildAt(i))
         }
     }
 

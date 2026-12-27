@@ -13,7 +13,9 @@ export. The home screen starts empty; the bundled chick sample is opened
 read-only from its toolbar icon instead of being auto-seeded as a user drawing.
 The editor uses icon tool buttons and a colour sheet with All/None group
 filters and deduplicated swatches. Dark mode uses explicit Material 3 day/night
-colour schemes (platform forced-dark inversion is disabled). It is not yet
+colour schemes, a genuine dark platform theme (`values-night/themes.xml`), and
+force-dark disabled on the theme and every view, so canvas and sample colours
+stay true at night. It is not yet
 pixel- or feature-identical to the old app; see
 [docs/PARITY.md](docs/PARITY.md).
 
@@ -52,12 +54,14 @@ Install on a device/emulator with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-No emulator or system image is present in the analysis environment, so the
-current baseline was verified by building the APK, by JVM unit tests of the
-codec, geometry, shape builder and exporters, and by 12 Robolectric tests
-(repository persistence, palette generation, the home/editor/sample Compose
-flows). `./gradlew :app:testDebugUnitTest` runs 33 tests in total. It has not
-been tested on a physical device.
+The baseline is verified by building the APK, by JVM unit tests of the codec,
+geometry, shape builder and exporters, and by 12 Robolectric tests (repository
+persistence, palette generation, the home/editor/sample Compose flows).
+`./gradlew :app:testDebugUnitTest` runs 34 tests in total. It was also installed
+on a physical Redmi K60 (Android 17): launch, the home/editor/read-only sample
+screens, light and dark system themes, the corrected sample geometry and back
+navigation were checked visually. Gestures, the palette sheet, SAF/share,
+tutorial video playback and rotation still need an on-device pass.
 
 ## Source layout
 
@@ -83,6 +87,7 @@ app/src/main/java/com/geomme/geomre/
   ui/AboutScreen.kt          # version, feature summary and credits
   ui/Theme.kt, ui/App.kt, ui/ShareUtils.kt
 app/src/main/res/raw/       # GMM sample and tutorial MP4s copied from the APK
+app/src/main/res/values*/themes.xml  # light/night platform themes; force-dark disabled
 app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter/Palettes JVM tests,
                             # DrawingRepository + Compose MainActivity Robolectric tests
 ```
@@ -102,13 +107,16 @@ Shapes remain world-space Y-up. The editor converts screen coordinates with
 expectations used by the sample file. Arc fills are circular segments bounded
 by the chord (the row arc and fill centre is the chord midpoint in the old GL
 fan), not sectors through the supporting circle's centre.
+The half-arc sweep sign follows the same fan (`flag > 0` sweeps +180°,
+`flag < 0` sweeps −180°); this is covered by `GeoMathTest` and matches the
+sample's eggshell/eye orientation on-device.
 
 ## Next work
 
-1. Verify the UI on a device/emulator (gesture handling, SAF share/export,
-   VideoView playback, rotation/state restoration).
-2. Visually check the gallery, palette sheet and read-only sample on-device
-   under both light and dark themes.
+1. Verify the remaining UI on a device/emulator (gesture handling, palette
+   sheet, SAF share/export, VideoView playback, rotation/state restoration).
+2. Visually check the palette sheet and tutorial playback on-device under both
+   light and dark themes (home/editor/sample were already checked).
 3. Fill the remaining parity gaps listed in [docs/PARITY.md](docs/PARITY.md),
    especially reorder/mode edge cases, image/screenshot export fidelity and
    gallery archive/trash.

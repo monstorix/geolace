@@ -10,6 +10,10 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.GeommeRE">
+        <!-- MIUI/HyperOS style global inversion: opt out and let Compose own theming. -->
+        <meta-data
+            android:name="force_dark_google"
+            android:value="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

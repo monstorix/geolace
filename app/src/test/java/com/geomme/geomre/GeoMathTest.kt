@@ -63,11 +63,34 @@ class GeoMathTest {
         assertEquals(0f, spec.centerX, 0.0001f)
         assertEquals(0f, spec.centerY, 0.0001f)
         assertEquals(1f, spec.radius, 0.0001f)
-        assertEquals(-180.0, spec.sweepDeg, 0.0001)
+        assertEquals(180.0, spec.sweepDeg, 0.0001)
         val pts = GeoMath.arcPoints(spec, 16)
         val end = pts.last()
         assertEquals(-1f, end.first, 0.001f)
         assertEquals(0f, end.second, 0.001f)
+    }
+
+    @Test
+    fun halfArcBulgeDirectionMatchesLegacyFlagSign() {
+        val clockwise = GeoShape(
+            points = listOf(-1f, 0f, 1f, 0f),
+            segmentFlag = SegmentFlag.HALF_CLOCKWISE,
+            shapeType = ShapeType.ARC,
+            vertexFormat = 1
+        )
+        // Shape 4 of the chick sample (the eggshell) uses flag +2 and must hang
+        // below its horizontal chord, matching the original triangle-fan fill.
+        assertTrue(GeoMath.shapeContains(clockwise, 0f, -0.5f))
+        assertFalse(GeoMath.shapeContains(clockwise, 0f, 0.5f))
+
+        val counterClockwise = GeoShape(
+            points = listOf(-1f, 0f, 1f, 0f),
+            segmentFlag = SegmentFlag.HALF_COUNTERCLOCKWISE,
+            shapeType = ShapeType.ARC,
+            vertexFormat = 1
+        )
+        assertTrue(GeoMath.shapeContains(counterClockwise, 0f, 0.5f))
+        assertFalse(GeoMath.shapeContains(counterClockwise, 0f, -0.5f))
     }
 
     @Test

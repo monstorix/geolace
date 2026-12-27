@@ -30,7 +30,7 @@ no equivalent in this baseline.
 | OpenGL ES 2 high-DPI rendering | Compose `Canvas`, viewport in pixels; draw scale follows `halfHeight` | Done (engine changed) |
 | Picking by GPU depth/colour readback | Analytical hit testing in shape order | Done (engine changed) |
 | Screen-capture FAB saved to `Pictures/Geomme` | Export PNG via document picker/SAF instead; no public-Pictures direct write | Partial |
-| Forced-dark system inversion tinted the canvas/palette | Explicit Material 3 day/night colour schemes; platform force-dark disabled at Activity/theme level; canvas colours stay true in dark mode | Done (logic; device visual check pending) |
+| Forced-dark system inversion tinted the canvas/palette | Explicit Material 3 day/night colour schemes plus a dark platform theme in `values-night`; `forceDarkAllowed=false` in both themes and recursively on views; MIUI `force_dark_google` opt-out metadata; canvas/sample colours stay true in dark mode | Done (unit tests + device check, light and dark) |
 
 ## Colours
 
@@ -64,13 +64,13 @@ no equivalent in this baseline.
 | Google Play Analytics + crash reporting, opt-out preference | Not ported (intentionally removed) | Not yet (privacy-driven) |
 | Set-as-wallpaper / notification share actions | Not ported | Not yet |
 | Toolbar colour setting / navigation drawer / trash bin UI | Material 3 top bar with icon actions, bottom icon tool dock and palette sheet; no drawer/trash | Partial |
-| Material Design / tonal surfaces for gallery, tutorial and about screens | Material 3 expressive colour schemes, tonal cards, rounded sheets, icon-only tool controls; theme changes with day/night mode | Done (logic; device visual check pending) |
+| Material Design / tonal surfaces for gallery, tutorial and about screens | Material 3 expressive colour schemes, tonal cards, rounded sheets, icon-only tool controls; theme changes with day/night mode | Done (device-checked light/dark for gallery, editor chrome and sample) |
 
 ## Verified in this baseline
 
-- `./gradlew :app:assembleDebug` succeeds (debug APK 16.7 MB).
-- `./gradlew :app:testDebugUnitTest` passes 33 tests:
-  `GmmCodecTest` (5), `GeoMathTest` (6), `ShapeBuilderTest` (8), `SvgExporterTest` (2),
+- `./gradlew :app:assembleDebug` succeeds (debug APK ~17.2 MB).
+- `./gradlew :app:testDebugUnitTest` passes 34 tests:
+  `GmmCodecTest` (5), `GeoMathTest` (7), `ShapeBuilderTest` (8), `SvgExporterTest` (2),
   `DrawingRepositoryTest` (6, Robolectric), `PalettesTest` (3, Robolectric),
   `MainActivitySmokeTest` (3, Robolectric + Compose UI).
 - Compose smoke tests launch `MainActivity`, verify the empty home state and
@@ -91,21 +91,35 @@ no equivalent in this baseline.
   circular segment; `ShapeBuilderTest` now covers duplicate/two-back/collinear/
   self-intersection transitions and arc preview polylines, and hit testing is
   verified against the segment region.
+- A visual check against the old GL fan found the half-arc sweep sign was
+  reversed in `GeoMath.arcSpec` (the sample eggshell and eyes): `flag > 0` now
+  sweeps +180° and `flag < 0` −180°, matching `gl/e/a.java::b()`.
+  `GeoMathTest.halfArcBulgeDirectionMatchesLegacyFlagSign` locks the
+  eggshell/eye orientation; the corrected sample was rendered on-device.
+- Dark mode previously left the sample screen with inverted colours. The
+  activity now resolves a genuine dark platform theme from
+  `values-night/themes.xml`; `forceDarkAllowed=false` is set in both theme
+  styles and recursively on every view; MIUI's `force_dark_google` opt-out
+  metadata was added. `BackHandler` now returns non-home screens to the
+  gallery. Verified on device in both light and dark system themes.
 - The unified draw gesture now offers grid dots, square pending markers, arc
-  outline preview during endpoint drag, and long-press selection; these were
-  verified by logic/build/tests, not on a device.
+  outline preview during endpoint drag, and long-press selection; these are
+  covered by logic/tests, though not every gesture was exercised on-device.
 - The Material 3 redesign replaced text tool buttons with icon controls and
   rebuilt the palette sheet: colour-group filters gained All/None controls and
   an active-group count, and duplicated generated swatches are removed before
   display. The sample is now a read-only checker screen with pan/zoom rather
   than a seeded editable drawing. These UI flows are covered by Robolectric
-  Compose tests, but not yet visually verified on a device.
+  Compose tests; the gallery, editor chrome and sample were visually verified
+  on a device, while the palette sheet was not.
 
 ## Not verified
 
-- No emulator/system image or connected device existed in the analysis
-  environment, so install/launch, gestures, SAF chooser, sharing, video
-  playback and rotation are unverified on-device.
+- A physical Redmi K60 (`22127RK46C`, Android 17) was used for a check:
+  install/launch, home, editor chrome, the read-only sample, light and dark
+  system themes, the corrected sample geometry and system back navigation were
+  verified. Gestures, the palette sheet, SAF chooser, sharing, video playback
+  and rotation remain unverified on-device; so do other OEM force-dark engines.
 - Old-app compatibility of newly written `.gmm` files (GeommeRE → Geomme) has
   not been tested against a running old APK (the original cannot run on the
   modern target); the writer follows the observed Gson schema.

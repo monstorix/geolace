@@ -2,6 +2,7 @@ package com.geomme.geomre.ui
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,11 @@ fun GeommeApp(
     val context = LocalContext.current
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var homeRefresh by remember { mutableStateOf(0) }
+
+    BackHandler(enabled = screen != Screen.Home) {
+        if (screen is Screen.Editor) homeRefresh++
+        screen = Screen.Home
+    }
 
     LaunchedEffect(incomingUri) {
         val uri = incomingUri ?: return@LaunchedEffect
