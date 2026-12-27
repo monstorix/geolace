@@ -65,6 +65,7 @@ no equivalent in this baseline.
 | Set-as-wallpaper / notification share actions | Not ported | Not yet |
 | Toolbar colour setting / navigation drawer / trash bin UI | Material 3 top bar with icon actions (including Trash), bottom icon tool dock and palette sheet; trash view implemented; toolbar colour setting and drawer not ported | Partial |
 | Material Design / tonal surfaces for gallery, tutorial and about screens | Material 3 expressive colour schemes, tonal cards, rounded sheets, icon-only tool controls; theme changes with day/night mode | Done (device-checked light/dark for gallery, editor chrome and sample) |
+| Launcher icon | Original magenta Geomme mark rebuilt as an adaptive icon: 108dp foreground and monochrome vector layers fitted into the 66dp safe circle, solid `#D92265` background, plus legacy density PNG fallbacks and round icon | Done (device app-info/icon check) |
 
 ## Verified in this baseline
 

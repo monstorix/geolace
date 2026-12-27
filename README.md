@@ -18,7 +18,9 @@ The editor uses icon tool buttons and a colour sheet with All/None group
 filters and deduplicated swatches. Dark mode uses explicit Material 3 day/night
 colour schemes, a genuine dark platform theme (`values-night/themes.xml`), and
 force-dark disabled on the theme and every view, so canvas and sample colours
-stay true at night. It is not yet
+stay true at night. The launcher icon keeps the original magenta Geomme mark as
+an adaptive icon with a monochrome themed layer and legacy density fallbacks.
+It is not yet
 pixel- or feature-identical to the old app; see
 [docs/PARITY.md](docs/PARITY.md).
 
@@ -108,6 +110,8 @@ app/src/main/java/com/geomme/geomre/
   ui/Theme.kt, ui/App.kt, ui/ShareUtils.kt
 app/src/main/res/raw/       # GMM sample, tutorial MP4s and licence templates from the APK
 app/src/main/res/drawable-nodpi/  # poster frames extracted from the tutorial MP4s
+app/src/main/res/mipmap-*/  # adaptive launcher icon (anydpi-v26) and legacy density PNGs
+app/src/main/res/drawable/ic_launcher_{foreground,monochrome}.xml
 app/src/main/res/values*/themes.xml  # light/night platform themes; force-dark disabled
   app/src/test/java/...       # GmmCodec/GeoMath/ShapeBuilder/SvgExporter/Palettes JVM tests,
                             # DrawingRepository/PngExporter + Compose MainActivity Robolectric tests
@@ -141,7 +145,7 @@ sample's eggshell/eye orientation on-device.
    especially reorder/mode edge cases and the remaining sharing/wallpaper
    differences.
 3. Wire the instrumentation tests into CI.
-4. Add release signing/versioning and an adaptive launcher icon.
+4. Add release signing/versioning.
 
 The original Geomme APK is used only as a behavioural reference; check the
 original project's licensing before distributing anything derived from its
