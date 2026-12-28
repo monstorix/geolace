@@ -120,17 +120,17 @@
 
     <string name="about_title">关于 Geolace</string>
     <string name="about_version">版本 %1$s</string>
-    <string name="about_intro">一款独立开发的几何绘图应用，最初的灵感来自 Geomme。</string>
-    <string name="about_body">在会随缩放变化的点阵上，用圆、圆弧和多边形自由构图。可以精细调整线宽、沿中心线镜像图形，也在同一套网格上用顶点画出笔画。所有内容都保存在一个 .gmm 文件里，可以导出为 SVG 或 PNG，也可以直接截取保存到相册。</string>
-    <string name="about_feature_gmm">自包含的 .gmm 文件：图形、笔画与视图都在里面</string>
-    <string name="about_feature_ink">吸附点阵的笔画，支持精细线宽与 X/Y 镜像</string>
-    <string name="about_feature_palette">清晰易选的标准色板与自选颜色</string>
-    <string name="about_feature_assets">原创图标、教程短片与示例绘图</string>
+    <string name="about_intro">一个安静的地方，用点、圆弧和多边形画下心里的画面。</string>
+    <string name="about_body">一切从随缩放变化的点阵开始。点选位置就能画出图形，还能调整线宽、沿中心线镜像，或在同一张网格上添上由点定义的笔画。作品保存在一个 .gmm 文件里，可以导出为 SVG 或 PNG，也可以切到相机模式，把干净的画布收进相册。</string>
+    <string name="about_feature_gmm">图形、笔画和视角收进同一个 .gmm 文件</string>
+    <string name="about_feature_ink">点阵笔画，支持 1–100 精细线宽和水平/垂直镜像</string>
+    <string name="about_feature_palette">104 个现成颜色，也可自选色相与明暗色阶</string>
+    <string name="about_feature_capture">相机模式隐藏界面，把干净画面保存到相册</string>
     <string name="about_more">更多</string>
     <string name="about_licenses">开源许可</string>
     <string name="about_privacy">隐私政策</string>
     <string name="about_credits">致谢</string>
-    <string name="about_credits_body">Geolace 是一款独立开发、净室实现的应用。它最初是对原版 Geomme 的一次探索，由点定义的笔画模型则参考了 Hundredrabbits 的 Dotgrid（MIT 许可）。图标、启动图、教程短片和示例绘图均为 Geolace 原创。</string>
+    <string name="about_credits_body">Geolace 最初是一次受 Geomme 启发的小尝试，点阵笔画的思路也受益于 Hundredrabbits 的 Dotgrid（MIT 许可）。谢谢这两个项目分享的想法。</string>
 
     <string name="licenses_title">开源许可</string>
     <string name="licenses_intro">Geolace 使用的开源组件及其许可说明。</string>
@@ -179,7 +179,7 @@
     <string name="tutorial_pause_desc">暂停 %1$s 教程</string>
 
     <string name="sample_title">湖畔习作</string>
-    <string name="sample_subtitle">Geolace 原创示例</string>
+    <string name="sample_subtitle">用 Geolace 画的一幅小风景</string>
     <string name="cd_sample_canvas">示例画布</string>
     <string name="sample_hint_title">只读示例</string>
     <string name="sample_hint_body">双指缩放 · 拖动平移</string>

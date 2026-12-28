@@ -125,17 +125,17 @@
     <!-- About -->
     <string name="about_title">About Geolace</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_intro">An independent geometric drawing app, made from scratch and inspired by Geomme.</string>
-    <string name="about_body">Sketch with circles, arcs and polygons on a dot lattice that scales as you zoom. Adjust line width, mirror shapes across the center lines, and draw point-snapped strokes on the same grid. Your work lives in one .gmm file — export it as SVG or PNG, or capture it straight to your gallery.</string>
-    <string name="about_feature_gmm">Self-contained .gmm files for shapes, strokes and view</string>
-    <string name="about_feature_ink">Point-snapped strokes with fine width control and X/Y mirroring</string>
-    <string name="about_feature_palette">Readable standard palettes and flexible custom colors</string>
-    <string name="about_feature_assets">Original icons, tutorial clips and a sample drawing</string>
+    <string name="about_intro">A quiet place to draw with points, arcs and polygons.</string>
+    <string name="about_body">Everything starts on a dot lattice that changes with zoom. Tap points to draw shapes, adjust line width, mirror across the center lines, or add point-snapped strokes on the same grid. Your drawing stays in one .gmm file; export it as SVG or PNG, or capture a clean view to your gallery.</string>
+    <string name="about_feature_gmm">One .gmm file keeps shapes, strokes and view together</string>
+    <string name="about_feature_ink">Point-snapped strokes with 1–100 width control and X/Y mirroring</string>
+    <string name="about_feature_palette">104 ready-made colors, plus custom hue and tonal controls</string>
+    <string name="about_feature_capture">Camera mode hides the interface for a clean gallery capture</string>
     <string name="about_more">More</string>
     <string name="about_licenses">Open source licenses</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_credits">Credits</string>
-    <string name="about_credits_body">Geolace is an independent, clean-room build. It started as an exploration of the original Geomme app, and the point-snapped stroke model was inspired by Dotgrid by Hundredrabbits (MIT). Icons, launcher art, tutorial clips and the sample drawing are original Geolace work.</string>
+    <string name="about_credits_body">Geolace grew out of a personal experiment inspired by Geomme. The point-snapped stroke model also owes a lot to Dotgrid by Hundredrabbits (MIT). Thanks to both projects for the ideas they shared.</string>
 
     <!-- Licenses and privacy -->
     <string name="licenses_title">Open source licenses</string>
@@ -187,7 +187,7 @@
 
     <!-- Sample -->
     <string name="sample_title">Lakeside study</string>
-    <string name="sample_subtitle">Original Geolace sample</string>
+    <string name="sample_subtitle">A small landscape made with Geolace</string>
     <string name="cd_sample_canvas">Sample canvas</string>
     <string name="sample_hint_title">Read-only sample</string>
     <string name="sample_hint_body">Pinch to zoom · Drag to pan</string>
