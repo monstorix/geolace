@@ -686,65 +686,79 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
             }
             if (controller.tool == Tool.INK) {
                 val inkStyle = controller.activeInkStyle()
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf(
-                        InkSegmentType.LINE to R.drawable.ic_line,
-                        InkSegmentType.ARC_C to R.drawable.ic_arc,
-                        InkSegmentType.BEZIER to R.drawable.ic_curve
-                    ).forEach { (type, iconRes) ->
-                        FilterChip(
-                            selected = controller.inkType == type,
-                            onClick = { controller.chooseInkType(type) },
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(
+                            InkSegmentType.LINE to R.drawable.ic_line,
+                            InkSegmentType.ARC_C to R.drawable.ic_arc,
+                            InkSegmentType.BEZIER to R.drawable.ic_curve
+                        ).forEach { (type, iconRes) ->
+                            FilterChip(
+                                selected = controller.inkType == type,
+                                onClick = { controller.chooseInkType(type) },
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(iconRes),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                label = { Text(inkTypeLabel(type)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AssistChip(
+                            onClick = { controller.cycleInkThickness() },
+                            label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.toInt())) },
                             leadingIcon = {
                                 Icon(
-                                    painterResource(iconRes),
+                                    painterResource(R.drawable.ic_stroke),
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
-                            label = { Text(inkTypeLabel(type)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                        AssistChip(
+                            onClick = { controller.cycleInkMirror() },
+                            label = { Text(inkMirrorLabel(inkStyle.mirrorStyle)) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_mirror),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                             )
                         )
                     }
-                    AssistChip(
-                        onClick = { controller.cycleInkThickness() },
-                        label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.toInt())) },
-                        leadingIcon = {
-                            Icon(
-                                painterResource(R.drawable.ic_stroke),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                        )
-                    )
-                    AssistChip(
-                        onClick = { controller.cycleInkMirror() },
-                        label = { Text(inkMirrorLabel(inkStyle.mirrorStyle)) },
-                        leadingIcon = {
-                            Icon(
-                                painterResource(R.drawable.ic_mirror),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                        )
-                    )
                 }
             }
             val hasPending = controller.pendingPoints.isNotEmpty() || controller.inkPending.isNotEmpty()
