@@ -37,6 +37,9 @@ class EditorGestureTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
+    private fun s(id: Int, vararg args: Any) =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
     private fun freshList() = DrawingRepository(ApplicationProvider.getApplicationContext()).list()
 
     private fun freshLoad(id: String) =
@@ -56,10 +59,10 @@ class EditorGestureTest {
     }
 
     private fun openNewDrawing(): String {
-        waitForDescription("Import")
+        waitForDescription(s(R.string.cd_import))
         val before = freshList().map { it.id }.toSet()
-        rule.onNodeWithText("New drawing", useUnmergedTree = true).performClick()
-        waitForDescription("Colors")
+        rule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+        waitForDescription(s(R.string.cd_colors))
         var id: String? = null
         rule.waitUntil(10_000) {
             val fresh = freshList().firstOrNull { it.id !in before }
@@ -86,7 +89,7 @@ class EditorGestureTest {
     }
 
     private fun canvasSize() =
-        rule.onNodeWithContentDescription("Drawing canvas").fetchSemanticsNode().size
+        rule.onNodeWithContentDescription(s(R.string.cd_drawing_canvas)).fetchSemanticsNode().size
 
     private fun center(size: androidx.compose.ui.unit.IntSize) =
         Offset(size.width / 2f, size.height / 2f)
@@ -100,7 +103,7 @@ class EditorGestureTest {
         return gridWorld * pxPerWorld
     }
 
-    private fun canvas() = rule.onNodeWithContentDescription("Drawing canvas")
+    private fun canvas() = rule.onNodeWithContentDescription(s(R.string.cd_drawing_canvas))
 
     @Test
     fun polygonClosesWhenTappingFirstPointAgain() {
@@ -167,8 +170,8 @@ class EditorGestureTest {
             )
         }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Back").performClick()
-        waitForDescription("Import")
+        rule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        waitForDescription(s(R.string.cd_import))
         val deadline = System.currentTimeMillis() + 10_000
         var zoom = 0f
         while (System.currentTimeMillis() < deadline) {
@@ -199,13 +202,13 @@ class EditorGestureTest {
 
         val centroid = (a + b + d) / 3f
         canvas().performTouchInput { longClick(centroid) }
-        waitForDescription("To back")
+        waitForDescription(s(R.string.action_to_back))
 
         val empty = c + Offset(0f, -4 * s)
         canvas().performTouchInput { click(empty) }
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithContentDescription("To back").fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithContentDescription(s(R.string.action_to_back)).fetchSemanticsNodes().isEmpty()
         }
-        waitForDescription("Draw")
+        waitForDescription(s(R.string.tool_draw))
     }
 }

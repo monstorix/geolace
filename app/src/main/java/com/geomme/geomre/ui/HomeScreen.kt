@@ -21,13 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,10 +56,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +70,10 @@ import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingMeta
 import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.GeoMath
+import com.geomme.geomre.geometry.InkRules
 import com.geomme.geomre.model.DrawingFile
+import com.geomme.geomre.model.ShapeType
+import com.geomme.geomre.render.InkRenderer
 import com.geomme.geomre.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -119,8 +117,8 @@ fun HomeScreen(
             reload()
             onChanged()
             val result = snackbarHostState.showSnackbar(
-                message = "File moved to trash",
-                actionLabel = "Undo",
+                message = context.getString(R.string.file_moved_to_trash),
+                actionLabel = context.getString(R.string.action_undo),
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -139,10 +137,10 @@ fun HomeScreen(
                     val name = uri.lastPathSegment
                         ?.substringAfterLast('/')
                         ?.substringBeforeLast('.')
-                        ?.ifBlank { "Imported" } ?: "Imported"
+                        ?.ifBlank { context.getString(R.string.title_imported) } ?: context.getString(R.string.title_imported)
                     val text = context.contentResolver.openInputStream(uri)
                         ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: error("Cannot open file")
+                        ?: error(context.getString(R.string.error_cannot_open_file))
                     repository.importText(text, name)
                 }.getOrNull()
             }
@@ -150,7 +148,7 @@ fun HomeScreen(
                 reload()
                 openEditor(meta.id)
             } else {
-                Toast.makeText(context, "Could not import drawing", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.toast_could_not_import), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -160,32 +158,32 @@ fun HomeScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "GeommeRE",
+                        stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 actions = {
                     IconButton(onClick = openTrash) {
-                        Icon(Icons.Default.Delete, contentDescription = "Trash")
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.cd_trash))
                     }
                     IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
                         Icon(
                             painterResource(R.drawable.ic_folder),
-                            contentDescription = "Import"
+                            contentDescription = stringResource(R.string.cd_import)
                         )
                     }
                     IconButton(onClick = openTutorials) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = "Tutorials")
+                        Icon(painterResource(R.drawable.ic_play), contentDescription = stringResource(R.string.cd_tutorials))
                     }
                     IconButton(onClick = openSample) {
                         Icon(
                             painterResource(R.drawable.ic_brand),
-                            contentDescription = "Sample drawing"
+                            contentDescription = stringResource(R.string.cd_sample_drawing)
                         )
                     }
                     IconButton(onClick = openAbout) {
-                        Icon(Icons.Default.Info, contentDescription = "About")
+                        Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.cd_about))
                     }
                 }
             )
@@ -195,12 +193,12 @@ fun HomeScreen(
             ExtendedFloatingActionButton(
                 onClick = {
                     scope.launch {
-                        val meta = withContext(Dispatchers.IO) { repository.create("Untitled") }
+                        val meta = withContext(Dispatchers.IO) { repository.create(context.getString(R.string.untitled)) }
                         openEditor(meta.id)
                     }
                 },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("New drawing") },
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                text = { Text(stringResource(R.string.new_drawing)) },
                 shape = RoundedCornerShape(22.dp),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -226,7 +224,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "Your drawings",
+                                stringResource(R.string.your_drawings),
                                 style = MaterialTheme.typography.headlineSmall,
                                 modifier = Modifier.weight(1f)
                             )
@@ -269,7 +267,7 @@ fun HomeScreen(
     renameTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename drawing") },
+            title = { Text(stringResource(R.string.rename_drawing)) },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -286,9 +284,9 @@ fun HomeScreen(
                         reload()
                         onChanged()
                     }
-                }) { Text("Rename") }
+                }) { Text(stringResource(R.string.action_rename)) }
             },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 
@@ -312,12 +310,12 @@ private fun EmptyHome(modifier: Modifier = Modifier, onImport: () -> Unit) {
             }
         }
         Text(
-            "A blank canvas awaits",
+            stringResource(R.string.empty_home_title),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
         Text(
-            "Create a drawing with the button below, or import an existing .gmm file.",
+            stringResource(R.string.empty_home_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -325,7 +323,7 @@ private fun EmptyHome(modifier: Modifier = Modifier, onImport: () -> Unit) {
         FilledTonalButton(onClick = onImport) {
             Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Import drawing")
+            Text(stringResource(R.string.import_drawing))
         }
     }
 }
@@ -367,26 +365,29 @@ private fun DrawingCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Edited " + formatDate(meta.editedAt),
+                    stringResource(R.string.edited_at, formatDate(meta.editedAt)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More")
+                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.cd_more))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Rename") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_rename)) },
                         onClick = { menuOpen = false; onRename() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Duplicate") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_duplicate), contentDescription = null) },
+                        text = { Text(stringResource(R.string.duplicate)) },
                         onClick = { menuOpen = false; onDuplicate() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Move to trash") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+                        text = { Text(stringResource(R.string.move_to_trash)) },
                         onClick = { menuOpen = false; onDelete() }
                     )
                 }
@@ -417,7 +418,23 @@ fun DrawingThumbnail(
                         translate(left = -fit.first, top = -fit.second) {
                             drawing.shapes.forEach { shape ->
                                 if (!shape.deleted) {
-                                    drawPath(ShapeRenderer.composePath(shape), Color(shape.color))
+                                    val path = ShapeRenderer.composePath(shape)
+                                    val stroke = shape.stroke
+                                    if (shape.shapeType == ShapeType.STROKE && stroke != null) {
+                                        val style = stroke.style
+                                        if (style.fill) drawPath(path, Color(style.color))
+                                        drawPath(
+                                            path,
+                                            Color(style.color),
+                                            style = Stroke(
+                                                width = InkRules.clampThickness(style.thickness),
+                                                cap = InkRenderer.composeCap(style.lineCap),
+                                                join = InkRenderer.composeJoin(style.lineJoin)
+                                            )
+                                        )
+                                    } else {
+                                        drawPath(path, Color(shape.color))
+                                    }
                                 }
                             }
                         }

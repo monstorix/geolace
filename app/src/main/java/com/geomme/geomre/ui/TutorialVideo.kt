@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.geomme.geomre.R
 
 /**
  * Compose tutorial player.
@@ -114,12 +114,16 @@ fun TutorialVideo(
 
         if (failed) {
             Text(
-                "Video unavailable",
+                stringResource(R.string.video_unavailable),
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center)
             )
         } else {
-            val label = if (playing) "Pause $title tutorial" else "Play $title tutorial"
+            val label = if (playing) {
+                stringResource(R.string.tutorial_pause_desc, title)
+            } else {
+                stringResource(R.string.tutorial_play_desc, title)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -140,7 +144,7 @@ fun TutorialVideo(
                         modifier = Modifier.size(56.dp)
                     ) {
                         Icon(
-                            Icons.Default.PlayArrow,
+                            painterResource(R.drawable.ic_play),
                             contentDescription = null,
                             modifier = Modifier.padding(14.dp)
                         )

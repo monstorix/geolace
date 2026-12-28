@@ -1,6 +1,7 @@
 package com.geomme.geomre.ui
 
 import android.Manifest
+import androidx.annotation.StringRes
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -49,24 +51,23 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -100,6 +101,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -158,7 +161,7 @@ fun EditorScreen(repository: DrawingRepository, id: String, onBack: () -> Unit) 
         ) {
             Text(error)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onBack) { Text("Go back") }
+            Button(onClick = onBack) { Text(stringResource(R.string.editor_go_back)) }
         }
     } else {
         EditorContent(controller = controller, onBack = onBack)
@@ -180,7 +183,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             val bytes = controller.gmmBytes()
-            scope.launch { writeBytes(context, uri, bytes, "Saved drawing") }
+            scope.launch { writeBytes(context, uri, bytes, R.string.saved_drawing) }
         }
     }
     val svgLauncher = rememberLauncherForActivityResult(
@@ -188,7 +191,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             val bytes = controller.svgBytes()
-            scope.launch { writeBytes(context, uri, bytes, "Saved SVG") }
+            scope.launch { writeBytes(context, uri, bytes, R.string.saved_svg) }
         }
     }
     val pngLauncher = rememberLauncherForActivityResult(
@@ -197,7 +200,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
         if (uri != null) {
             val bytes = controller.pngBytes()
             if (bytes != null) {
-                scope.launch { writeBytes(context, uri, bytes, "Saved PNG") }
+                scope.launch { writeBytes(context, uri, bytes, R.string.saved_png) }
             }
         }
     }
@@ -208,7 +211,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
         if (captureInProgress) return
         val bytes = controller.viewportPngBytes()
         if (bytes == null) {
-            Toast.makeText(context, "Could not capture drawing", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.could_not_capture), Toast.LENGTH_SHORT).show()
             return
         }
         captureInProgress = true
@@ -219,7 +222,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
             captureInProgress = false
             Toast.makeText(
                 context,
-                if (saved.isSuccess) "Screenshot saved to gallery" else "Could not save screenshot",
+                if (saved.isSuccess) context.getString(R.string.screenshot_saved) else context.getString(R.string.could_not_save_screenshot),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -231,7 +234,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
         if (granted) {
             saveViewportToGallery()
         } else {
-            Toast.makeText(context, "Storage permission is required", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.storage_permission_required), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -254,16 +257,16 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                 else -> controller.pngBytes()
             }
             if (bytes == null || bytes.isEmpty()) {
-                Toast.makeText(context, "Could not export drawing", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.could_not_export), Toast.LENGTH_LONG).show()
                 return@launch
             }
             val (name, mime) = when (kind) {
-                "gmm" -> safeTitle(controller.title, "gmm") to "application/octet-stream"
-                "svg" -> safeTitle(controller.title, "svg") to "image/svg+xml"
-                else -> safeTitle(controller.title, "png") to "image/png"
+                "gmm" -> safeTitle(context, controller.title, "gmm") to "application/octet-stream"
+                "svg" -> safeTitle(context, controller.title, "svg") to "image/svg+xml"
+                else -> safeTitle(context, controller.title, "png") to "image/png"
             }
             runCatching { shareBytes(context, bytes, name, mime) }
-                .onFailure { Toast.makeText(context, "Sharing failed", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, context.getString(R.string.sharing_failed), Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -272,7 +275,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
                 },
                 title = {
@@ -289,53 +292,59 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                 actions = {
                     if (!controller.cameraMode) {
                         IconButton(onClick = { controller.undo() }, enabled = controller.canUndo) {
-                            Icon(painterResource(R.drawable.ic_undo), contentDescription = "Undo")
+                            Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(R.string.cd_undo))
                         }
                         IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
-                            Icon(painterResource(R.drawable.ic_redo), contentDescription = "Redo")
+                            Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(R.string.cd_redo))
                         }
                         IconButton(onClick = { showPalette = true }) {
                             Icon(
                                 painterResource(R.drawable.ic_palette),
-                                contentDescription = "Colors"
+                                contentDescription = stringResource(R.string.palette_colors)
                             )
                         }
                         Box {
                             IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Default.Share, contentDescription = "Export or share")
+                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.cd_export_or_share))
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Save a copy (.gmm)") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_save), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_save_copy)) },
                                     onClick = {
                                         menuOpen = false
-                                        gmmLauncher.launch(safeTitle(controller.title, "gmm"))
+                                        gmmLauncher.launch(safeTitle(context, controller.title, "gmm"))
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Export SVG") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_file), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_export_svg)) },
                                     onClick = {
                                         menuOpen = false
-                                        svgLauncher.launch(safeTitle(controller.title, "svg"))
+                                        svgLauncher.launch(safeTitle(context, controller.title, "svg"))
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Export PNG") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_image), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_export_png)) },
                                     onClick = {
                                         menuOpen = false
-                                        pngLauncher.launch(safeTitle(controller.title, "png"))
+                                        pngLauncher.launch(safeTitle(context, controller.title, "png"))
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share .gmm") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_share_gmm)) },
                                     onClick = { menuOpen = false; share("gmm") }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share SVG") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_share_svg)) },
                                     onClick = { menuOpen = false; share("svg") }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share PNG") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_share_png)) },
                                     onClick = { menuOpen = false; share("png") }
                                 )
                             }
@@ -353,7 +362,15 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut()
             ) {
-                EditorControls(controller)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    EditorControls(controller, Modifier.widthIn(max = 520.dp).fillMaxWidth())
+                }
             }
             AnimatedVisibility(
                 visible = controller.cameraMode,
@@ -373,7 +390,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                     } else {
                         Icon(
                             painterResource(R.drawable.ic_camera),
-                            contentDescription = "Take screenshot"
+                            contentDescription = stringResource(R.string.cd_take_screenshot)
                         )
                     }
                 }
@@ -390,7 +407,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
     if (showTitleDialog) {
         AlertDialog(
             onDismissRequest = { showTitleDialog = false },
-            title = { Text("Rename drawing") },
+            title = { Text(stringResource(R.string.rename_drawing)) },
             text = {
                 OutlinedTextField(
                     value = titleDraft,
@@ -402,10 +419,10 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                 TextButton(onClick = {
                     controller.renameTitle(titleDraft)
                     showTitleDialog = false
-                }) { Text("Rename") }
+                }) { Text(stringResource(R.string.action_rename)) }
             },
             dismissButton = {
-                TextButton(onClick = { showTitleDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showTitleDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
@@ -428,11 +445,12 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val inkStyle = controller.activeInkStyle()
     val tool = controller.tool
     val density = LocalDensity.current.density
+    val canvasDescription = stringResource(R.string.cd_drawing_canvas)
 
     Box(
         modifier = modifier
             .background(Color(bgColor))
-            .semantics { contentDescription = "Drawing canvas" }
+            .semantics { contentDescription = canvasDescription }
             .onSizeChanged { controller.onViewportChanged(it.width, it.height, density) }
             .pointerInput(controller.id, tool) {
                 detectTapGestures(
@@ -593,30 +611,35 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorControls(controller: EditorController) {
+private fun EditorControls(controller: EditorController, modifier: Modifier = Modifier) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 10.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(vertical = 10.dp)
+                .padding(vertical = 8.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ToolToggle(
-                    icon = { Icon(Icons.Default.Edit, contentDescription = "Draw") },
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_edit),
+                            contentDescription = stringResource(R.string.tool_draw)
+                        )
+                    },
                     selected = controller.tool == Tool.DRAW,
                     onClick = { controller.chooseTool(Tool.DRAW) }
                 )
@@ -624,7 +647,7 @@ private fun EditorControls(controller: EditorController) {
                     icon = {
                         Icon(
                             painterResource(R.drawable.ic_ink),
-                            contentDescription = "Ink"
+                            contentDescription = stringResource(R.string.tool_ink)
                         )
                     },
                     selected = controller.tool == Tool.INK,
@@ -634,7 +657,7 @@ private fun EditorControls(controller: EditorController) {
                     icon = {
                         Icon(
                             painterResource(R.drawable.ic_fill),
-                            contentDescription = "Fill"
+                            contentDescription = stringResource(R.string.tool_fill)
                         )
                     },
                     selected = controller.tool == Tool.FILL,
@@ -644,7 +667,7 @@ private fun EditorControls(controller: EditorController) {
                     icon = {
                         Icon(
                             painterResource(R.drawable.ic_pick),
-                            contentDescription = "Pick"
+                            contentDescription = stringResource(R.string.tool_pick)
                         )
                     },
                     selected = controller.tool == Tool.PICK,
@@ -654,7 +677,7 @@ private fun EditorControls(controller: EditorController) {
                     icon = {
                         Icon(
                             painterResource(R.drawable.ic_eraser),
-                            contentDescription = "Erase"
+                            contentDescription = stringResource(R.string.tool_erase)
                         )
                     },
                     selected = controller.tool == Tool.ERASE,
@@ -668,29 +691,59 @@ private fun EditorControls(controller: EditorController) {
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf(
-                        InkSegmentType.LINE,
-                        InkSegmentType.ARC_C,
-                        InkSegmentType.BEZIER
-                    ).forEach { type ->
+                        InkSegmentType.LINE to R.drawable.ic_line,
+                        InkSegmentType.ARC_C to R.drawable.ic_arc,
+                        InkSegmentType.BEZIER to R.drawable.ic_curve
+                    ).forEach { (type, iconRes) ->
                         FilterChip(
                             selected = controller.inkType == type,
                             onClick = { controller.chooseInkType(type) },
-                            label = { Text(inkTypeLabel(type)) }
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(iconRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            label = { Text(inkTypeLabel(type)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         )
                     }
-                    FilterChip(
-                        selected = true,
+                    AssistChip(
                         onClick = { controller.cycleInkThickness() },
-                        label = { Text("Stroke ${inkStyle.thickness.toInt()}") }
+                        label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.toInt())) },
+                        leadingIcon = {
+                            Icon(
+                                painterResource(R.drawable.ic_stroke),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
                     )
-                    FilterChip(
-                        selected = true,
+                    AssistChip(
                         onClick = { controller.cycleInkMirror() },
-                        label = { Text(inkMirrorLabel(inkStyle.mirrorStyle)) }
+                        label = { Text(inkMirrorLabel(inkStyle.mirrorStyle)) },
+                        leadingIcon = {
+                            Icon(
+                                painterResource(R.drawable.ic_mirror),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
                     )
                 }
             }
@@ -701,58 +754,49 @@ private fun EditorControls(controller: EditorController) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 8.dp, end = 8.dp, top = 6.dp),
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (hasPending) {
-                        FilledTonalIconButton(
-                            onClick = { controller.finishPending() },
-                            enabled = controller.canFinishPending()
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_check),
-                                contentDescription = "Finish"
-                            )
-                        }
-                        FilledTonalIconButton(onClick = { controller.cancelPending() }) {
-                            Icon(
-                                painterResource(R.drawable.ic_clear),
-                                contentDescription = "Clear points"
-                            )
-                        }
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_check,
+                            description = stringResource(R.string.action_finish),
+                            enabled = controller.canFinishPending(),
+                            onClick = { controller.finishPending() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_clear,
+                            description = stringResource(R.string.action_clear_points),
+                            onClick = { controller.cancelPending() }
+                        )
                     }
                     if (hasSelection) {
-                        FilledTonalIconButton(onClick = { controller.sendToBack() }) {
-                            Icon(
-                                painterResource(R.drawable.send_to_back),
-                                contentDescription = "To back"
-                            )
-                        }
-                        FilledTonalIconButton(onClick = { controller.sendBackward() }) {
-                            Icon(
-                                painterResource(R.drawable.send_backward),
-                                contentDescription = "Backward"
-                            )
-                        }
-                        FilledTonalIconButton(onClick = { controller.bringForward() }) {
-                            Icon(
-                                painterResource(R.drawable.bring_forward),
-                                contentDescription = "Forward"
-                            )
-                        }
-                        FilledTonalIconButton(onClick = { controller.bringToFront() }) {
-                            Icon(
-                                painterResource(R.drawable.bring_to_front),
-                                contentDescription = "To front"
-                            )
-                        }
-                        FilledTonalIconButton(onClick = { controller.deleteSelected() }) {
-                            Icon(
-                                painterResource(R.drawable.ic_delete),
-                                contentDescription = "Delete"
-                            )
-                        }
+                        ActionIconButton(
+                            iconRes = R.drawable.send_to_back,
+                            description = stringResource(R.string.action_to_back),
+                            onClick = { controller.sendToBack() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.send_backward,
+                            description = stringResource(R.string.action_backward),
+                            onClick = { controller.sendBackward() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.bring_forward,
+                            description = stringResource(R.string.action_forward),
+                            onClick = { controller.bringForward() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.bring_to_front,
+                            description = stringResource(R.string.action_to_front),
+                            onClick = { controller.bringToFront() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_delete,
+                            description = stringResource(R.string.action_delete),
+                            onClick = { controller.deleteSelected() }
+                        )
                     }
                 }
             }
@@ -769,8 +813,36 @@ private fun ToolToggle(
     FilledIconToggleButton(
         checked = selected,
         onCheckedChange = { onClick() },
-        modifier = Modifier.size(52.dp)
+        modifier = Modifier.size(48.dp),
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconToggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary
+        )
     ) { icon() }
+}
+
+@Composable
+private fun ActionIconButton(
+    iconRes: Int,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        modifier = Modifier.size(48.dp)
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = description,
+            modifier = Modifier.size(20.dp)
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -782,15 +854,17 @@ private fun PaletteSheet(controller: EditorController) {
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
+        val schemeNames = stringArrayResource(R.array.palette_scheme_names)
+        val groupNames = stringArrayResource(R.array.palette_group_names)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Colors",
+                    stringResource(R.string.palette_colors),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Current color",
+                    stringResource(R.string.palette_current_color),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -805,17 +879,17 @@ private fun PaletteSheet(controller: EditorController) {
         }
         Spacer(Modifier.height(10.dp))
         PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Scheme") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Palette") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.palette_scheme)) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.palette_palette)) })
         }
         if (tab == 0) {
             Column(Modifier.padding(top = 10.dp)) {
-                Text("Scheme", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.palette_scheme), style = MaterialTheme.typography.titleSmall)
                 LazyRow(
                     modifier = Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    itemsIndexed(Palettes.schemeNames) { index, name ->
+                    itemsIndexed(schemeNames) { index, name ->
                         FilterChip(
                             selected = controller.palette.scheme == index,
                             onClick = {
@@ -826,7 +900,7 @@ private fun PaletteSheet(controller: EditorController) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Base hue", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.palette_base_hue), style = MaterialTheme.typography.titleSmall)
                 LazyRow(
                     modifier = Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -835,7 +909,7 @@ private fun PaletteSheet(controller: EditorController) {
                         val selected = controller.palette.hue == index
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(color))
                                 .border(
@@ -854,8 +928,8 @@ private fun PaletteSheet(controller: EditorController) {
                         ) {
                             if (selected) {
                                 Icon(
-                                    Icons.Default.Check,
-                                    contentDescription = "Selected hue",
+                                    painterResource(R.drawable.ic_check),
+                                    contentDescription = stringResource(R.string.palette_selected_hue),
                                     tint = if (Color(color).luminance() > 0.5f) {
                                         Color.Black
                                     } else {
@@ -875,7 +949,7 @@ private fun PaletteSheet(controller: EditorController) {
                             controller.palette.copy(withNeutrals = !controller.palette.withNeutrals)
                         )
                     },
-                    label = { Text("Include neutrals") }
+                    label = { Text(stringResource(R.string.palette_include_neutrals)) }
                 )
                 Spacer(Modifier.height(12.dp))
                 val colors = Palettes.shadeColors(
@@ -884,7 +958,7 @@ private fun PaletteSheet(controller: EditorController) {
                     controller.palette.withNeutrals
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Colors", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.palette_colors), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     Text(
                         colors.size.toString(),
                         style = MaterialTheme.typography.labelMedium,
@@ -909,9 +983,9 @@ private fun PaletteSheet(controller: EditorController) {
             Column(Modifier.padding(top = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Color groups", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.palette_color_groups), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "${controller.colorFilter.count { it }} of ${Palettes.groupNames.size} groups",
+                            stringResource(R.string.palette_color_groups_count, controller.colorFilter.count { it }, Palettes.groupNames.size),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -920,18 +994,18 @@ private fun PaletteSheet(controller: EditorController) {
                         onClick = {
                             controller.applyColorFilter(List(Palettes.groupNames.size) { true })
                         }
-                    ) { Text("All") }
+                    ) { Text(stringResource(R.string.action_all)) }
                     TextButton(
                         onClick = {
                             controller.applyColorFilter(List(Palettes.groupNames.size) { false })
                         }
-                    ) { Text("None") }
+                    ) { Text(stringResource(R.string.action_none)) }
                 }
                 LazyRow(
                     modifier = Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    itemsIndexed(Palettes.groupNames) { index, name ->
+                    itemsIndexed(groupNames) { index, name ->
                         FilterChip(
                             selected = controller.colorFilter.getOrElse(index) { false },
                             onClick = {
@@ -948,7 +1022,7 @@ private fun PaletteSheet(controller: EditorController) {
                 Spacer(Modifier.height(12.dp))
                 val filtered = Palettes.filteredGroups(controller.colorFilter)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Colors", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.palette_colors), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     Text(
                         filtered.size.toString(),
                         style = MaterialTheme.typography.labelMedium,
@@ -962,20 +1036,20 @@ private fun PaletteSheet(controller: EditorController) {
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            Icons.Default.Edit,
+                            painterResource(R.drawable.ic_palette),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "All color groups are hidden",
+                            stringResource(R.string.palette_all_hidden),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(42.dp),
+                        columns = GridCells.Adaptive(48.dp),
                         modifier = Modifier.fillMaxWidth().height(240.dp),
                         contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1015,8 +1089,8 @@ private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
     ) {
         if (selected) {
             Icon(
-                Icons.Default.Check,
-                contentDescription = "Selected color",
+                painterResource(R.drawable.ic_check),
+                contentDescription = stringResource(R.string.palette_selected_color),
                 tint = if (swatch.luminance() > 0.55f) Color.Black else Color.White,
                 modifier = Modifier.size(18.dp)
             )
@@ -1024,7 +1098,7 @@ private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, successMessage: String) {
+private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, @StringRes successRes: Int) {
     val ok = withContext(Dispatchers.IO) {
         runCatching {
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
@@ -1033,29 +1107,31 @@ private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, suc
     }
     Toast.makeText(
         context,
-        if (ok) successMessage else "Could not write file",
+        if (ok) context.getString(successRes) else context.getString(R.string.error_write_file),
         Toast.LENGTH_SHORT
     ).show()
 }
 
-private fun safeTitle(title: String, extension: String): String {
-    val cleaned = title.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "drawing" }
+private fun safeTitle(context: Context, title: String, extension: String): String {
+    val cleaned = title.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { context.getString(R.string.drawing_file_fallback) }
     return "$cleaned.$extension"
 }
 
+@Composable
 private fun inkTypeLabel(type: InkSegmentType): String = when (type) {
-    InkSegmentType.LINE -> "Line"
-    InkSegmentType.ARC_C -> "Arc"
-    InkSegmentType.ARC_R -> "Arc reverse"
-    InkSegmentType.ARC_C_FULL -> "Arc full"
-    InkSegmentType.ARC_R_FULL -> "Full reverse"
-    InkSegmentType.BEZIER -> "Curve"
-    InkSegmentType.CLOSE -> "Close"
+    InkSegmentType.LINE -> stringResource(R.string.ink_line)
+    InkSegmentType.ARC_C -> stringResource(R.string.ink_arc)
+    InkSegmentType.ARC_R -> stringResource(R.string.ink_arc_reverse)
+    InkSegmentType.ARC_C_FULL -> stringResource(R.string.ink_arc_full)
+    InkSegmentType.ARC_R_FULL -> stringResource(R.string.ink_full_reverse)
+    InkSegmentType.BEZIER -> stringResource(R.string.ink_curve)
+    InkSegmentType.CLOSE -> stringResource(R.string.ink_close)
 }
 
+@Composable
 private fun inkMirrorLabel(mirrorStyle: Int): String = when (mirrorStyle) {
-    1 -> "Mirror X"
-    2 -> "Mirror Y"
-    3 -> "Both"
-    else -> "No mirror"
+    1 -> stringResource(R.string.mirror_x)
+    2 -> stringResource(R.string.mirror_y)
+    3 -> stringResource(R.string.mirror_both)
+    else -> stringResource(R.string.mirror_none)
 }

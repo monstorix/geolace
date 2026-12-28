@@ -14,10 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,9 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.geomme.geomre.BuildConfig
 import com.geomme.geomre.R
 
@@ -51,14 +47,14 @@ fun AboutScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "About GeommeRE",
+                        stringResource(R.string.about_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
                 }
             )
@@ -86,7 +82,7 @@ fun AboutScreen(
                 )
             }
             Text(
-                "GeommeRE",
+                stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -96,66 +92,59 @@ fun AboutScreen(
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
             ) {
                 Text(
-                    "Version ${BuildConfig.VERSION_NAME}",
+                    stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                 )
             }
             AboutCard {
                 Text(
-                    "A geometric drawing studio for Android, built from scratch with Kotlin " +
-                        "and Jetpack Compose.",
+                    stringResource(R.string.about_intro),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Compose drawings from circles, circular segments and polygons on a " +
-                        "zoomable dot grid, or draw point-defined strokes from lines, arcs, " +
-                        "beziers and closed paths on that same lattice. Documents use the " +
-                        "GMM 5 container, a " +
-                        "superset of earlier GMM files, and can be exported as SVG or PNG.",
+                    stringResource(R.string.about_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             AboutCard {
-                AboutRow(R.drawable.ic_folder, "GMM 5 files: unified geometry, strokes and camera")
+                AboutRow(R.drawable.ic_folder, stringResource(R.string.about_feature_gmm))
                 Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_ink, "Lattice strokes with thickness and X/Y mirroring")
+                AboutRow(R.drawable.ic_ink, stringResource(R.string.about_feature_ink))
                 Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_palette, "Procedural colour library and schemes")
+                AboutRow(R.drawable.ic_palette, stringResource(R.string.about_feature_palette))
                 Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_brand, "Original icons, clips and sample drawing")
+                AboutRow(R.drawable.ic_brand, stringResource(R.string.about_feature_assets))
             }
             AboutCard {
                 Text(
-                    "More",
+                    stringResource(R.string.about_more),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
                 AboutLink(
-                    iconRes = R.drawable.ic_folder,
-                    text = "Open source licenses",
+                    iconRes = R.drawable.ic_file,
+                    text = stringResource(R.string.about_licenses),
                     onClick = onLicenses
                 )
                 AboutLink(
-                    icon = Icons.Default.Lock,
-                    text = "Privacy policy",
+                    iconRes = R.drawable.ic_lock,
+                    text = stringResource(R.string.about_privacy),
                     onClick = onPrivacy
                 )
             }
             AboutCard {
                 Text(
-                    "Credits",
+                    stringResource(R.string.about_credits),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Icons, launcher art, tutorial clips and the sample drawing are original " +
-                        "GeommeRE assets. The point-defined stroke model was inspired by Dotgrid by " +
-                        "Hundredrabbits (MIT).",
+                    stringResource(R.string.about_credits_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -199,8 +188,7 @@ private fun AboutRow(iconRes: Int, text: String) {
 
 @Composable
 private fun AboutLink(
-    iconRes: Int? = null,
-    icon: ImageVector? = null,
+    iconRes: Int,
     text: String,
     onClick: () -> Unit
 ) {
@@ -217,24 +205,16 @@ private fun AboutLink(
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(32.dp)
         ) {
-            if (iconRes != null) {
-                Icon(
-                    painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.padding(7.dp)
-                )
-            } else if (icon != null) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier.padding(7.dp)
-                )
-            }
+            Icon(
+                painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.padding(7.dp)
+            )
         }
         Spacer(Modifier.size(10.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            painterResource(R.drawable.ic_chevron_right),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

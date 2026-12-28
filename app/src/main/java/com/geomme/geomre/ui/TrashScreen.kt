@@ -16,10 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,10 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingMeta
 import com.geomme.geomre.data.DrawingRepository
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +69,7 @@ fun TrashScreen(
     onBack: () -> Unit,
     onChanged: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var items by remember { mutableStateOf<List<DrawingMeta>?>(null) }
@@ -89,8 +90,8 @@ fun TrashScreen(
             reload()
             onChanged()
             val result = snackbarHostState.showSnackbar(
-                message = "File restored",
-                actionLabel = "Undo",
+                message = context.getString(R.string.file_restored),
+                actionLabel = context.getString(R.string.action_undo),
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -106,7 +107,7 @@ fun TrashScreen(
             withContext(Dispatchers.IO) { repository.delete(meta.id) }
             reload()
             onChanged()
-            snackbarHostState.showSnackbar("File deleted")
+            snackbarHostState.showSnackbar(context.getString(R.string.file_deleted))
         }
     }
 
@@ -115,14 +116,14 @@ fun TrashScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Trash",
+                        stringResource(R.string.trash_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
                 },
                 actions = {
@@ -130,7 +131,7 @@ fun TrashScreen(
                         onClick = { emptyConfirm = true },
                         enabled = !items.isNullOrEmpty()
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Empty trash")
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.empty_trash))
                     }
                 }
             )
@@ -152,7 +153,7 @@ fun TrashScreen(
                 ) {
                     item {
                         Text(
-                            if (list.size == 1) "1 item in trash" else "${list.size} items in trash",
+                            if (list.size == 1) stringResource(R.string.trash_count_one) else stringResource(R.string.trash_count_many, list.size),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
@@ -165,8 +166,8 @@ fun TrashScreen(
                             onOpen = {
                                 scope.launch {
                                     val result = snackbarHostState.showSnackbar(
-                                        message = "Can't open from trash",
-                                        actionLabel = "Restore",
+                                        message = context.getString(R.string.cant_open_from_trash),
+                                        actionLabel = context.getString(R.string.action_restore),
                                         duration = SnackbarDuration.Short
                                     )
                                     if (result == SnackbarResult.ActionPerformed) restore(meta)
@@ -184,32 +185,26 @@ fun TrashScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete drawing?") },
+            title = { Text(stringResource(R.string.delete_drawing_title)) },
             text = {
-                Text(
-                    "\"${target.title}\" will be permanently deleted. " +
-                        "You can't undo this action."
-                )
+                Text(stringResource(R.string.delete_drawing_body, target.title))
             },
             confirmButton = {
                 TextButton(onClick = {
                     deleteTarget = null
                     deleteForever(target)
-                }) { Text("Delete") }
+                }) { Text(stringResource(R.string.action_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 
     if (emptyConfirm) {
         AlertDialog(
             onDismissRequest = { emptyConfirm = false },
-            title = { Text("Empty trash?") },
+            title = { Text(stringResource(R.string.empty_trash_title)) },
             text = {
-                Text(
-                    "Are you sure you want to permanently delete all items in the trash? " +
-                        "You can't undo this action."
-                )
+                Text(stringResource(R.string.empty_trash_body))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -218,11 +213,11 @@ fun TrashScreen(
                         withContext(Dispatchers.IO) { repository.emptyTrash() }
                         reload()
                         onChanged()
-                        snackbarHostState.showSnackbar("File deleted")
+                        snackbarHostState.showSnackbar(context.getString(R.string.file_deleted))
                     }
-                }) { Text("Empty trash") }
+                }) { Text(stringResource(R.string.empty_trash)) }
             },
-            dismissButton = { TextButton(onClick = { emptyConfirm = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { emptyConfirm = false }) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }
@@ -241,16 +236,16 @@ private fun EmptyTrash(modifier: Modifier = Modifier, onBack: () -> Unit) {
             modifier = Modifier.size(96.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(40.dp))
+                Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(40.dp))
             }
         }
         Text(
-            "Trash is empty",
+            stringResource(R.string.trash_empty_title),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
         Text(
-            "Drawings you move to the trash stay here until you delete them permanently.",
+            stringResource(R.string.trash_empty_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -294,22 +289,24 @@ private fun TrashCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Edited " + formatTrashDate(meta.editedAt),
+                    stringResource(R.string.edited_at, formatTrashDate(meta.editedAt)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More")
+                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.cd_more))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Restore") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_undo), contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_restore)) },
                         onClick = { menuOpen = false; onRestore() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_delete)) },
                         onClick = { menuOpen = false; onDelete() }
                     )
                 }

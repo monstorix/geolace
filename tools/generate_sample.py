@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Generate the original bundled GeommeRE sample drawing (GMM version 5).
 
-Geometry and point-defined strokes are the same kind of object: both live in the
-shape list and share the world coordinate system and the 15-unit lattice.
+A quiet geometric lakeside: layered mountain ranges, a wave-topped lake, a
+warm sun, two pale cloud arcs, a cream sail, mirrored navy birds, and an amber
+boat with ripples.  Geometry and point-defined strokes share the same world
+coordinate system and the 15-unit lattice.
 """
 
 from pathlib import Path
@@ -57,60 +59,70 @@ def stroke_shape(segments, style, color_argb):
     }
 
 
-# Filled geometry on the same world lattice (all control points are multiples of 15).
+# Filled geometry.  Vertices sit on (or near) the 15-unit working lattice.
 shapes = [
-    shape([-10, 58, 8, 58], 1, 0xFFE5A63A),
+    # Warm sun, upper-left of centre
+    shape([32, 42, 47, 42], 1, 0xFFE5A63A),
+    # Far mountain ridge (sage)
     shape(
-        [-100, -42, -70, -8, -35, 8, 0, -5, 40, 4, 75, -10, 100, -30, 100, -100, -100, -100],
+        [-90, -25, -75, 0, -60, -8, -45, 15, -30, -5, -15, 18, 0, 0,
+         15, 12, 30, -12, 45, 8, 60, -15, 75, 5, 90, -20, 90, -90, -90, -90],
         0,
         0xFFA8C3B5,
     ),
+    # Near mountain ridge (teal)
     shape(
-        [-100, -65, -60, -38, -20, -45, 20, -25, 65, -42, 100, -55, 100, -100, -100, -100],
+        [-90, -45, -75, -32, -60, -38, -45, -22, -30, -30, -15, -15, 0, -28,
+         15, -16, 30, -28, 45, -20, 60, -32, 75, -26, 90, -38, 90, -90, -90, -90],
         0,
         0xFF5E9388,
     ),
+    # Wave-topped lake (deep teal)
     shape(
-        [-100, -84, -40, -66, 10, -76, 60, -60, 100, -72, 100, -100, -100, -100],
+        [-90, -48, -75, -45, -60, -47, -45, -44, -30, -46, -15, -43, 0, -45,
+         15, -43, 30, -46, 45, -44, 60, -47, 75, -45, 90, -48, 90, -90, -90, -90],
         0,
         0xFF2E6B63,
     ),
-    shape([-80, 78, -40, 78], 2, 0xFFCBD9D6, flag=-2),
-    shape([40, 78, 80, 78], 2, 0xFFCBD9D6, flag=-2),
+    # Pale cloud arcs (upper circular segments)
+    shape([-85, 62, -55, 62], 2, 0xFFCBD9D6, flag=-2),
+    shape([55, 66, 75, 66], 2, 0xFFCBD9D6, flag=-2),
 ]
 
 # Point-defined strokes, stored bottom-to-top with the rest of the shape list.
-# Coordinates from the former DotGrid board (x - 300, 150 - y) are now world units.
+# 1) Cream sail filling the space between mast and boom.
 shapes.append(
     stroke_shape(
         [
-            segment("line", -75, -45, -60, -15, -45, -45, -30, -15, -15, -45),
+            segment("line", -42, -10, -16, -46, -42, -46),
             segment("close"),
         ],
-        stroke_style(0xFF2E6B63, fill=True),
-        0xFF2E6B63,
+        stroke_style(0xFFFAF6EC, fill=True, thickness=5.0),
+        0xFFFAF6EC,
     )
 )
+# 2) Mirrored pair of navy gulls, each with a curled tail (mirror X).
 shapes.append(
     stroke_shape(
         [
-            segment("bezier", -60, 0, -60, 30, -45, 30, -45, 0, -30, 0),
-            segment("arc_r", -45, -15, -15, 15),
+            segment("bezier", 48, 48, 52, 58, 55, 52, 59, 58, 64, 48),
+            segment("arc_r", 64, 48, 70, 50),
         ],
-        stroke_style(0xFFC8862D, mirror=1),
-        0xFFC8862D,
-    )
-)
-shapes.append(
-    stroke_shape(
-        [
-            segment("bezier", -75, 105, -60, 120, -45, 105, -30, 120, -15, 105, 0, 120, 15, 105),
-            segment("arc_c", -90, 60, -75, 75, -60, 60),
-            segment("line", 45, 60, 60, 60, 75, 60),
-            segment("arc_c_full", 60, 30, 75, 15),
-        ],
-        stroke_style(0xFF284B63, mirror=0),
+        stroke_style(0xFF284B63, mirror=1, thickness=8.0),
         0xFF284B63,
+    )
+)
+# 3) Amber boat: hull, mast, and two reflection lines on the lake.
+shapes.append(
+    stroke_shape(
+        [
+            segment("line", -64, -45, -55, -54, -29, -54, -20, -45),
+            segment("line", -42, -8, -42, -46),
+            segment("line", -82, -65, -62, -68, -42, -65, -22, -68, -2, -65),
+            segment("line", 5, -72, 25, -75, 45, -72, 65, -75, 85, -72),
+        ],
+        stroke_style(0xFFE5A63A, mirror=0, thickness=8.0),
+        0xFFE5A63A,
     )
 )
 

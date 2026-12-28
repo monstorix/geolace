@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,12 +33,15 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.geomme.geomre.data.SampleDrawing
+import com.geomme.geomre.R
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.geometry.InkRules
 import com.geomme.geomre.model.DrawingFile
@@ -66,12 +67,12 @@ fun SampleScreen(onBack: () -> Unit) {
                 title = {
                     Column {
                         Text(
-                            SampleDrawing.TITLE,
+                            stringResource(R.string.sample_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            SampleDrawing.SUBTITLE,
+                            stringResource(R.string.sample_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -79,7 +80,7 @@ fun SampleScreen(onBack: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
                 }
             )
@@ -101,6 +102,7 @@ fun SampleScreen(onBack: () -> Unit) {
 
 @Composable
 private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
+    val canvasDescription = stringResource(R.string.cd_sample_canvas)
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     var centerX by remember(drawing) { mutableStateOf(0f) }
     var centerY by remember(drawing) { mutableStateOf(0f) }
@@ -110,7 +112,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .background(Color(drawing.bgColor))
-            .semantics { contentDescription = "Sample canvas" }
+            .semantics { contentDescription = canvasDescription }
             .onSizeChanged { newSize ->
                 viewSize = newSize
                 if (!initialized && newSize.width > 0 && newSize.height > 0) {
@@ -189,7 +191,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
             contentColor = Color.White
         ) {
             Text(
-                "Read-only sample  •  Pinch to zoom  •  Drag to pan",
+                stringResource(R.string.sample_hint),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )

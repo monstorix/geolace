@@ -3,6 +3,7 @@ package com.geomme.geomre.ui
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import com.geomme.geomre.R
 import java.io.File
 
 fun shareBytes(context: Context, bytes: ByteArray, fileName: String, mimeType: String) {
@@ -15,5 +16,5 @@ fun shareBytes(context: Context, bytes: ByteArray, fileName: String, mimeType: S
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Share $fileName"))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_chooser_title, fileName)))
 }

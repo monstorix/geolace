@@ -7,7 +7,7 @@ import com.geomme.geomre.model.DrawingFile
 
 /** The bundled original sample drawing, including its point-defined strokes. */
 object SampleDrawing {
-    const val TITLE = "Meadow study"
+    const val TITLE = "Lakeside study"
     const val SUBTITLE = "An original GeommeRE sample"
 
     fun text(context: Context): String =

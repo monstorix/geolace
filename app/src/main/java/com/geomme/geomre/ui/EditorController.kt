@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.geometry.InkRules
@@ -70,7 +71,7 @@ class EditorController(
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    var title by mutableStateOf("Untitled")
+    var title by mutableStateOf(repository.context.getString(R.string.untitled))
         private set
     var shapes by mutableStateOf<List<GeoShape>>(emptyList())
         private set
@@ -125,11 +126,11 @@ class EditorController(
             val meta = result.first
             val file = result.second
             if (file == null) {
-                error = "Drawing not found"
+                error = repository.context.getString(R.string.error_drawing_not_found)
                 loaded = true
                 return@launch
             }
-            title = meta?.title ?: "Untitled"
+            title = meta?.title ?: repository.context.getString(R.string.untitled)
             shapes = file.shapes.filter { !it.deleted }
             bgColor = file.bgColor
             color = file.color
@@ -593,7 +594,7 @@ class EditorController(
     }
 
     fun renameTitle(newTitle: String) {
-        val cleaned = newTitle.trim().ifBlank { "Untitled" }
+        val cleaned = newTitle.trim().ifBlank { repository.context.getString(R.string.untitled) }
         title = cleaned
         scope.launch { withContext(Dispatchers.IO) { repository.rename(id, cleaned) } }
     }

@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -29,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.geomme.geomre.R
@@ -58,14 +58,14 @@ fun LicensesScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Text(
-                        "Open source licenses",
+                        stringResource(R.string.licenses_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
                 }
             )
@@ -80,7 +80,7 @@ fun LicensesScreen(onBack: () -> Unit) {
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "License details for the open source software used by GeommeRE.",
+                stringResource(R.string.licenses_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -100,8 +100,12 @@ fun LicensesScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            (if (entry.apache) "Apache License 2.0" else "MIT License") +
-                                " · ${entry.year} ${entry.holder}",
+                            stringResource(
+                                R.string.license_line,
+                                stringResource(if (entry.apache) R.string.license_apache else R.string.license_mit),
+                                entry.year,
+                                entry.holder
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -133,7 +137,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selected = null }) { Text("Close") }
+                TextButton(onClick = { selected = null }) { Text(stringResource(R.string.action_close)) }
             }
         )
     }
@@ -147,14 +151,14 @@ fun PrivacyScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Text(
-                        "Privacy Policy",
+                        stringResource(R.string.privacy_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
                 }
             )
@@ -169,25 +173,20 @@ fun PrivacyScreen(onBack: () -> Unit) {
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
         ) {
             PrivacySection(
-                "Drawings stay on this device",
-                "GeommeRE stores drawings in its private app storage. Import, export and " +
-                    "sharing only use the files you explicitly pick."
+                stringResource(R.string.privacy_storage_title),
+                stringResource(R.string.privacy_storage_body)
             )
             PrivacySection(
-                "Camera-mode captures",
-                "A capture from camera mode is written as a PNG under Pictures/Geomme on " +
-                    "this device. No capture is uploaded anywhere."
+                stringResource(R.string.privacy_capture_title),
+                stringResource(R.string.privacy_capture_body)
             )
             PrivacySection(
-                "No analytics or network access",
-                "GeommeRE contains no advertising, analytics, crash reporting or network " +
-                    "features. Everything runs locally."
+                stringResource(R.string.privacy_network_title),
+                stringResource(R.string.privacy_network_body)
             )
             PrivacySection(
-                "Permissions",
-                "Storage access is requested only on Android 9 and older so camera-mode " +
-                    "captures can be saved to the shared gallery. Newer versions use " +
-                    "scoped media storage."
+                stringResource(R.string.privacy_permissions_title),
+                stringResource(R.string.privacy_permissions_body)
             )
         }
     }

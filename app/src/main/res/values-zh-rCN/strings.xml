@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GeommeRE</string>
+    <string name="cd_back">返回</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_rename">重命名</string>
+    <string name="action_delete">删除</string>
+    <string name="action_restore">恢复</string>
+    <string name="action_undo">撤销</string>
+    <string name="action_close">关闭</string>
+    <string name="action_more">更多</string>
+    <string name="untitled">未命名</string>
+    <string name="title_copy">%1$s 副本</string>
+    <string name="title_imported">导入的绘图</string>
+    <string name="edited_at">编辑于 %1$s</string>
+
+    <string name="cd_trash">回收站</string>
+    <string name="cd_import">导入</string>
+    <string name="cd_tutorials">教程</string>
+    <string name="cd_sample_drawing">示例绘图</string>
+    <string name="cd_about">关于</string>
+    <string name="new_drawing">新建绘图</string>
+    <string name="your_drawings">你的绘图</string>
+    <string name="empty_home_title">空白画布等待着你</string>
+    <string name="empty_home_body">点击下方按钮新建绘图，或导入已有的 .gmm 文件。</string>
+    <string name="import_drawing">导入绘图</string>
+    <string name="file_moved_to_trash">文件已移到回收站</string>
+    <string name="rename_drawing">重命名绘图</string>
+    <string name="move_to_trash">移到回收站</string>
+    <string name="duplicate">创建副本</string>
+    <string name="cd_more">更多</string>
+    <string name="error_cannot_open_file">无法打开文件</string>
+    <string name="toast_could_not_import">无法导入绘图</string>
+    <string name="share_chooser_title">分享 %1$s</string>
+
+    <string name="error_drawing_not_found">找不到该绘图</string>
+    <string name="editor_go_back">返回</string>
+    <string name="saved_drawing">绘图已保存</string>
+    <string name="saved_svg">SVG 已保存</string>
+    <string name="saved_png">PNG 已保存</string>
+    <string name="could_not_capture">无法截取绘图</string>
+    <string name="screenshot_saved">截图已保存到相册</string>
+    <string name="could_not_save_screenshot">无法保存截图</string>
+    <string name="storage_permission_required">需要存储权限</string>
+    <string name="could_not_export">无法导出绘图</string>
+    <string name="sharing_failed">分享失败</string>
+    <string name="cd_colors">颜色</string>
+    <string name="cd_export_or_share">导出或分享</string>
+    <string name="cd_take_screenshot">截图</string>
+    <string name="menu_save_copy">保存副本 (.gmm)</string>
+    <string name="menu_export_svg">导出 SVG</string>
+    <string name="menu_export_png">导出 PNG</string>
+    <string name="menu_share_gmm">分享 .gmm</string>
+    <string name="menu_share_svg">分享 SVG</string>
+    <string name="menu_share_png">分享 PNG</string>
+    <string name="cd_drawing_canvas">绘图画布</string>
+    <string name="cd_undo">撤销</string>
+    <string name="cd_redo">重做</string>
+    <string name="tool_draw">绘制</string>
+    <string name="tool_ink">笔画</string>
+    <string name="tool_fill">填充</string>
+    <string name="tool_pick">取色</string>
+    <string name="tool_erase">橡皮擦</string>
+    <string name="stroke_thickness">线宽 %1$d</string>
+    <string name="ink_line">直线</string>
+    <string name="ink_arc">圆弧</string>
+    <string name="ink_arc_reverse">反向弧</string>
+    <string name="ink_arc_full">整圆弧</string>
+    <string name="ink_full_reverse">反向整弧</string>
+    <string name="ink_curve">曲线</string>
+    <string name="ink_close">闭合</string>
+    <string name="mirror_none">无镜像</string>
+    <string name="mirror_x">水平镜像</string>
+    <string name="mirror_y">垂直镜像</string>
+    <string name="mirror_both">双向镜像</string>
+    <string name="action_finish">完成</string>
+    <string name="action_clear_points">清除顶点</string>
+    <string name="action_to_back">置于底层</string>
+    <string name="action_backward">下移一层</string>
+    <string name="action_forward">上移一层</string>
+    <string name="action_to_front">置于顶层</string>
+    <string name="palette_colors">颜色</string>
+    <string name="palette_current_color">当前颜色</string>
+    <string name="palette_scheme">配色方案</string>
+    <string name="palette_palette">色板</string>
+    <string name="palette_base_hue">基础色相</string>
+    <string name="palette_selected_hue">已选色相</string>
+    <string name="palette_include_neutrals">包含中性色</string>
+    <string name="palette_color_groups">颜色分组</string>
+    <string name="palette_color_groups_count">%1$d / %2$d 组</string>
+    <string name="action_all">全部</string>
+    <string name="action_none">无</string>
+    <string name="palette_all_hidden">所有颜色分组均已隐藏</string>
+    <string name="palette_selected_color">已选颜色</string>
+    <string name="error_write_file">无法写入文件</string>
+    <string name="drawing_file_fallback">绘图</string>
+
+    <string-array name="palette_scheme_names">
+        <item>开放色相</item>
+        <item>邻近色</item>
+        <item>单色</item>
+        <item>互补色</item>
+        <item>分裂互补</item>
+        <item>矩形配色</item>
+        <item>三角配色</item>
+        <item>四角配色</item>
+    </string-array>
+    <string-array name="palette_group_names">
+        <item>珊瑚红</item>
+        <item>玫瑰红</item>
+        <item>兰紫</item>
+        <item>紫罗兰</item>
+        <item>靛蓝</item>
+        <item>海洋蓝</item>
+        <item>天空蓝</item>
+        <item>泻湖蓝</item>
+        <item>翡翠绿</item>
+        <item>蕨绿</item>
+        <item>金色</item>
+        <item>杏色</item>
+        <item>石墨灰</item>
+    </string-array>
+
+    <string name="about_title">关于 GeommeRE</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_intro">一款使用 Kotlin 和 Jetpack Compose 从零构建的 Android 几何绘图工作室。</string>
+    <string name="about_body">在可缩放的网格上，用圆、弓形和多边形组合绘图；也可以在同一套格点体系上，用直线、圆弧、贝塞尔曲线和闭合路径绘制由顶点定义的笔画。文档采用 GMM 5 容器，兼容早期 GMM 文件，并可导出为 SVG 或 PNG。</string>
+    <string name="about_feature_gmm">GMM 5 文件：几何、笔画与视图统一</string>
+    <string name="about_feature_ink">浮点网格笔画、线宽与 X/Y 镜像</string>
+    <string name="about_feature_palette">程序生成的色库与配色方案</string>
+    <string name="about_feature_assets">原创图标、教程短片与示例绘图</string>
+    <string name="about_more">更多</string>
+    <string name="about_licenses">开源许可</string>
+    <string name="about_privacy">隐私政策</string>
+    <string name="about_credits">致谢</string>
+    <string name="about_credits_body">图标、启动图、教程短片和示例绘图均为 GeommeRE 原创资源。由顶点定义的笔画模型受到 Hundredrabbits 的 Dotgrid（MIT 许可）启发。</string>
+
+    <string name="licenses_title">开源许可</string>
+    <string name="licenses_intro">GeommeRE 使用的开源软件许可详情。</string>
+    <string name="license_apache">Apache 许可证 2.0</string>
+    <string name="license_mit">MIT 许可证</string>
+    <string name="license_line">%1$s · %2$d %3$s</string>
+    <string name="privacy_title">隐私政策</string>
+    <string name="privacy_storage_title">绘图保存在本设备</string>
+    <string name="privacy_storage_body">GeommeRE 将绘图保存在应用私有存储中。导入、导出和分享仅使用你明确选择的文件。</string>
+    <string name="privacy_capture_title">相机模式截图</string>
+    <string name="privacy_capture_body">相机模式截图会以 PNG 形式保存到本设备的 Pictures/Geomme 目录，不会上传到任何地方。</string>
+    <string name="privacy_network_title">无分析或网络访问</string>
+    <string name="privacy_network_body">GeommeRE 不包含广告、统计分析、崩溃报告或网络功能，所有功能均在本地运行。</string>
+    <string name="privacy_permissions_title">权限</string>
+    <string name="privacy_permissions_body">仅在 Android 9 及更早版本请求存储权限，以便将相机模式截图保存到系统相册。较新版本使用分区存储。</string>
+
+    <string name="tutorials_title">教程</string>
+    <string name="tutorials_heading">画布手势</string>
+    <string name="tutorials_subtitle">GeommeRE 画布与工具的原创演示短片。</string>
+    <string name="tutorial_close_polygon_title">闭合多边形</string>
+    <string name="tutorial_close_polygon_body">依次点击至少三个顶点，再点击第一个顶点闭合图形。交叉边会被拒绝。</string>
+    <string name="tutorial_circle_title">从圆心绘制圆</string>
+    <string name="tutorial_circle_body">先放置圆心，再放置半径点。再次点击半径点即可将线段变成圆。</string>
+    <string name="tutorial_zoom_title">双指缩放</string>
+    <string name="tutorial_zoom_body">双指捏合画布即可缩放，视图越近，点阵网格越精细。</string>
+    <string name="tutorial_segment_title">拉出弓形</string>
+    <string name="tutorial_segment_body">点击两个端点，然后从端点向外拖动，将弦弯成一个弓形。</string>
+    <string name="tutorial_last_point_title">移除最后一个顶点</string>
+    <string name="tutorial_last_point_body">点击上一个顶点，即可撤回图形中最近添加的顶点。</string>
+    <string name="tutorial_extend_line_title">延长线段</string>
+    <string name="tutorial_extend_line_body">添加一个延续最后一条边的顶点，以延长或缩短该边。</string>
+    <string name="tutorial_tap_last_title">点击最后一点闭合</string>
+    <string name="tutorial_tap_last_body">再次点击最近添加的顶点即可闭合多边形。交叉边会被拒绝。</string>
+    <string name="tutorial_capture_title">在相机模式下截图</string>
+    <string name="tutorial_capture_body">长按空白画布隐藏工具，然后点击相机按钮。点击画布即可返回编辑。</string>
+    <string name="tutorial_depth_title">调整图形层级</string>
+    <string name="tutorial_depth_body">长按图形将其选中，可上移、下移、置于顶层或底层，然后点击空白处取消选择。</string>
+    <string name="video_unavailable">视频不可用</string>
+    <string name="tutorial_play_desc">播放 %1$s 教程</string>
+    <string name="tutorial_pause_desc">暂停 %1$s 教程</string>
+
+    <string name="sample_title">湖畔习作</string>
+    <string name="sample_subtitle">GeommeRE 原创示例</string>
+    <string name="cd_sample_canvas">示例画布</string>
+    <string name="sample_hint">只读示例  •  双指缩放  •  拖动平移</string>
+
+    <string name="trash_title">回收站</string>
+    <string name="empty_trash">清空回收站</string>
+    <string name="trash_empty_title">回收站是空的</string>
+    <string name="trash_empty_body">移到回收站的绘图会保留在这里，直到你将其永久删除。</string>
+    <string name="trash_count_one">回收站中有 1 项</string>
+    <string name="trash_count_many">回收站中有 %1$d 项</string>
+    <string name="file_restored">文件已恢复</string>
+    <string name="file_deleted">文件已删除</string>
+    <string name="cant_open_from_trash">无法从回收站打开</string>
+    <string name="delete_drawing_title">删除绘图？</string>
+    <string name="delete_drawing_body">\&quot;%1$s\&quot; 将被永久删除，且无法撤销。</string>
+    <string name="empty_trash_title">清空回收站？</string>
+    <string name="empty_trash_body">确定要永久删除回收站中的所有项目吗？此操作无法撤销。</string>
+</resources>

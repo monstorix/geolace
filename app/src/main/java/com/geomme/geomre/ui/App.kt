@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,10 +54,10 @@ fun GeommeApp(
                 val name = uri.lastPathSegment
                     ?.substringAfterLast('/')
                     ?.substringBeforeLast('.')
-                    ?.ifBlank { "Imported" } ?: "Imported"
+                    ?.ifBlank { context.getString(R.string.title_imported) } ?: context.getString(R.string.title_imported)
                 val text = context.contentResolver.openInputStream(uri)
                     ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    ?: error("Cannot open file")
+                    ?: error(context.getString(R.string.error_cannot_open_file))
                 repository.importText(text, name)
             }.getOrNull()
         }
@@ -64,7 +65,7 @@ fun GeommeApp(
             homeRefresh++
             screen = Screen.Editor(imported.id)
         } else {
-            Toast.makeText(context, "Could not import drawing", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.toast_could_not_import), Toast.LENGTH_LONG).show()
         }
         onIncomingConsumed()
     }

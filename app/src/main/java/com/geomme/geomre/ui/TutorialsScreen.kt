@@ -2,6 +2,7 @@ package com.geomme.geomre.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,75 +28,71 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.geomme.geomre.R
 
 private data class Tutorial(
-    val title: String,
-    val description: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
     @RawRes val videoResource: Int?,
     @DrawableRes val posterResource: Int?
 )
 
 private val tutorials = listOf(
     Tutorial(
-        "Close a polygon",
-        "Tap at least three corners, then tap the first point again to close the shape. " +
-            "Crossing edges are refused.",
+        R.string.tutorial_close_polygon_title,
+        R.string.tutorial_close_polygon_body,
         R.raw.polygon,
         R.drawable.tutorial_polygon
     ),
     Tutorial(
-        "Draw a circle from its center",
-        "Place the center point, then a radius point. Tap the radius point again to " +
-            "turn the line into a circle.",
+        R.string.tutorial_circle_title,
+        R.string.tutorial_circle_body,
         R.raw.circle,
         R.drawable.tutorial_circle
     ),
     Tutorial(
-        "Zoom with a pinch",
-        "Pinch the canvas to zoom. The dot grid refines as the view gets closer.",
+        R.string.tutorial_zoom_title,
+        R.string.tutorial_zoom_body,
         R.raw.zoom,
         R.drawable.tutorial_zoom
     ),
     Tutorial(
-        "Sweep a circular segment",
-        "Tap two endpoints, then pull away from an endpoint to bow the chord into a " +
-            "circular segment.",
+        R.string.tutorial_segment_title,
+        R.string.tutorial_segment_body,
         R.raw.segment,
         R.drawable.tutorial_segment
     ),
     Tutorial(
-        "Remove the last point",
-        "Tap the previous point to take back the most recent point in the shape.",
+        R.string.tutorial_last_point_title,
+        R.string.tutorial_last_point_body,
         R.raw.go_back,
         R.drawable.tutorial_go_back
     ),
     Tutorial(
-        "Extend a line",
-        "Add a point that continues the last edge to lengthen or shorten that edge.",
+        R.string.tutorial_extend_line_title,
+        R.string.tutorial_extend_line_body,
         R.raw.edit_line,
         R.drawable.tutorial_edit_line
     ),
     Tutorial(
-        "Tap the last point to close",
-        "Tapping the most recent point a second time closes the polygon. " +
-            "Crossing edges are refused.",
+        R.string.tutorial_tap_last_title,
+        R.string.tutorial_tap_last_body,
         R.raw.last_point,
         R.drawable.tutorial_last_point
     ),
     Tutorial(
-        "Capture from camera mode",
-        "Long-press empty canvas to hide the tools, then press the camera button. " +
-            "Tap the canvas to return to editing.",
+        R.string.tutorial_capture_title,
+        R.string.tutorial_capture_body,
         R.raw.capture_screen,
         R.drawable.tutorial_capture_screen
     ),
     Tutorial(
-        "Change shape depth",
-        "Long-press a shape to select it. Move it forward, backward, to the front or " +
-            "to the back, then tap empty space to stop.",
+        R.string.tutorial_depth_title,
+        R.string.tutorial_depth_body,
         null,
         null
     )
@@ -112,14 +106,14 @@ fun TutorialsScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Text(
-                        "Tutorials",
+                        stringResource(R.string.tutorials_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onBack, colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
                 }
             )
@@ -138,18 +132,18 @@ fun TutorialsScreen(onBack: () -> Unit) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Canvas gestures",
+                        stringResource(R.string.tutorials_heading),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Original clips of the GeommeRE canvas and its tools.",
+                        stringResource(R.string.tutorials_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            items(tutorials, key = { it.title }) { tutorial ->
+            items(tutorials, key = { it.titleRes }) { tutorial ->
                 TutorialCard(tutorial)
             }
         }
@@ -174,20 +168,20 @@ private fun TutorialCard(tutorial: Tutorial) {
                     modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
-                        Icons.Default.PlayArrow,
+                        painterResource(R.drawable.ic_play),
                         contentDescription = null,
                         modifier = Modifier.padding(6.dp)
                     )
                 }
                 Spacer(Modifier.size(10.dp))
                 Text(
-                    tutorial.title,
+                    stringResource(tutorial.titleRes),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
             }
             Text(
-                tutorial.description,
+                stringResource(tutorial.descriptionRes),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -196,7 +190,7 @@ private fun TutorialCard(tutorial: Tutorial) {
                 TutorialVideo(
                     videoResource = resource,
                     posterResource = tutorial.posterResource,
-                    title = tutorial.title,
+                    title = stringResource(tutorial.titleRes),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

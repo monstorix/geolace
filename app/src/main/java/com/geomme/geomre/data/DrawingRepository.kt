@@ -1,6 +1,7 @@
 package com.geomme.geomre.data
 
 import android.content.Context
+import com.geomme.geomre.R
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.io.GmmFormatException
 import com.geomme.geomre.io.SvgExporter
@@ -24,7 +25,7 @@ data class DrawingMeta(
     val archived: Boolean = false
 )
 
-class DrawingRepository(private val context: Context) {
+class DrawingRepository(val context: Context) {
     private val drawingsDir = File(context.filesDir, "drawings").apply { mkdirs() }
     private val indexFile = File(context.filesDir, "index.json")
     private val gson = Gson()
@@ -50,7 +51,7 @@ class DrawingRepository(private val context: Context) {
                     result.add(
                         DrawingMeta(
                             id = id,
-                            title = o.get("title")?.asString ?: "Untitled",
+                            title = o.get("title")?.asString ?: context.getString(R.string.untitled),
                             createdAt = o.get("createdAt")?.asLong ?: System.currentTimeMillis(),
                             editedAt = o.get("editedAt")?.asLong ?: System.currentTimeMillis(),
                             archived = o.get("archived")?.asBoolean ?: false
@@ -64,7 +65,7 @@ class DrawingRepository(private val context: Context) {
         if (result.isEmpty()) {
             drawingsDir.listFiles { f -> f.isFile && f.name.endsWith(".gmm") }?.forEach { f ->
                 val id = f.name.removeSuffix(".gmm")
-                result.add(DrawingMeta(id, "Untitled", f.lastModified(), f.lastModified()))
+                result.add(DrawingMeta(id, context.getString(R.string.untitled), f.lastModified(), f.lastModified()))
             }
         }
         result.sortByDescending { it.editedAt }
@@ -126,16 +127,16 @@ class DrawingRepository(private val context: Context) {
         if (idx >= 0) {
             list[idx] = list[idx].copy(editedAt = now)
         } else {
-            list.add(DrawingMeta(id, "Untitled", now, now))
+            list.add(DrawingMeta(id, context.getString(R.string.untitled), now, now))
         }
         writeIndexLocked()
     }
 
-    fun create(title: String = "Untitled", drawing: DrawingFile = DrawingFile()): DrawingMeta =
+    fun create(title: String? = null, drawing: DrawingFile = DrawingFile()): DrawingMeta =
         synchronized(lock) {
             val id = UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
-            val meta = DrawingMeta(id, title.trim().ifBlank { "Untitled" }, now, now)
+            val meta = DrawingMeta(id, (title ?: context.getString(R.string.untitled)).trim().ifBlank { context.getString(R.string.untitled) }, now, now)
             val list = loadIndexLocked()
             fileFor(id).writeText(GmmCodec.encode(drawing))
             list.add(meta)
@@ -157,7 +158,7 @@ class DrawingRepository(private val context: Context) {
         val idx = list.indexOfFirst { it.id == id }
         if (idx >= 0) {
             list[idx] = list[idx].copy(
-                title = title.trim().ifBlank { "Untitled" },
+                title = title.trim().ifBlank { context.getString(R.string.untitled) },
                 editedAt = System.currentTimeMillis()
             )
             writeIndexLocked()
@@ -170,7 +171,7 @@ class DrawingRepository(private val context: Context) {
         val drawing = load(id) ?: return null
         val newId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
-        val copy = DrawingMeta(newId, meta.title + " copy", now, now)
+        val copy = DrawingMeta(newId, context.getString(R.string.title_copy, meta.title), now, now)
         fileFor(newId).writeText(GmmCodec.encode(drawing))
         list.add(copy)
         writeIndexLocked()
@@ -225,7 +226,7 @@ class DrawingRepository(private val context: Context) {
 
     fun safeName(title: String): String {
         val cleaned = title.trim().replace(Regex("[\\\\/:*?\"<>|\\n\\r]"), "_")
-        return cleaned.ifBlank { "Untitled" }.take(60)
+        return cleaned.ifBlank { context.getString(R.string.untitled) }.take(60)
     }
 
     fun timestampName(): String =
