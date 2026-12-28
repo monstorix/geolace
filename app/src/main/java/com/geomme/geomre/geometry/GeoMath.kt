@@ -104,6 +104,9 @@ object GeoMath {
 
     fun shapeContains(shape: GeoShape, x: Float, y: Float): Boolean {
         if (shape.deleted) return false
+        if (shape.shapeType == ShapeType.STROKE) {
+            return shape.stroke?.let { StrokeMath.hitTest(it, x, y) } ?: false
+        }
         return when (shape.shapeType) {
             ShapeType.CIRCLE -> {
                 val c = circle(shape) ?: return false
@@ -159,6 +162,13 @@ object GeoMath {
         var any = false
         for (shape in shapes) {
             if (!includeDeleted && shape.deleted) continue
+            if (shape.shapeType == ShapeType.STROKE) {
+                val sb = shape.stroke?.let { StrokeMath.bounds(it) } ?: continue
+                any = true
+                include(sb.minX, sb.minY)
+                include(sb.maxX, sb.maxY)
+                continue
+            }
             if (shape.points.isEmpty()) continue
             any = true
             when (shape.shapeType) {

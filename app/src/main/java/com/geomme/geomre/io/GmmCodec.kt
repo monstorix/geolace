@@ -3,12 +3,24 @@ package com.geomme.geomre.io
 import com.geomme.geomre.geometry.Palettes
 import com.geomme.geomre.model.DEFAULT_BACKGROUND
 import com.geomme.geomre.model.DEFAULT_COLOR
+import com.geomme.geomre.model.DEFAULT_INK_GRID
+import com.geomme.geomre.model.DEFAULT_INK_HEIGHT
+import com.geomme.geomre.model.DEFAULT_INK_THICKNESS
+import com.geomme.geomre.model.DEFAULT_INK_WIDTH
 import com.geomme.geomre.model.DrawingFile
 import com.geomme.geomre.model.GeoShape
-import com.geomme.geomre.model.InkState
-import com.geomme.geomre.model.InkStroke
+import com.geomme.geomre.model.INK_LAYER_COUNT
+import com.geomme.geomre.model.INK_LAYER_COLORS
+import com.geomme.geomre.model.InkLineCap
+import com.geomme.geomre.model.InkLineJoin
+import com.geomme.geomre.model.InkPath
+import com.geomme.geomre.model.InkPoint
+import com.geomme.geomre.model.InkSegment
+import com.geomme.geomre.model.InkSegmentType
+import com.geomme.geomre.model.InkStyle
 import com.geomme.geomre.model.PalettePrefs
 import com.geomme.geomre.model.ShapeType
+import com.geomme.geomre.geometry.InkRules
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -21,11 +33,13 @@ class GmmFormatException(message: String) : Exception(message)
 /**
  * Reader/writer for the Geomme `.gmm` format.
  *
- * Version 3 keeps the complete version 2 shape, palette, colour-filter and camera fields and
- * adds an `ink` layer of freehand strokes with optional X/Y mirroring. Readers accept every
- * earlier geometry layout (missing `points` are recovered from tessellated `vertices`) and
- * version 2 files decode with an empty ink layer. Writers always emit version 3, normalise
- * the camera to fine world units (scale=1, maxZoom=100000) and also emit the short palette keys.
+ * Version 5 keeps the complete version 2 shape, palette, colour-filter and camera fields,
+ * and stores point-defined strokes as [ShapeType.STROKE] objects in the same shape list.
+ * Readers accept every earlier geometry layout (missing `points` are recovered from
+ * tessellated `vertices`), convert version 4 board/layer ink into world-space stroke
+ * objects, and ignore the removed version 3 freehand ink object. Writers always emit
+ * version 5, normalise the camera to fine world units (scale=1, maxZoom=100000) and also
+ * emit the short palette keys.
  */
 object GmmCodec {
     private val gson = Gson()
@@ -61,9 +75,10 @@ object GmmCodec {
         val rawZoom = root.floatOr("zoom", -1f)
         val zoom = if (rawZoom > 0f) rawZoom * centerScale else rawZoom
         val sourceVersion = root.intOr("version", 2)
-        val inkElement = root.get("ink")
-        val ink = parseInk(inkElement)
-        val version = if (sourceVersion >= 3 || (inkElement?.isJsonObject == true && inkElement.asJsonObject.has("strokes"))) 3 else 2
+        val migratedInk = migrateLegacyInk(root.get("ink"))
+        shapes.addAll(migratedInk)
+        val hasStroke = shapes.any { it.shapeType == ShapeType.STROKE }
+        val version = if (sourceVersion >= 4 || hasStroke) 5 else 2
 
         return DrawingFile(
             shapes = shapes,
@@ -76,8 +91,7 @@ object GmmCodec {
             maxZoom = 100000f,
             scale = 1f,
             surfaceChanged = true,
-            version = version,
-            ink = ink
+            version = version
         )
     }
 
@@ -102,12 +116,16 @@ object GmmCodec {
         file.shapes.forEach { shape ->
             if (shape.deleted) return@forEach
             shapes.add(JsonObject().apply {
-                add("points", JsonArray().apply { shape.points.forEach { add(it) } })
-                addProperty("SegmentFlag", shape.segmentFlag)
-                addProperty("color", shape.color)
+                val stroke = if (shape.shapeType == ShapeType.STROKE) shape.stroke else null
+                add("points", JsonArray().apply {
+                    if (stroke == null) shape.points.forEach { add(it) }
+                })
+                addProperty("SegmentFlag", if (stroke != null) 0 else shape.segmentFlag)
+                addProperty("color", if (stroke != null) stroke.style.color else shape.color)
                 addProperty("deleted", false)
                 addProperty("shapeType", shape.shapeType)
-                addProperty("vertexFormat", shape.vertexFormat)
+                addProperty("vertexFormat", if (stroke != null) 0 else shape.vertexFormat)
+                if (stroke != null) add("stroke", encodeStroke(stroke))
             })
         }
         root.add("shapeArray", JsonObject().apply { add("shapeArray", shapes) })
@@ -116,23 +134,8 @@ object GmmCodec {
         root.addProperty("maxZoom", 100000f)
         root.addProperty("scale", 1f)
         root.addProperty("surfaceChanged", true)
-        root.addProperty("version", 3)
+        root.addProperty("version", 5)
         root.addProperty("zoom", file.zoom)
-        root.add("ink", JsonObject().apply {
-            addProperty("mirror", file.ink.mirror.coerceIn(0, 3))
-            add("strokes", JsonArray().apply {
-                file.ink.strokes.forEach { stroke ->
-                    if (stroke.points.size < 4 || stroke.points.size % 2 != 0) return@forEach
-                    if (stroke.points.any { !it.isFinite() }) return@forEach
-                    add(JsonObject().apply {
-                        add("points", JsonArray().apply { stroke.points.forEach { add(it) } })
-                        addProperty("color", stroke.color)
-                        addProperty("thickness", stroke.thickness.takeIf { it.isFinite() && it > 0f } ?: 5f)
-                        addProperty("closed", stroke.closed)
-                    })
-                }
-            })
-        })
         val filter = file.colorFilter.map { it }.toMutableList()
         while (filter.size < Palettes.defaultColorFilter.size) filter.add(false)
         root.add("colorFilter", JsonObject().apply {
@@ -141,52 +144,116 @@ object GmmCodec {
         return gson.toJson(root)
     }
 
-    private fun parseInk(element: JsonElement?): InkState {
-        if (element == null || element.isJsonNull) return InkState()
-        val strokesArray: JsonArray
-        val mirror: Int
-        when {
-            element.isJsonArray -> {
-                strokesArray = element.asJsonArray
-                mirror = InkState.MIRROR_NONE
+    private fun encodeStroke(stroke: InkPath): JsonObject = JsonObject().apply {
+        add("segments", JsonArray().apply {
+            stroke.segments.forEach { segment ->
+                add(JsonObject().apply {
+                    addProperty("type", segment.type.key)
+                    add("vertices", JsonArray().apply {
+                        segment.vertices.forEach { point ->
+                            add(JsonArray().apply {
+                                add(point.x)
+                                add(point.y)
+                            })
+                        }
+                    })
+                })
             }
-            element.isJsonObject -> {
-                val obj = element.asJsonObject
-                mirror = obj.intOr("mirror", InkState.MIRROR_NONE).coerceIn(0, 3)
-                strokesArray = obj.get("strokes")?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
+        })
+        add("style", JsonObject().apply {
+            addProperty("thickness", InkRules.clampThickness(stroke.style.thickness))
+            addProperty("lineCap", stroke.style.lineCap.key)
+            addProperty("lineJoin", stroke.style.lineJoin.key)
+            addProperty("color", stroke.style.color)
+            addProperty("fill", stroke.style.fill)
+            addProperty("mirrorStyle", stroke.style.mirrorStyle.coerceIn(0, 3))
+        })
+    }
+
+    /**
+     * Migrates version 4 board/layer ink into world-space stroke objects. Board coordinates
+     * (X right, Y down, 0..width / 0..height) map to fine world coordinates
+     * (X right, Y up) by (x - width/2, height/2 - y). Layers are appended bottom-to-top
+     * (layer 2, then 1, then 0) so existing drawings keep their visual stacking order.
+     */
+    private fun migrateLegacyInk(element: JsonElement?): List<GeoShape> {
+        if (element == null || !element.isJsonObject) return emptyList()
+        val obj = element.asJsonObject
+        if (!obj.has("layers")) return emptyList()
+        val width = obj.floatOr("width", DEFAULT_INK_WIDTH)
+            .takeIf { it.isFinite() && it > 0f } ?: DEFAULT_INK_WIDTH
+        val height = obj.floatOr("height", DEFAULT_INK_HEIGHT)
+            .takeIf { it.isFinite() && it > 0f } ?: DEFAULT_INK_HEIGHT
+        val layerArray = obj.get("layers")?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
+        val result = ArrayList<GeoShape>()
+        for (index in INK_LAYER_COUNT - 1 downTo 0) {
+            val fallbackColor = INK_LAYER_COLORS.getOrElse(index) { DEFAULT_COLOR }
+            val layerObj = layerArray.get(index)?.takeIf { it.isJsonObject }?.asJsonObject
+            val segments = ArrayList<InkSegment>()
+            layerObj?.get("segments")?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { segEl ->
+                if (!segEl.isJsonObject) return@forEach
+                val segObj = segEl.asJsonObject
+                val type = InkSegmentType.fromKey(segObj.get("type")?.takeIf { it.isJsonPrimitive }?.asString ?: "")
+                    ?: return@forEach
+                val vertexArray = segObj.get("vertices")?.takeIf { it.isJsonArray }?.asJsonArray
+                val vertices = ArrayList<InkPoint>()
+                vertexArray?.forEach { pointEl ->
+                    val point = parsePoint(pointEl) ?: return@forEach
+                    val clampedX = point.x.coerceIn(0f, width) - width / 2f
+                    val clampedY = height / 2f - point.y.coerceIn(0f, height)
+                    vertices.add(InkPoint(clampedX, clampedY))
+                }
+                val segment = InkSegment(type, vertices)
+                if (InkRules.isValidSegment(segment)) segments.add(segment)
             }
-            else -> return InkState()
-        }
-        val strokes = ArrayList<InkStroke>()
-        strokesArray.forEach { el ->
-            if (!el.isJsonObject) return@forEach
-            val obj = el.asJsonObject
-            val points = obj.get("points")?.takeIf { it.isJsonArray }?.asJsonArray?.inkPoints()
-            if (points != null && points.size >= 4) {
-                val thickness = obj.floatOr("thickness", 5f)
-                strokes.add(
-                    InkStroke(
-                        points = points,
-                        color = obj.intOr("color", DEFAULT_COLOR),
-                        thickness = if (thickness.isFinite() && thickness > 0f) thickness else 5f,
-                        closed = obj.boolOr("closed", false)
+            val styleObj = layerObj?.get("style")?.takeIf { it.isJsonObject }?.asJsonObject
+            val style = InkStyle(
+                thickness = InkRules.clampThickness(
+                    styleObj?.floatOr("thickness", DEFAULT_INK_THICKNESS) ?: DEFAULT_INK_THICKNESS
+                ),
+                lineCap = styleObj?.stringOr("lineCap")?.let { InkLineCap.fromKey(it) } ?: InkLineCap.ROUND,
+                lineJoin = styleObj?.stringOr("lineJoin")?.let { InkLineJoin.fromKey(it) } ?: InkLineJoin.ROUND,
+                color = styleObj?.intOr("color", fallbackColor)?.takeIf { it != 0 } ?: fallbackColor,
+                fill = styleObj?.boolOr("fill", false) ?: false,
+                mirrorStyle = (styleObj?.intOr("mirrorStyle", 0) ?: 0).coerceIn(0, 3)
+            )
+            val path = InkPath(segments, style)
+            if (InkRules.isValidPath(path)) {
+                result.add(
+                    GeoShape(
+                        points = emptyList(),
+                        segmentFlag = 0,
+                        color = style.color,
+                        deleted = false,
+                        shapeType = ShapeType.STROKE,
+                        vertexFormat = 0,
+                        stroke = path
                     )
                 )
             }
         }
-        return InkState(strokes = strokes, mirror = mirror)
+        return result
     }
 
-    private fun JsonArray.inkPoints(): List<Float>? {
-        if (size() < 4 || size() % 2 != 0) return null
-        val result = ArrayList<Float>(size())
-        for (el in this) {
-            if (!el.isJsonPrimitive || !el.asJsonPrimitive.isNumber) return null
-            val v = el.asFloat
-            if (!v.isFinite()) return null
-            result.add(v)
+    private fun parsePoint(element: JsonElement): InkPoint? {
+        if (element.isJsonArray) {
+            val arr = element.asJsonArray
+            if (arr.size() >= 2 && arr.get(0).isJsonPrimitive && arr.get(1).isJsonPrimitive) {
+                val x = arr.get(0).asFloat
+                val y = arr.get(1).asFloat
+                if (x.isFinite() && y.isFinite()) return InkPoint(x, y)
+            }
+            return null
         }
-        return result
+        if (element.isJsonObject) {
+            val obj = element.asJsonObject
+            if (obj.has("x") && obj.has("y")) {
+                val x = obj.floatOr("x", Float.NaN)
+                val y = obj.floatOr("y", Float.NaN)
+                if (x.isFinite() && y.isFinite()) return InkPoint(x, y)
+            }
+        }
+        return null
     }
 
     private fun shapeArrayJson(element: JsonElement?): JsonArray? {
@@ -221,6 +288,21 @@ object GmmCodec {
 
     private fun parseShape(obj: JsonObject): GeoShape? {
         val shapeType = obj.intOr("shapeType", ShapeType.POLYGON)
+        if (obj.boolOr("deleted", false)) return null
+        if (shapeType == ShapeType.STROKE || (obj.has("stroke") && obj.get("stroke")?.isJsonObject == true)) {
+            val strokeObj = obj.get("stroke")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+            val fallbackColor = obj.intOr("color", DEFAULT_COLOR)
+            val path = parseStrokePath(strokeObj, fallbackColor) ?: return null
+            return GeoShape(
+                points = emptyList(),
+                segmentFlag = 0,
+                color = path.style.color,
+                deleted = false,
+                shapeType = ShapeType.STROKE,
+                vertexFormat = 0,
+                stroke = path
+            )
+        }
         val flag = obj.intAny("SegmentFlag", "segmentFlag") ?: 0
         var points = obj.get("points")?.takeIf { it.isJsonArray }?.asJsonArray?.floatList() ?: emptyList()
         if (points.size < 2) {
@@ -228,8 +310,6 @@ object GmmCodec {
             points = recoverFromVertices(shapeType, flag, vertices)
         }
         if (points.isEmpty()) return null
-        if (obj.boolOr("deleted", false)) return null
-
         var type = shapeType
         if (type != ShapeType.POLYGON && type != ShapeType.CIRCLE && type != ShapeType.ARC) {
             type = ShapeType.POLYGON
@@ -251,6 +331,35 @@ object GmmCodec {
             shapeType = type,
             vertexFormat = vertexFormat
         )
+    }
+
+    private fun parseStrokePath(obj: JsonObject, fallbackColor: Int): InkPath? {
+        val segments = ArrayList<InkSegment>()
+        obj.get("segments")?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { segEl ->
+            if (!segEl.isJsonObject) return@forEach
+            val segObj = segEl.asJsonObject
+            val type = InkSegmentType.fromKey(segObj.get("type")?.takeIf { it.isJsonPrimitive }?.asString ?: "")
+                ?: return@forEach
+            val vertices = ArrayList<InkPoint>()
+            segObj.get("vertices")?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { pointEl ->
+                parsePoint(pointEl)?.let { vertices.add(it) }
+            }
+            val segment = InkSegment(type, vertices)
+            if (InkRules.isValidSegment(segment)) segments.add(segment)
+        }
+        val styleObj = obj.get("style")?.takeIf { it.isJsonObject }?.asJsonObject
+        val style = InkStyle(
+            thickness = InkRules.clampThickness(
+                styleObj?.floatOr("thickness", DEFAULT_INK_THICKNESS) ?: DEFAULT_INK_THICKNESS
+            ),
+            lineCap = styleObj?.stringOr("lineCap")?.let { InkLineCap.fromKey(it) } ?: InkLineCap.ROUND,
+            lineJoin = styleObj?.stringOr("lineJoin")?.let { InkLineJoin.fromKey(it) } ?: InkLineJoin.ROUND,
+            color = styleObj?.intOr("color", fallbackColor)?.takeIf { it != 0 } ?: fallbackColor,
+            fill = styleObj?.boolOr("fill", false) ?: false,
+            mirrorStyle = (styleObj?.intOr("mirrorStyle", 0) ?: 0).coerceIn(0, 3)
+        )
+        val path = InkPath(segments, style)
+        return if (InkRules.isValidPath(path)) path else null
     }
 
     /** Rebuilds user-facing points from the tessellated vertex buffer of version-2 files. */
@@ -359,6 +468,11 @@ object GmmCodec {
     private fun JsonObject.boolOr(name: String, default: Boolean): Boolean {
         val el = get(name) ?: return default
         return if (el.isJsonPrimitive && el.asJsonPrimitive.isBoolean) el.asBoolean else default
+    }
+
+    private fun JsonObject.stringOr(name: String): String? {
+        val el = get(name) ?: return null
+        return if (el.isJsonPrimitive && el.asJsonPrimitive.isString) el.asString else null
     }
 
     private fun JsonObject.boolAny(vararg names: String): Boolean? {

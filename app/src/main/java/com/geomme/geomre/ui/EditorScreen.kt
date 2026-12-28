@@ -62,6 +62,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -90,8 +91,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -111,9 +110,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingRepository
+import com.geomme.geomre.geometry.InkRules
 import com.geomme.geomre.geometry.Palettes
 import com.geomme.geomre.io.GallerySaver
 import com.geomme.geomre.model.PalettePrefs
+import com.geomme.geomre.model.InkSegmentType
+import com.geomme.geomre.model.ShapeType
 import com.geomme.geomre.render.InkRenderer
 import com.geomme.geomre.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
@@ -421,8 +423,9 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val previewArc = controller.previewArcOutline()
     val selectedIndex = controller.selectedIndex
     val cameraMode = controller.cameraMode
-    val ink = controller.ink
-    val inkDraft = controller.inkDraft
+    val inkPending = controller.inkPending
+    val inkType = controller.inkType
+    val inkStyle = controller.activeInkStyle()
     val tool = controller.tool
     val density = LocalDensity.current.density
 
@@ -438,64 +441,8 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                 )
             }
             .pointerInput(controller.id, tool) {
-                if (tool != Tool.INK) {
-                    detectTransformGestures { centroid, pan, zoom, _ ->
-                        controller.onTransform(centroid, pan, zoom)
-                    }
-                }
-            }
-            .pointerInput(controller.id, tool) {
-                if (tool != Tool.INK) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    if (controller.cameraMode) return@awaitEachGesture
-                    val slop = viewConfiguration.touchSlop
-                    var strokeStarted = false
-                    var transforming = false
-                    var transformed = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pressed = event.changes.filter { it.pressed }
-                        if (pressed.isEmpty()) break
-                        if (controller.cameraMode) {
-                            controller.cancelInkStroke()
-                            strokeStarted = false
-                            break
-                        }
-                        if (pressed.size >= 2 || transforming) {
-                            if (strokeStarted) {
-                                controller.cancelInkStroke()
-                                strokeStarted = false
-                            }
-                            transforming = true
-                            val zoomChange = event.calculateZoom()
-                            val panChange = event.calculatePan()
-                            if (zoomChange != 1f || panChange != Offset.Zero) transformed = true
-                            if (transformed) {
-                                val centroid = pressed.fold(Offset.Zero) { acc, change ->
-                                    acc + change.position
-                                } / pressed.size.toFloat()
-                                controller.onTransform(centroid, panChange, zoomChange)
-                            }
-                            event.changes.forEach { it.consume() }
-                        } else {
-                            val change = pressed.first()
-                            if (transforming) {
-                                change.consume()
-                            } else if (!strokeStarted) {
-                                if ((change.position - down.position).getDistance() > slop) {
-                                    controller.beginInkStroke(down.position.x, down.position.y)
-                                    strokeStarted = true
-                                    controller.appendInkStroke(change.position.x, change.position.y)
-                                    change.consume()
-                                }
-                            } else {
-                                controller.appendInkStroke(change.position.x, change.position.y)
-                                change.consume()
-                            }
-                        }
-                    }
-                    if (strokeStarted) controller.endInkStroke()
+                detectTransformGestures { centroid, pan, zoom, _ ->
+                    controller.onTransform(centroid, pan, zoom)
                 }
             }
             .pointerInput(controller.id, tool) {
@@ -536,7 +483,23 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                 scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
                     translate(left = -centerX, top = -centerY) {
                         shapes.forEach { shape ->
-                            drawPath(ShapeRenderer.composePath(shape), Color(shape.color))
+                            val path = ShapeRenderer.composePath(shape)
+                            val stroke = shape.stroke
+                            if (shape.shapeType == ShapeType.STROKE && stroke != null) {
+                                val style = stroke.style
+                                if (style.fill) drawPath(path, Color(style.color))
+                                drawPath(
+                                    path,
+                                    Color(style.color),
+                                    style = Stroke(
+                                        width = InkRules.clampThickness(style.thickness),
+                                        cap = InkRenderer.composeCap(style.lineCap),
+                                        join = InkRenderer.composeJoin(style.lineJoin)
+                                    )
+                                )
+                            } else {
+                                drawPath(path, Color(shape.color))
+                            }
                         }
                         if (!cameraMode && gridSpacingWorld > 0f) {
                             val spacingPx = gridSpacingWorld * pxPerWorld
@@ -561,30 +524,6 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     }
                                 }
                             }
-                        }
-                        ink.strokes.forEach { stroke ->
-                            val width = if (stroke.thickness.isFinite() && stroke.thickness > 0f) {
-                                stroke.thickness
-                            } else {
-                                5f
-                            }
-                            drawPath(
-                                InkRenderer.composePath(stroke, ink.mirror),
-                                Color(stroke.color),
-                                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                            )
-                        }
-                        inkDraft?.let { stroke ->
-                            val width = if (stroke.thickness.isFinite() && stroke.thickness > 0f) {
-                                stroke.thickness
-                            } else {
-                                5f
-                            }
-                            drawPath(
-                                InkRenderer.composePath(stroke, ink.mirror),
-                                Color(stroke.color),
-                                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                            )
                         }
                         if (!cameraMode) selectedIndex?.let { index ->
                             shapes.getOrNull(index)?.let { shape ->
@@ -624,6 +563,28 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 topLeft = Offset(p.first - halfSide, p.second - halfSide),
                                 size = Size(halfSide * 2f, halfSide * 2f)
                             )
+                        }
+                        if (!cameraMode && tool == Tool.INK && inkPending.isNotEmpty()) {
+                            val vertexColor = Color(inkStyle.color)
+                            if (inkType != InkSegmentType.CLOSE) {
+                                drawPath(
+                                    InkRenderer.composePreview(
+                                        inkType,
+                                        inkPending,
+                                        inkStyle
+                                    ),
+                                    vertexColor,
+                                    style = Stroke(width = 2f * upp)
+                                )
+                            }
+                            val pendingHalf = 3.5f * density * upp
+                            inkPending.forEach { point ->
+                                drawRect(
+                                    color = vertexColor,
+                                    topLeft = Offset(point.x - pendingHalf, point.y - pendingHalf),
+                                    size = Size(pendingHalf * 2f, pendingHalf * 2f)
+                                )
+                            }
                         }
                     }
                 }
@@ -701,6 +662,7 @@ private fun EditorControls(controller: EditorController) {
                 )
             }
             if (controller.tool == Tool.INK) {
+                val inkStyle = controller.activeInkStyle()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -709,32 +671,30 @@ private fun EditorControls(controller: EditorController) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(2, 4, 8).forEach { width ->
-                        FilterChip(
-                            selected = controller.inkWidthDp == width,
-                            onClick = { controller.chooseInkWidth(width) },
-                            label = { Text("${width}dp") }
-                        )
-                    }
                     listOf(
-                        0 to "No mirror",
-                        1 to "Mirror X",
-                        2 to "Mirror Y",
-                        3 to "Both"
-                    ).forEach { (mirror, label) ->
+                        InkSegmentType.LINE,
+                        InkSegmentType.ARC_C,
+                        InkSegmentType.BEZIER
+                    ).forEach { type ->
                         FilterChip(
-                            selected = controller.ink.mirror == mirror,
-                            onClick = { controller.chooseInkMirror(mirror) },
-                            label = { Text(label) }
+                            selected = controller.inkType == type,
+                            onClick = { controller.chooseInkType(type) },
+                            label = { Text(inkTypeLabel(type)) }
                         )
                     }
-                    TextButton(
-                        onClick = { controller.clearInk() },
-                        enabled = controller.ink.strokes.isNotEmpty()
-                    ) { Text("Clear ink") }
+                    FilterChip(
+                        selected = true,
+                        onClick = { controller.cycleInkThickness() },
+                        label = { Text("Stroke ${inkStyle.thickness.toInt()}") }
+                    )
+                    FilterChip(
+                        selected = true,
+                        onClick = { controller.cycleInkMirror() },
+                        label = { Text(inkMirrorLabel(inkStyle.mirrorStyle)) }
+                    )
                 }
             }
-            val hasPending = controller.pendingPoints.isNotEmpty()
+            val hasPending = controller.pendingPoints.isNotEmpty() || controller.inkPending.isNotEmpty()
             val hasSelection = controller.selectedIndex != null
             if (hasPending || hasSelection) {
                 Row(
@@ -747,8 +707,8 @@ private fun EditorControls(controller: EditorController) {
                 ) {
                     if (hasPending) {
                         FilledTonalIconButton(
-                            onClick = { controller.finishPolygon() },
-                            enabled = controller.tool == Tool.DRAW && controller.pendingPoints.size >= 3
+                            onClick = { controller.finishPending() },
+                            enabled = controller.canFinishPending()
                         ) {
                             Icon(
                                 painterResource(R.drawable.ic_check),
@@ -1081,4 +1041,21 @@ private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, suc
 private fun safeTitle(title: String, extension: String): String {
     val cleaned = title.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "drawing" }
     return "$cleaned.$extension"
+}
+
+private fun inkTypeLabel(type: InkSegmentType): String = when (type) {
+    InkSegmentType.LINE -> "Line"
+    InkSegmentType.ARC_C -> "Arc"
+    InkSegmentType.ARC_R -> "Arc reverse"
+    InkSegmentType.ARC_C_FULL -> "Arc full"
+    InkSegmentType.ARC_R_FULL -> "Full reverse"
+    InkSegmentType.BEZIER -> "Curve"
+    InkSegmentType.CLOSE -> "Close"
+}
+
+private fun inkMirrorLabel(mirrorStyle: Int): String = when (mirrorStyle) {
+    1 -> "Mirror X"
+    2 -> "Mirror Y"
+    3 -> "Both"
+    else -> "No mirror"
 }

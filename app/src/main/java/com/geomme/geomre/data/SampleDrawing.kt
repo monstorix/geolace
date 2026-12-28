@@ -5,7 +5,7 @@ import com.geomme.geomre.R
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.model.DrawingFile
 
-/** The bundled original sample drawing, including its freehand ink layer. */
+/** The bundled original sample drawing, including its point-defined strokes. */
 object SampleDrawing {
     const val TITLE = "Meadow study"
     const val SUBTITLE = "An original GeommeRE sample"

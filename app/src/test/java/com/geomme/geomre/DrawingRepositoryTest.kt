@@ -33,13 +33,24 @@ class DrawingRepositoryTest {
     @Test
     fun sampleDrawingMatchesOriginalAsset() {
         val sample = SampleDrawing.load(context)
-        assertEquals(6, sample.shapes.size)
+        assertEquals(9, sample.shapes.size)
         assertEquals(2, sample.shapes.count { it.shapeType == ShapeType.ARC })
         assertEquals(3, sample.shapes.count { it.shapeType == ShapeType.POLYGON })
         assertEquals(1, sample.shapes.count { it.shapeType == ShapeType.CIRCLE })
+        assertEquals(3, sample.shapes.count { it.shapeType == ShapeType.STROKE })
         assertEquals(-725018, sample.bgColor)
-        assertEquals(5, sample.ink.strokes.size)
-        assertEquals(1, sample.ink.mirror)
+        assertEquals(5, sample.version)
+        val strokes = sample.shapes.filter { it.shapeType == ShapeType.STROKE }
+        val bottomPath = strokes[0].stroke!!
+        assertEquals(2, bottomPath.segments.size)
+        assertEquals(true, bottomPath.style.fill)
+        assertEquals(0, bottomPath.style.mirrorStyle)
+        val middlePath = strokes[1].stroke!!
+        assertEquals(2, middlePath.segments.size)
+        assertEquals(1, middlePath.style.mirrorStyle)
+        val topPath = strokes[2].stroke!!
+        assertEquals(4, topPath.segments.size)
+        assertEquals(0, topPath.style.mirrorStyle)
     }
 
     @Test
@@ -53,12 +64,17 @@ class DrawingRepositoryTest {
         val repository = DrawingRepository(context)
         val meta = repository.create(SampleDrawing.TITLE, SampleDrawing.load(context))
         val stored = repository.load(meta.id)!!
-        assertEquals(5, stored.ink.strokes.size)
-        assertEquals(1, stored.ink.mirror)
-        assertEquals(3, stored.version)
+        assertEquals(3, stored.shapes.count { it.shapeType == ShapeType.STROKE })
+        val strokes = stored.shapes.filter { it.shapeType == ShapeType.STROKE }
+        assertEquals(4, strokes[2].stroke!!.segments.size)
+        assertEquals(1, strokes[1].stroke!!.style.mirrorStyle)
+        assertEquals(5, stored.version)
         val gmm = repository.gmmString(meta.id)!!
-        assertTrue(gmm.contains("\"ink\""))
-        assertEquals(5, GmmCodec.decode(gmm).ink.strokes.size)
+        assertTrue(gmm.contains("\"shapeType\":3"))
+        assertTrue(gmm.contains("\"stroke\""))
+        val decoded = GmmCodec.decode(gmm)
+        assertEquals(3, decoded.shapes.count { it.shapeType == ShapeType.STROKE })
+        assertEquals(2, decoded.shapes.filter { it.shapeType == ShapeType.STROKE }[0].stroke!!.segments.size)
         val svg = repository.svgString(meta.id)!!
         assertTrue(svg.contains("fill=\"none\""))
         val png = repository.pngBytes(meta.id)!!

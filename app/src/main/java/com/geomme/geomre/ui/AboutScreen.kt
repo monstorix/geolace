@@ -110,17 +110,18 @@ fun AboutScreen(
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "Compose drawings from circles, circular segments and polygons on a " +
-                        "zoomable dot grid, or sketch with the mirrored ink pen. Documents " +
-                        "use the GMM 3 container, a superset of earlier GMM files, and can " +
-                        "be exported as SVG or PNG.",
+                        "zoomable dot grid, or draw point-defined strokes from lines, arcs, " +
+                        "beziers and closed paths on that same lattice. Documents use the " +
+                        "GMM 5 container, a " +
+                        "superset of earlier GMM files, and can be exported as SVG or PNG.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             AboutCard {
-                AboutRow(R.drawable.ic_folder, "GMM 3 files: geometry, ink and camera")
+                AboutRow(R.drawable.ic_folder, "GMM 5 files: unified geometry, strokes and camera")
                 Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_ink, "Mirrored freehand ink on the dot grid")
+                AboutRow(R.drawable.ic_ink, "Lattice strokes with thickness and X/Y mirroring")
                 Spacer(Modifier.height(10.dp))
                 AboutRow(R.drawable.ic_palette, "Procedural colour library and schemes")
                 Spacer(Modifier.height(10.dp))
@@ -153,7 +154,7 @@ fun AboutScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Icons, launcher art, tutorial clips and the sample drawing are original " +
-                        "GeommeRE assets. The ink layer was inspired by Dotgrid by " +
+                        "GeommeRE assets. The point-defined stroke model was inspired by Dotgrid by " +
                         "Hundredrabbits (MIT).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

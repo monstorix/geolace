@@ -215,12 +215,12 @@ class DrawingRepository(private val context: Context) {
     fun gmmString(id: String): String? = load(id)?.let { GmmCodec.encode(it) }
 
     fun svgString(id: String): String? = load(id)?.let {
-        SvgExporter.export(it.shapes, it.bgColor, it.ink)
+        SvgExporter.export(it.shapes, it.bgColor)
     }
 
     fun pngBytes(id: String): ByteArray? {
         val drawing = load(id) ?: return null
-        return PngExporter.bytes(drawing.shapes, drawing.bgColor, drawing.ink)
+        return PngExporter.bytes(drawing.shapes, drawing.bgColor)
     }
 
     fun safeName(title: String): String {

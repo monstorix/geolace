@@ -3,7 +3,6 @@ package com.geomme.geomre.render
 import android.graphics.Bitmap
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.model.GeoShape
-import com.geomme.geomre.model.InkState
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -11,10 +10,9 @@ import kotlin.math.roundToInt
 object PngExporter {
     fun bytes(
         shapes: List<GeoShape>,
-        bgColor: Int,
-        ink: InkState = InkState()
+        bgColor: Int
     ): ByteArray {
-        val bounds = GeoMath.union(GeoMath.bounds(shapes), InkRenderer.bounds(ink))
+        val bounds = GeoMath.bounds(shapes)
         val width: Int
         val height: Int
         val cx: Float
@@ -37,7 +35,7 @@ object PngExporter {
             cy = fit.second
             halfHeight = fit.third
         }
-        val bitmap = ShapeRenderer.drawBitmap(shapes, bgColor, width, height, cx, cy, halfHeight, ink)
+        val bitmap = ShapeRenderer.drawBitmap(shapes, bgColor, width, height, cx, cy, halfHeight)
         return compress(bitmap)
     }
 
@@ -49,8 +47,7 @@ object PngExporter {
         height: Int,
         centerX: Float,
         centerY: Float,
-        halfHeight: Float,
-        ink: InkState = InkState()
+        halfHeight: Float
     ): ByteArray {
         val bitmap = ShapeRenderer.drawBitmap(
             shapes,
@@ -59,8 +56,7 @@ object PngExporter {
             height,
             centerX,
             centerY,
-            halfHeight,
-            ink
+            halfHeight
         )
         return compress(bitmap)
     }

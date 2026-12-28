@@ -2,6 +2,9 @@ package com.geomme.geomre
 
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.io.GmmFormatException
+import com.geomme.geomre.model.InkLineCap
+import com.geomme.geomre.model.InkLineJoin
+import com.geomme.geomre.model.InkSegmentType
 import com.geomme.geomre.model.ShapeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -21,23 +24,48 @@ class GmmCodecTest {
     @Test
     fun decodesShippedSample() {
         val drawing = GmmCodec.decode(sampleText())
-        assertEquals(6, drawing.shapes.size)
+        assertEquals(9, drawing.shapes.size)
         assertEquals(2, drawing.shapes.count { it.shapeType == ShapeType.ARC })
         assertEquals(3, drawing.shapes.count { it.shapeType == ShapeType.POLYGON })
         assertEquals(1, drawing.shapes.count { it.shapeType == ShapeType.CIRCLE })
+        assertEquals(3, drawing.shapes.count { it.shapeType == ShapeType.STROKE })
         assertEquals(-725018, drawing.bgColor)
         assertEquals(-14136477, drawing.color)
         assertEquals(0, drawing.palette.hue)
         assertEquals(0, drawing.palette.scheme)
         assertEquals(true, drawing.palette.withNeutrals)
         assertEquals(-1f, drawing.zoom, 0.01f)
-        assertEquals(3, drawing.version)
-        assertEquals(1, drawing.ink.mirror)
-        assertEquals(5, drawing.ink.strokes.size)
-        val firstStroke = drawing.ink.strokes.first()
-        assertEquals(8, firstStroke.points.size)
-        assertEquals(1.8f, firstStroke.thickness, 0.001f)
-        assertEquals(-14729930, firstStroke.color)
+        assertEquals(5, drawing.version)
+        val strokes = drawing.shapes.filter { it.shapeType == ShapeType.STROKE }
+        val bottom = strokes[0]
+        val bottomPath = bottom.stroke!!
+        assertEquals(2, bottomPath.segments.size)
+        assertEquals(InkSegmentType.LINE, bottomPath.segments[0].type)
+        assertEquals(5, bottomPath.segments[0].vertices.size)
+        assertEquals(InkSegmentType.CLOSE, bottomPath.segments[1].type)
+        assertEquals(0, bottomPath.segments[1].vertices.size)
+        assertEquals(true, bottomPath.style.fill)
+        assertEquals(0, bottomPath.style.mirrorStyle)
+        val middlePath = strokes[1].stroke!!
+        assertEquals(2, middlePath.segments.size)
+        assertEquals(InkSegmentType.BEZIER, middlePath.segments[0].type)
+        assertEquals(5, middlePath.segments[0].vertices.size)
+        assertEquals(InkSegmentType.ARC_R, middlePath.segments[1].type)
+        assertEquals(1, middlePath.style.mirrorStyle)
+        val topPath = strokes[2].stroke!!
+        assertEquals(4, topPath.segments.size)
+        assertEquals(InkSegmentType.BEZIER, topPath.segments[0].type)
+        assertEquals(7, topPath.segments[0].vertices.size)
+        assertEquals(InkSegmentType.ARC_C, topPath.segments[1].type)
+        assertEquals(3, topPath.segments[1].vertices.size)
+        assertEquals(InkSegmentType.LINE, topPath.segments[2].type)
+        assertEquals(InkSegmentType.ARC_C_FULL, topPath.segments[3].type)
+        assertEquals(2, topPath.segments[3].vertices.size)
+        assertEquals(10f, topPath.style.thickness, 0.001f)
+        assertEquals(0, topPath.style.mirrorStyle)
+        assertEquals(0xFF284B63.toInt(), topPath.style.color)
+        assertEquals(InkLineCap.ROUND, topPath.style.lineCap)
+        assertEquals(InkLineJoin.ROUND, topPath.style.lineJoin)
     }
 
     @Test
@@ -51,17 +79,28 @@ class GmmCodecTest {
             assertEquals(a.color, b.color)
             assertEquals(a.points.size, b.points.size)
             a.points.zip(b.points).forEach { (x, y) -> assertEquals(x, y, 0.001f) }
+            val sa = a.stroke
+            val sb = b.stroke
+            assertEquals(sa != null, sb != null)
+            if (sa != null && sb != null) {
+                assertEquals(sa.style.color, sb.style.color)
+                assertEquals(sa.style.thickness, sb.style.thickness, 0.001f)
+                assertEquals(sa.style.lineCap, sb.style.lineCap)
+                assertEquals(sa.style.lineJoin, sb.style.lineJoin)
+                assertEquals(sa.style.fill, sb.style.fill)
+                assertEquals(sa.style.mirrorStyle, sb.style.mirrorStyle)
+                assertEquals(sa.segments.size, sb.segments.size)
+                sa.segments.zip(sb.segments).forEach { (segA, segB) ->
+                    assertEquals(segA.type, segB.type)
+                    assertEquals(segA.vertices.size, segB.vertices.size)
+                    segA.vertices.zip(segB.vertices).forEach { (pa, pb) ->
+                        assertEquals(pa.x, pb.x, 0.001f)
+                        assertEquals(pa.y, pb.y, 0.001f)
+                    }
+                }
+            }
         }
-        assertEquals(3, second.version)
-        assertEquals(first.ink.mirror, second.ink.mirror)
-        assertEquals(first.ink.strokes.size, second.ink.strokes.size)
-        first.ink.strokes.zip(second.ink.strokes).forEach { (a, b) ->
-            assertEquals(a.color, b.color)
-            assertEquals(a.thickness, b.thickness, 0.001f)
-            assertEquals(a.closed, b.closed)
-            assertEquals(a.points.size, b.points.size)
-            a.points.zip(b.points).forEach { (x, y) -> assertEquals(x, y, 0.001f) }
-        }
+        assertEquals(5, second.version)
         assertEquals(first.bgColor, second.bgColor)
         assertEquals(first.color, second.color)
         assertEquals(first.zoom, second.zoom, 0.01f)
@@ -97,35 +136,74 @@ class GmmCodecTest {
         assertEquals(40f, drawing.zoom, 0.001f)
         assertEquals(1, drawing.shapes.size)
         assertEquals(2, drawing.version)
-        assertTrue(drawing.ink.strokes.isEmpty())
+        assertTrue(drawing.shapes.none { it.shapeType == ShapeType.STROKE })
     }
 
     @Test
-    fun decodesInkAndNormalizesInvalidValues() {
+    fun decodesUnifiedStrokeAndNormalizesInvalidValues() {
         val json = """
             {
-              "version": 3,
+              "version": 5,
+              "shapeArray": {"shapeArray": [
+                {"shapeType": 3, "color": -1, "stroke": {
+                  "style": {"thickness": -3, "color": 0, "mirrorStyle": 9,
+                             "lineCap": "bad", "lineJoin": "bad"},
+                  "segments": [
+                    {"type": "line", "vertices": [[1, 2], [9999, 9999]]},
+                    {"type": "bezier", "vertices": [[1, 2], [3, 4]]},
+                    "not a segment",
+                    {"type": "arc_c_full", "vertices": [[15, 15], [30, 30]]}
+                  ]
+                }}
+              ]}
+            }
+        """.trimIndent()
+        val drawing = GmmCodec.decode(json)
+        assertEquals(5, drawing.version)
+        val stroke = drawing.shapes.single().stroke!!
+        assertEquals(2, stroke.segments.size)
+        assertEquals(InkSegmentType.LINE, stroke.segments[0].type)
+        assertEquals(9999f, stroke.segments[0].vertices[1].x, 0.001f)
+        assertEquals(9999f, stroke.segments[0].vertices[1].y, 0.001f)
+        assertEquals(InkSegmentType.ARC_C_FULL, stroke.segments[1].type)
+        assertEquals(15f, stroke.style.thickness, 0.001f)
+        assertEquals(-1, stroke.style.color)
+        assertEquals(3, stroke.style.mirrorStyle)
+        assertEquals(InkLineCap.ROUND, stroke.style.lineCap)
+        assertEquals(InkLineJoin.ROUND, stroke.style.lineJoin)
+        val encoded = GmmCodec.decode(GmmCodec.encode(drawing))
+        assertEquals(2, encoded.shapes.single().stroke!!.segments.size)
+        assertEquals(3, encoded.shapes.single().stroke!!.style.mirrorStyle)
+        assertEquals(15f, encoded.shapes.single().stroke!!.style.thickness, 0.001f)
+    }
+
+    @Test
+    fun migratesVersion4BoardInkIntoWorldSpaceStrokes() {
+        val json = """
+            {
+              "version": 4,
               "ink": {
-                "mirror": 9,
-                "strokes": [
-                  {"points": [1, 2, 30, 40], "color": -1, "thickness": -3, "closed": true},
-                  {"points": [1, 2, 3]},
-                  {"points": [1, 2, 3, 4]},
-                  "not a stroke"
+                "width": 600, "height": 300, "grid": 15,
+                "layers": [
+                  {"style": {"thickness": 10, "color": -14136477, "mirrorStyle": 1,
+                             "lineCap": "round", "lineJoin": "round", "fill": false},
+                   "segments": [{"type": "line", "vertices": [[15, 15], [135, 15]]}]},
+                  {"segments": []},
+                  {"segments": []}
                 ]
               },
               "shapeArray": {"shapeArray": []}
             }
         """.trimIndent()
         val drawing = GmmCodec.decode(json)
-        assertEquals(3, drawing.version)
-        assertEquals(3, drawing.ink.mirror)
-        assertEquals(2, drawing.ink.strokes.size)
-        assertEquals(5f, drawing.ink.strokes[0].thickness, 0.001f)
-        assertEquals(true, drawing.ink.strokes[0].closed)
-        val encoded = GmmCodec.decode(GmmCodec.encode(drawing))
-        assertEquals(2, encoded.ink.strokes.size)
-        assertEquals(3, encoded.ink.mirror)
+        assertEquals(5, drawing.version)
+        val stroke = drawing.shapes.single().stroke!!
+        assertEquals(1, stroke.segments.size)
+        assertEquals(-285f, stroke.segments[0].vertices[0].x, 0.001f)
+        assertEquals(135f, stroke.segments[0].vertices[0].y, 0.001f)
+        assertEquals(-165f, stroke.segments[0].vertices[1].x, 0.001f)
+        assertEquals(135f, stroke.segments[0].vertices[1].y, 0.001f)
+        assertEquals(1, stroke.style.mirrorStyle)
     }
 
     @Test

@@ -1,171 +1,102 @@
 package com.geomme.geomre.render
 
-import android.graphics.Path as AndroidPath
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path as ComposePath
-import com.geomme.geomre.geometry.Bounds
-import com.geomme.geomre.model.InkState
-import com.geomme.geomre.model.InkStroke
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
+import androidx.compose.ui.graphics.StrokeCap as ComposeCap
+import androidx.compose.ui.graphics.StrokeJoin as ComposeJoin
+import com.geomme.geomre.geometry.InkRules
+import com.geomme.geomre.geometry.StrokeMath
+import com.geomme.geomre.model.InkLineCap
+import com.geomme.geomre.model.InkLineJoin
+import com.geomme.geomre.model.InkPath
+import com.geomme.geomre.model.InkPoint
+import com.geomme.geomre.model.InkSegmentType
+import com.geomme.geomre.model.InkStyle
 
-/** Builds paths, bounds and hit-testing for freehand ink strokes and their mirror copies. */
+/**
+ * Platform adapters for point-defined strokes. All path rules and bounds come from
+ * StrokeMath; this object only converts the same contours to Compose/Android paths
+ * and SVG data.
+ */
 object InkRenderer {
-    /**
-     * Returns the stroke's own points plus any X/Y mirror copies selected by [mirror].
-     * Mirror axes pass through the world origin; both axes are negated around that point.
-     */
-    fun pointVariants(stroke: InkStroke, mirror: Int): List<List<Float>> {
-        if (stroke.points.size < 4 || stroke.points.size % 2 != 0) return emptyList()
-        val xFlags = if (mirror and InkState.MIRROR_X != 0) listOf(1f, -1f) else listOf(1f)
-        val yFlags = if (mirror and InkState.MIRROR_Y != 0) listOf(1f, -1f) else listOf(1f)
-        val result = ArrayList<List<Float>>(xFlags.size * yFlags.size)
-        for (sy in yFlags) {
-            for (sx in xFlags) {
-                val pts = ArrayList<Float>(stroke.points.size)
-                var i = 0
-                while (i + 1 < stroke.points.size) {
-                    pts.add(stroke.points[i] * sx)
-                    pts.add(stroke.points[i + 1] * sy)
-                    i += 2
-                }
-                result.add(pts)
-            }
+    fun composePath(path: InkPath): ComposePath {
+        val compose = ComposePath()
+        for (contour in StrokeMath.flat(path)) {
+            val points = contour.points
+            if (points.isEmpty()) continue
+            compose.moveTo(points[0].x, points[0].y)
+            for (i in 1 until points.size) compose.lineTo(points[i].x, points[i].y)
+            if (contour.closed) compose.close()
+        }
+        return compose
+    }
+
+    fun androidPath(path: InkPath): Path {
+        val result = Path()
+        for (contour in StrokeMath.flat(path)) {
+            val points = contour.points
+            if (points.isEmpty()) continue
+            result.moveTo(points[0].x, points[0].y)
+            for (i in 1 until points.size) result.lineTo(points[i].x, points[i].y)
+            if (contour.closed) result.close()
         }
         return result
     }
 
-    fun androidPath(stroke: InkStroke, mirror: Int): AndroidPath {
-        val path = AndroidPath()
-        for (pts in pointVariants(stroke, mirror)) {
-            path.moveTo(pts[0], pts[1])
-            var i = 2
-            while (i + 1 < pts.size) {
-                path.lineTo(pts[i], pts[i + 1])
-                i += 2
-            }
-            if (stroke.closed) path.close()
-        }
-        return path
+    fun composePreview(type: InkSegmentType, pending: List<InkPoint>, style: InkStyle): ComposePath {
+        val path = StrokeMath.previewPath(type, pending, style) ?: return ComposePath()
+        return composePath(path)
     }
 
-    fun androidPath(ink: InkState): AndroidPath {
-        val path = AndroidPath()
-        ink.strokes.forEach { stroke ->
-            for (pts in pointVariants(stroke, ink.mirror)) {
-                path.moveTo(pts[0], pts[1])
-                var i = 2
-                while (i + 1 < pts.size) {
-                    path.lineTo(pts[i], pts[i + 1])
-                    i += 2
-                }
-                if (stroke.closed) path.close()
-            }
-        }
-        return path
+    fun svgPathData(path: InkPath): String = StrokeMath.svgPathData(path)
+
+    fun composeCap(cap: InkLineCap): ComposeCap = when (cap) {
+        InkLineCap.BUTT -> ComposeCap.Butt
+        InkLineCap.ROUND -> ComposeCap.Round
+        InkLineCap.SQUARE -> ComposeCap.Square
     }
 
-    fun composePath(stroke: InkStroke, mirror: Int): ComposePath {
-        val path = ComposePath()
-        for (pts in pointVariants(stroke, mirror)) {
-            path.moveTo(pts[0], pts[1])
-            var i = 2
-            while (i + 1 < pts.size) {
-                path.lineTo(pts[i], pts[i + 1])
-                i += 2
-            }
-            if (stroke.closed) path.close()
-        }
-        return path
+    fun composeJoin(join: InkLineJoin): ComposeJoin = when (join) {
+        InkLineJoin.MITER -> ComposeJoin.Miter
+        InkLineJoin.ROUND -> ComposeJoin.Round
+        InkLineJoin.BEVEL -> ComposeJoin.Bevel
     }
 
-    fun composePath(ink: InkState): ComposePath {
-        val path = ComposePath()
-        ink.strokes.forEach { stroke ->
-            for (pts in pointVariants(stroke, ink.mirror)) {
-                path.moveTo(pts[0], pts[1])
-                var i = 2
-                while (i + 1 < pts.size) {
-                    path.lineTo(pts[i], pts[i + 1])
-                    i += 2
-                }
-                if (stroke.closed) path.close()
-            }
-        }
-        return path
+    fun androidCap(cap: InkLineCap): Paint.Cap = when (cap) {
+        InkLineCap.BUTT -> Paint.Cap.BUTT
+        InkLineCap.ROUND -> Paint.Cap.ROUND
+        InkLineCap.SQUARE -> Paint.Cap.SQUARE
     }
 
-    fun bounds(ink: InkState): Bounds? {
-        var minX = Float.POSITIVE_INFINITY
-        var minY = Float.POSITIVE_INFINITY
-        var maxX = Float.NEGATIVE_INFINITY
-        var maxY = Float.NEGATIVE_INFINITY
-        var any = false
-        fun include(x: Float, y: Float, pad: Float) {
-            minX = min(minX, x - pad)
-            minY = min(minY, y - pad)
-            maxX = max(maxX, x + pad)
-            maxY = max(maxY, y + pad)
-            any = true
-        }
-        ink.strokes.forEach { stroke ->
-            val pad = if (stroke.thickness.isFinite()) max(stroke.thickness / 2f, 0f) else 0f
-            for (pts in pointVariants(stroke, ink.mirror)) {
-                var i = 0
-                while (i + 1 < pts.size) {
-                    include(pts[i], pts[i + 1], pad)
-                    i += 2
-                }
-            }
-        }
-        return if (any) Bounds(minX, minY, maxX, maxY) else null
+    fun androidJoin(join: InkLineJoin): Paint.Join = when (join) {
+        InkLineJoin.MITER -> Paint.Join.MITER
+        InkLineJoin.ROUND -> Paint.Join.ROUND
+        InkLineJoin.BEVEL -> Paint.Join.BEVEL
     }
 
-    /** Returns the index of the topmost stroke touched by (x, y), or null. */
-    fun hitTest(ink: InkState, x: Float, y: Float, tolerance: Float): Int? {
-        for (index in ink.strokes.indices.reversed()) {
-            val stroke = ink.strokes[index]
-            val radius = tolerance + (if (stroke.thickness.isFinite()) max(stroke.thickness / 2f, 0f) else 0f)
-            for (pts in pointVariants(stroke, ink.mirror)) {
-                if (polylineContains(pts, stroke.closed, x, y, radius)) return index
+    fun drawAndroid(canvas: Canvas, path: InkPath) {
+        if (path.segments.isEmpty()) return
+        val androidPath = androidPath(path)
+        val style = path.style
+        if (style.fill) {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.style = Paint.Style.FILL
+                color = style.color
             }
+            canvas.drawPath(androidPath, fillPaint)
         }
-        return null
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.style = Paint.Style.STROKE
+            color = style.color
+            strokeWidth = InkRules.clampThickness(style.thickness)
+            strokeCap = androidCap(style.lineCap)
+            strokeJoin = androidJoin(style.lineJoin)
+        }
+        canvas.drawPath(androidPath, strokePaint)
     }
 
-    private fun polylineContains(
-        points: List<Float>,
-        closed: Boolean,
-        x: Float,
-        y: Float,
-        radius: Float
-    ): Boolean {
-        val count = points.size / 2
-        if (count == 1) return hypot(points[0] - x, points[1] - y) <= radius
-        val segments = if (closed && count > 2) count else count - 1
-        for (s in 0 until segments) {
-            val a = s * 2
-            val b = ((s + 1) % count) * 2
-            if (distanceToSegment(x, y, points[a], points[a + 1], points[b], points[b + 1]) <= radius) {
-                return true
-            }
-        }
-        return false
-    }
-
-    private fun distanceToSegment(
-        px: Float,
-        py: Float,
-        ax: Float,
-        ay: Float,
-        bx: Float,
-        by: Float
-    ): Float {
-        val dx = bx - ax
-        val dy = by - ay
-        val lengthSq = dx * dx + dy * dy
-        if (lengthSq <= 0.000001f) return hypot(px - ax, py - ay)
-        val t = (((px - ax) * dx + (py - ay) * dy) / lengthSq).coerceIn(0f, 1f)
-        return hypot(px - (ax + t * dx), py - (ay + t * dy))
-    }
+    fun composeColor(color: Int): Color = Color(color)
 }

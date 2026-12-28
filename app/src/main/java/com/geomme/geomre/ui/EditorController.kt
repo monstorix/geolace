@@ -6,19 +6,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.GeoMath
+import com.geomme.geomre.geometry.InkRules
 import com.geomme.geomre.geometry.Palettes
 import com.geomme.geomre.geometry.ShapeBuilder
+import com.geomme.geomre.geometry.StrokeMath
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.io.SvgExporter
 import com.geomme.geomre.model.DEFAULT_BACKGROUND
 import com.geomme.geomre.model.DEFAULT_COLOR
+import com.geomme.geomre.model.DEFAULT_INK_GRID
 import com.geomme.geomre.model.DrawingFile
 import com.geomme.geomre.model.GeoShape
-import com.geomme.geomre.model.InkState
-import com.geomme.geomre.model.InkStroke
+import com.geomme.geomre.model.InkLineCap
+import com.geomme.geomre.model.InkLineJoin
+import com.geomme.geomre.model.InkPoint
+import com.geomme.geomre.model.InkSegmentType
+import com.geomme.geomre.model.InkStyle
 import com.geomme.geomre.model.PalettePrefs
 import com.geomme.geomre.model.ShapeType
-import com.geomme.geomre.render.InkRenderer
 import com.geomme.geomre.render.PngExporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,12 +34,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.round
 
 enum class Tool { DRAW, INK, FILL, PICK, ERASE, SELECT }
@@ -42,14 +44,16 @@ enum class Tool { DRAW, INK, FILL, PICK, ERASE, SELECT }
 private data class EditorSnapshot(
     val shapes: List<GeoShape>,
     val bgColor: Int,
-    val selectedIndex: Int?,
-    val ink: InkState
+    val selectedIndex: Int?
 )
 
 /**
- * State holder for the editor. Shapes and ink are stored in fine world coordinates,
- * undo/redo is snapshot based, and the camera is described by the world centre and
- * the world-space half-height at the vertical centre of the viewport.
+ * State holder for the editor.
+ *
+ * Filled shapes (polygon/circle/arc) and point-defined strokes are entries in the same
+ * [shapes] list, share the same world coordinate system and participate in the same
+ * undo, pick, erase, reorder and export flow. The grid is an adaptive multiple of the
+ * 15-unit world lattice used by both point tools.
  */
 class EditorController(
     private val repository: DrawingRepository,
@@ -100,11 +104,11 @@ class EditorController(
         private set
     var canRedo by mutableStateOf(false)
         private set
-    var ink by mutableStateOf(InkState())
+    var inkType by mutableStateOf(InkSegmentType.LINE)
         private set
-    var inkDraft by mutableStateOf<InkStroke?>(null)
+    var inkPending by mutableStateOf<List<InkPoint>>(emptyList())
         private set
-    var inkWidthDp by mutableStateOf(4)
+    var inkStyle by mutableStateOf(InkStyle())
         private set
     private var viewWidth by mutableStateOf(0)
     private var viewHeight by mutableStateOf(0)
@@ -127,7 +131,6 @@ class EditorController(
             }
             title = meta?.title ?: "Untitled"
             shapes = file.shapes.filter { !it.deleted }
-            ink = file.ink
             bgColor = file.bgColor
             color = file.color
             palette = file.palette
@@ -151,36 +154,36 @@ class EditorController(
     }
 
     fun fitTo() {
-        val bounds = GeoMath.union(GeoMath.bounds(shapes), InkRenderer.bounds(ink))
+        val bounds = GeoMath.bounds(shapes)
+        val aspect = if (viewWidth > 0 && viewHeight > 0) viewWidth.toFloat() / viewHeight else 1.4f
         if (bounds == null) {
-            centerX = 0f; centerY = 0f; halfHeight = 100f
+            centerX = 0f
+            centerY = 0f
+            halfHeight = 100f
         } else {
-            val aspect = if (viewWidth > 0 && viewHeight > 0) viewWidth.toFloat() / viewHeight else 1.4f
             val fit = GeoMath.fitCamera(bounds, aspect)
-            centerX = fit.first; centerY = fit.second; halfHeight = fit.third
+            centerX = fit.first
+            centerY = fit.second
+            halfHeight = fit.third
         }
         scheduleSave()
     }
 
-    /** Grid spacing in fine world units. */
+    /** Shared world lattice spacing: a power-of-two multiple of 15 world units. */
     fun gridSpacing(): Float {
-        if (viewHeight <= 0) return 1f
+        if (viewHeight <= 0) return DEFAULT_INK_GRID
         val dpHeight = viewHeight / density
-        if (dpHeight <= 0f) return 1f
-        val j = halfHeight * 192f / dpHeight
-        if (j <= 0f) return 1f
-        return 2f.pow(floor(log2(j)))
+        if (dpHeight <= 0f) return DEFAULT_INK_GRID
+        val target = halfHeight * 192f / dpHeight
+        var spacing = DEFAULT_INK_GRID
+        while (spacing * 2f <= target) spacing *= 2f
+        return spacing
     }
 
     fun chooseTool(newTool: Tool) {
         if (newTool == Tool.SELECT) return
-        if (tool == newTool) {
-            if (newTool == Tool.DRAW) return
-            tool = Tool.DRAW
-        } else {
-            tool = newTool
-        }
-        cancelInkStroke()
+        tool = if (tool == newTool && newTool != Tool.DRAW) Tool.DRAW else newTool
+        cancelPending()
         selectedIndex = null
     }
 
@@ -199,71 +202,67 @@ class EditorController(
         scheduleSave()
     }
 
-    fun chooseInkWidth(widthDp: Int) {
-        inkWidthDp = widthDp.coerceIn(1, 24)
+    fun activeInkStyle(): InkStyle = inkStyle.copy(color = color)
+
+    fun chooseInkType(type: InkSegmentType) {
+        if (inkType == type) return
+        inkType = type
+        inkPending = emptyList()
     }
 
-    fun chooseInkMirror(mirror: Int) {
-        val next = mirror.coerceIn(0, 3)
-        if (next == ink.mirror) return
-        ink = ink.copy(mirror = next)
-        scheduleSave()
+    fun chooseInkThickness(thickness: Float) {
+        inkStyle = inkStyle.copy(thickness = InkRules.clampThickness(thickness))
     }
 
-    /** Current brush width expressed in world units for the active zoom level. */
-    fun currentInkThickness(): Float {
-        if (viewWidth <= 0 || viewHeight <= 0) return 5f
-        val upp = 2f * halfHeight / viewHeight
-        return (inkWidthDp * density * upp).coerceIn(0.1f, 10000f)
+    fun cycleInkThickness() {
+        val values = listOf(5f, 10f, 15f, 25f)
+        val next = values.firstOrNull { it > inkStyle.thickness + 0.01f } ?: values.first()
+        chooseInkThickness(next)
     }
 
-    fun beginInkStroke(x: Float, y: Float) {
-        if (cameraMode || tool != Tool.INK) return
-        val (wx, wy) = snapWorld(x, y)
-        if (abs(wx) >= MAX_WORLD || abs(wy) >= MAX_WORLD) return
-        inkDraft = InkStroke(
-            points = listOf(wx, wy),
-            color = color,
-            thickness = currentInkThickness()
-        )
+    fun chooseInkMirror(mirrorStyle: Int) {
+        inkStyle = inkStyle.copy(mirrorStyle = mirrorStyle.coerceIn(0, 3))
     }
 
-    fun appendInkStroke(x: Float, y: Float) {
-        val draft = inkDraft ?: return
-        if (cameraMode || tool != Tool.INK) return
-        val (wx, wy) = screenToWorld(x, y)
-        if (abs(wx) >= MAX_WORLD || abs(wy) >= MAX_WORLD) return
-        val lastX = draft.points[draft.points.size - 2]
-        val lastY = draft.points[draft.points.size - 1]
-        val minStep = max(draft.thickness * 0.35f, 0.0005f)
-        if (hypot(wx - lastX, wy - lastY) < minStep) return
-        inkDraft = draft.copy(points = draft.points + wx + wy)
+    fun cycleInkMirror() {
+        inkStyle = inkStyle.copy(mirrorStyle = (inkStyle.mirrorStyle + 1) % 4)
     }
 
-    fun endInkStroke() {
-        val draft = inkDraft ?: return
-        inkDraft = null
-        if (draft.points.size < 4) return
-        pushUndo()
-        ink = ink.copy(strokes = ink.strokes + draft)
-        scheduleSave()
+    fun cycleInkLineCap() {
+        val entries = InkLineCap.entries
+        inkStyle = inkStyle.copy(lineCap = entries[(inkStyle.lineCap.ordinal + 1) % entries.size])
     }
 
-    fun cancelInkStroke() {
-        inkDraft = null
+    fun cycleInkLineJoin() {
+        val entries = InkLineJoin.entries
+        inkStyle = inkStyle.copy(lineJoin = entries[(inkStyle.lineJoin.ordinal + 1) % entries.size])
     }
 
-    fun clearInk() {
-        if (ink.strokes.isEmpty() && inkDraft == null) return
-        inkDraft = null
-        pushUndo()
-        ink = ink.copy(strokes = emptyList())
-        scheduleSave()
+    fun toggleInkFill() {
+        inkStyle = inkStyle.copy(fill = !inkStyle.fill)
+    }
+
+    fun hasInkSegments(): Boolean = shapes.any { it.shapeType == ShapeType.STROKE }
+
+    /** Whether the current point-defined authoring state can be finished. */
+    fun canFinishPending(): Boolean = when (tool) {
+        Tool.DRAW -> builder.points.size >= 3
+        Tool.INK -> InkRules.canCommit(inkType, inkPending)
+        else -> false
+    }
+
+    fun finishPending() {
+        when (tool) {
+            Tool.DRAW -> finishPolygon()
+            Tool.INK -> finishInkPath()
+            else -> Unit
+        }
     }
 
     fun cancelPending() {
         builder.clear()
         syncBuilder()
+        inkPending = emptyList()
     }
 
     fun previewArcOutline(): List<Pair<Float, Float>> =
@@ -284,9 +283,25 @@ class EditorController(
         }
     }
 
+    private fun finishInkPath() {
+        val style = activeInkStyle()
+        val path = InkRules.makePath(inkType, inkPending, style) ?: return
+        val shape = GeoShape(
+            points = emptyList(),
+            segmentFlag = 0,
+            color = style.color,
+            deleted = false,
+            shapeType = ShapeType.STROKE,
+            vertexFormat = 0,
+            stroke = path
+        )
+        inkPending = emptyList()
+        addShape(shape)
+    }
+
     fun onLongPressScreen(x: Float, y: Float) {
         if (cameraMode) return
-        cancelInkStroke()
+        cancelPending()
         if (tool == Tool.SELECT) {
             selectedIndex = null
             tool = Tool.DRAW
@@ -303,6 +318,21 @@ class EditorController(
         }
     }
 
+    private fun onInkTapScreen(x: Float, y: Float) {
+        if (cameraMode) return
+        val (wx, wy) = screenToWorld(x, y)
+        val spacing = gridSpacing()
+        val point = InkRules.snap(wx, wy, spacing)
+        if (abs(point.x) >= MAX_WORLD || abs(point.y) >= MAX_WORLD) return
+        if (inkPending.isNotEmpty() && InkRules.samePoint(inkPending.last(), point)) {
+            inkPending = inkPending.dropLast(1)
+            return
+        }
+        if (inkType == InkSegmentType.BEZIER && inkPending.size >= 9) return
+        if (inkPending.size >= 64) return
+        inkPending = inkPending + point
+    }
+
     fun onTapScreen(x: Float, y: Float) {
         if (cameraMode) {
             exitCameraMode()
@@ -316,8 +346,7 @@ class EditorController(
                 val sy = round(wy / spacing) * spacing
                 if (abs(sx) >= MAX_WORLD || abs(sy) >= MAX_WORLD) return
                 builder.addPoint(sx, sy)
-                val closed = builder.closed
-                if (closed) {
+                if (builder.closed) {
                     val shape = builder.buildShape(color)
                     builder.clear()
                     syncBuilder()
@@ -326,13 +355,13 @@ class EditorController(
                     syncBuilder()
                 }
             }
-            Tool.INK -> Unit
+            Tool.INK -> onInkTapScreen(x, y)
             Tool.FILL -> {
                 val hit = findShapeAt(wx, wy)
                 if (hit != null) {
                     if (shapes[hit].color != color) {
                         pushUndo()
-                        shapes = shapes.toMutableList().also { it[hit] = it[hit].copy(color = color) }
+                        shapes = shapes.toMutableList().also { it[hit] = recolor(shapes[hit], color) }
                         scheduleSave()
                     }
                 } else if (bgColor != color) {
@@ -343,14 +372,7 @@ class EditorController(
             }
             Tool.PICK -> {
                 val hit = findShapeAt(wx, wy)
-                val inkHit = if (hit == null) findInkAt(wx, wy) else null
-                chooseColor(
-                    when {
-                        hit != null -> shapes[hit].color
-                        inkHit != null -> ink.strokes[inkHit].color
-                        else -> bgColor
-                    }
-                )
+                chooseColor(if (hit != null) shapes[hit].color else bgColor)
             }
             Tool.ERASE -> {
                 val hit = findShapeAt(wx, wy)
@@ -359,15 +381,6 @@ class EditorController(
                     shapes = shapes.toMutableList().also { it.removeAt(hit) }
                     selectedIndex = null
                     scheduleSave()
-                } else {
-                    val inkHit = findInkAt(wx, wy)
-                    if (inkHit != null) {
-                        pushUndo()
-                        ink = ink.copy(
-                            strokes = ink.strokes.toMutableList().also { it.removeAt(inkHit) }
-                        )
-                        scheduleSave()
-                    }
                 }
             }
             Tool.SELECT -> {
@@ -382,10 +395,16 @@ class EditorController(
         }
     }
 
-    /**
-     * Starts an arc drag when there are exactly two pending points and the touch is within
-     * 24dp of either endpoint. Returns true when the gesture was captured.
-     */
+    private fun recolor(shape: GeoShape, newColor: Int): GeoShape {
+        val stroke = shape.stroke
+        if (shape.shapeType != ShapeType.STROKE || stroke == null) return shape.copy(color = newColor)
+        return shape.copy(
+            color = newColor,
+            stroke = stroke.copy(style = stroke.style.copy(color = newColor))
+        )
+    }
+
+    /** Starts an arc drag when there are exactly two pending points and the touch is within 24dp. */
     fun onArcDragStart(x: Float, y: Float): Boolean {
         if (cameraMode || tool != Tool.DRAW || builder.points.size != 2) return false
         val (wx, wy) = screenToWorld(x, y)
@@ -466,16 +485,19 @@ class EditorController(
     }
 
     private fun findShapeAt(wx: Float, wy: Float): Int? {
-        for (i in shapes.indices.reversed()) {
-            if (GeoMath.shapeContains(shapes[i], wx, wy)) return i
-        }
-        return null
-    }
-
-    private fun findInkAt(wx: Float, wy: Float): Int? {
         val upp = 2f * halfHeight / max(1, viewHeight)
         val tolerance = 12f * density * upp
-        return InkRenderer.hitTest(ink, wx, wy, tolerance)
+        for (i in shapes.indices.reversed()) {
+            val shape = shapes[i]
+            if (shape.deleted) continue
+            val hit = if (shape.shapeType == ShapeType.STROKE) {
+                shape.stroke?.let { StrokeMath.hitTest(it, wx, wy, tolerance) } ?: false
+            } else {
+                GeoMath.shapeContains(shape, wx, wy)
+            }
+            if (hit) return i
+        }
+        return null
     }
 
     fun onTransform(centroid: Offset, pan: Offset, zoom: Float) {
@@ -509,14 +531,8 @@ class EditorController(
         return result
     }
 
-    private fun snapWorld(x: Float, y: Float): Pair<Float, Float> {
-        val (wx, wy) = screenToWorld(x, y)
-        val spacing = gridSpacing()
-        return round(wx / spacing) * spacing to round(wy / spacing) * spacing
-    }
-
     private fun pushUndo() {
-        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex, ink))
+        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex))
         while (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         updateUndoFlags()
@@ -524,7 +540,7 @@ class EditorController(
 
     fun undo() {
         val snapshot = undoStack.removeLastOrNull() ?: return
-        redoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex, ink))
+        redoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex))
         applySnapshot(snapshot)
         updateUndoFlags()
         scheduleSave()
@@ -532,7 +548,7 @@ class EditorController(
 
     fun redo() {
         val snapshot = redoStack.removeLastOrNull() ?: return
-        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex, ink))
+        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex))
         applySnapshot(snapshot)
         updateUndoFlags()
         scheduleSave()
@@ -542,8 +558,7 @@ class EditorController(
         shapes = snapshot.shapes
         bgColor = snapshot.bgColor
         selectedIndex = snapshot.selectedIndex?.takeIf { it in shapes.indices }
-        ink = snapshot.ink
-        inkDraft = null
+        inkPending = emptyList()
     }
 
     private fun updateUndoFlags() {
@@ -594,13 +609,12 @@ class EditorController(
         maxZoom = 100000f,
         scale = 1f,
         surfaceChanged = true,
-        version = 3,
-        ink = ink
+        version = 5
     )
 
     fun gmmBytes(): ByteArray = GmmCodec.encode(currentFile()).toByteArray(Charsets.UTF_8)
-    fun svgBytes(): ByteArray = SvgExporter.export(shapes, bgColor, ink).toByteArray(Charsets.UTF_8)
-    fun pngBytes(): ByteArray? = PngExporter.bytes(shapes, bgColor, ink)
+    fun svgBytes(): ByteArray = SvgExporter.export(shapes, bgColor).toByteArray(Charsets.UTF_8)
+    fun pngBytes(): ByteArray? = PngExporter.bytes(shapes, bgColor)
 
     /** Renders the current viewport at 2x for the camera capture. */
     fun viewportPngBytes(): ByteArray? {
@@ -612,8 +626,7 @@ class EditorController(
             height = viewHeight * 2,
             centerX = centerX,
             centerY = centerY,
-            halfHeight = halfHeight,
-            ink = ink
+            halfHeight = halfHeight
         )
     }
 

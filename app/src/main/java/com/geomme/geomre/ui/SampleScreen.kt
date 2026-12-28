@@ -29,8 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -44,7 +42,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.geomme.geomre.data.SampleDrawing
 import com.geomme.geomre.geometry.GeoMath
+import com.geomme.geomre.geometry.InkRules
 import com.geomme.geomre.model.DrawingFile
+import com.geomme.geomre.model.ShapeType
 import com.geomme.geomre.render.InkRenderer
 import com.geomme.geomre.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
@@ -114,7 +114,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
             .onSizeChanged { newSize ->
                 viewSize = newSize
                 if (!initialized && newSize.width > 0 && newSize.height > 0) {
-                    val bounds = GeoMath.union(GeoMath.bounds(drawing.shapes), InkRenderer.bounds(drawing.ink))
+                    val bounds = GeoMath.bounds(drawing.shapes)
                     if (bounds != null) {
                         val fit = GeoMath.fitCamera(bounds, newSize.width.toFloat() / newSize.height)
                         centerX = fit.first
@@ -158,20 +158,25 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
                     translate(left = -centerX, top = -centerY) {
                         drawing.shapes.forEach { shape ->
                             if (!shape.deleted) {
-                                drawPath(ShapeRenderer.composePath(shape), Color(shape.color))
+                                val path = ShapeRenderer.composePath(shape)
+                                val stroke = shape.stroke
+                                if (shape.shapeType == ShapeType.STROKE && stroke != null) {
+                                    val style = stroke.style
+                                    val color = Color(style.color)
+                                    if (style.fill) drawPath(path, color)
+                                    drawPath(
+                                        path,
+                                        color,
+                                        style = Stroke(
+                                            width = InkRules.clampThickness(style.thickness),
+                                            cap = InkRenderer.composeCap(style.lineCap),
+                                            join = InkRenderer.composeJoin(style.lineJoin)
+                                        )
+                                    )
+                                } else {
+                                    drawPath(path, Color(shape.color))
+                                }
                             }
-                        }
-                        drawing.ink.strokes.forEach { stroke ->
-                            val width = if (stroke.thickness.isFinite() && stroke.thickness > 0f) {
-                                stroke.thickness
-                            } else {
-                                5f
-                            }
-                            drawPath(
-                                InkRenderer.composePath(stroke, drawing.ink.mirror),
-                                Color(stroke.color),
-                                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                            )
                         }
                     }
                 }
