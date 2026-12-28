@@ -66,6 +66,12 @@
     <string name="tool_pick">Pick</string>
     <string name="tool_erase">Erase</string>
     <string name="stroke_thickness">Stroke %1$d</string>
+    <string name="thickness_title">Line width</string>
+    <string name="thickness_hint">Step by 1 or 5, or drag the slider for any width from 1 to 100.</string>
+    <string name="thickness_decrease_five">Decrease width by 5</string>
+    <string name="thickness_decrease_one">Decrease width by 1</string>
+    <string name="thickness_increase_one">Increase width by 1</string>
+    <string name="thickness_increase_five">Increase width by 5</string>
     <string name="ink_line">Line</string>
     <string name="ink_arc">Arc</string>
     <string name="ink_arc_reverse">Arc reverse</string>
@@ -158,14 +164,20 @@
 
     <!-- Tutorials -->
     <string name="tutorials_title">Tutorials</string>
-    <string name="tutorials_heading">Canvas gestures</string>
-    <string name="tutorials_subtitle">Original clips of the GeommeRE canvas and its tools.</string>
+    <string name="tutorials_heading">Canvas gestures and lattice tools</string>
+    <string name="tutorials_subtitle">Ink strokes, mirrored geometry and precise width controls.</string>
     <string name="tutorial_close_polygon_title">Close a polygon</string>
     <string name="tutorial_close_polygon_body">Tap at least three corners, then tap the first point again to close the shape. Crossing edges are refused.</string>
     <string name="tutorial_circle_title">Draw a circle from its center</string>
     <string name="tutorial_circle_body">Place the center point, then a radius point. Tap the radius point again to turn the line into a circle.</string>
     <string name="tutorial_zoom_title">Zoom with a pinch</string>
     <string name="tutorial_zoom_body">Pinch the canvas to zoom. The dot grid refines as the view gets closer.</string>
+    <string name="tutorial_ink_title">Draw a lattice stroke</string>
+    <string name="tutorial_ink_body">Choose Ink, then Line, Arc or Curve. Tap lattice points, then press Finish to keep the stroke.</string>
+    <string name="tutorial_mirror_title">Mirror geometry while drawing</string>
+    <string name="tutorial_mirror_body">Turn on horizontal, vertical or both-axis mirroring in Draw. Each polygon, arc and circle is placed together with its mirrored twin across the origin axes.</string>
+    <string name="tutorial_thickness_title">Set an exact stroke width</string>
+    <string name="tutorial_thickness_body">Tap the width chip to open the slider. Step by 1 or 5, or choose any width from 1 to 100.</string>
     <string name="tutorial_segment_title">Sweep a circular segment</string>
     <string name="tutorial_segment_body">Tap two endpoints, then pull away from an endpoint to bow the chord into a circular segment.</string>
     <string name="tutorial_last_point_title">Remove the last point</string>

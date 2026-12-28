@@ -126,6 +126,7 @@ object GmmCodec {
                 addProperty("shapeType", shape.shapeType)
                 addProperty("vertexFormat", if (stroke != null) 0 else shape.vertexFormat)
                 if (stroke != null) add("stroke", encodeStroke(stroke))
+                else addProperty("mirrorStyle", shape.mirrorStyle.coerceIn(0, 3))
             })
         }
         root.add("shapeArray", JsonObject().apply { add("shapeArray", shapes) })
@@ -329,7 +330,8 @@ object GmmCodec {
             color = obj.intOr("color", DEFAULT_COLOR),
             deleted = false,
             shapeType = type,
-            vertexFormat = vertexFormat
+            vertexFormat = vertexFormat,
+            mirrorStyle = obj.intOr("mirrorStyle", 0).coerceIn(0, 3)
         )
     }
 

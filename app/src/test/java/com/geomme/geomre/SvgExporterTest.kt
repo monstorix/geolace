@@ -5,6 +5,7 @@ import com.geomme.geomre.io.SvgExporter
 import com.geomme.geomre.model.GeoShape
 import com.geomme.geomre.model.SegmentFlag
 import com.geomme.geomre.model.ShapeType
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.xml.sax.InputSource
@@ -64,5 +65,18 @@ class SvgExporterTest {
         assertTrue(svg.contains("Z"))
         DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(InputSource(StringReader(svg)))
+    }
+
+    @Test
+    fun exportsMirroredGeometryAsBothCopies() {
+        val polygon = GeoShape(
+            points = listOf(2f, 1f, 6f, 1f, 2f, 4f),
+            shapeType = ShapeType.POLYGON,
+            color = 0xFF336699.toInt(),
+            mirrorStyle = 1
+        )
+        val svg = SvgExporter.export(listOf(polygon), 0xFFFFFFFF.toInt())
+        assertEquals(2, svg.split("<polygon").size - 1)
+        assertTrue(svg.contains("-2.0") || svg.contains("-2"))
     }
 }

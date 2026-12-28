@@ -15,6 +15,7 @@ import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.geomme.geomre.data.DrawingRepository
+import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.model.DrawingFile
 import com.geomme.geomre.model.ShapeType
 import org.junit.Assert.assertEquals
@@ -210,5 +211,55 @@ class EditorGestureTest {
             rule.onAllNodesWithContentDescription(s(R.string.action_to_back)).fetchSemanticsNodes().isEmpty()
         }
         waitForDescription(s(R.string.tool_draw))
+    }
+
+    @Test
+    fun geometryMirrorPlacesTwinAcrossVerticalAxis() {
+        val id = openNewDrawing()
+        rule.onNodeWithText(s(R.string.mirror_none)).performClick()
+        waitForText(s(R.string.mirror_x))
+
+        val size = canvasSize()
+        val c = center(size)
+        val step = spacingPx(size)
+        val a = c + Offset(0f, -2 * step)
+        val b = c + Offset(2 * step, -2 * step)
+        val d = c + Offset(0f, 2 * step)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+
+        val shapes = waitForShape(id) { it.isNotEmpty() }
+        assertEquals(1, shapes.size)
+        assertEquals(1, shapes.single().mirrorStyle)
+        val copies = GeoMath.variants(shapes.single())
+        assertEquals(2, copies.size)
+        val mirroredXs = copies[1].points.filterIndexed { index, _ -> index % 2 == 0 }
+        assertTrue(mirroredXs.all { it <= 0f })
+    }
+
+    @Test
+    fun thicknessDialogAllowsSingleAndFiveStepAdjustment() {
+        openNewDrawing()
+        rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
+        waitForText(s(R.string.stroke_thickness, 15))
+        rule.onNodeWithText(s(R.string.stroke_thickness, 15)).performClick()
+        waitForText(s(R.string.thickness_title))
+
+        rule.onNodeWithContentDescription(s(R.string.thickness_increase_five)).performClick()
+        waitForText(s(R.string.stroke_thickness, 20))
+        rule.onNodeWithContentDescription(s(R.string.thickness_increase_one)).performClick()
+        waitForText(s(R.string.stroke_thickness, 21))
+        rule.onNodeWithContentDescription(s(R.string.thickness_decrease_one)).performClick()
+        waitForText(s(R.string.stroke_thickness, 20))
+        rule.onNodeWithText(s(R.string.action_close)).performClick()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.action_close)).fetchSemanticsNodes().isEmpty()
+        }
+        rule.waitForIdle()
     }
 }

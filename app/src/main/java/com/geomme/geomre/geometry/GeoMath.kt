@@ -102,11 +102,52 @@ object GeoMath {
         return Triple(cx, cy, r)
     }
 
+    /**
+     * Mirrors a filled shape across the origin axes. Stroke paths carry their own
+     * mirror style in [com.geomme.geomre.model.InkStyle], so this returns them unchanged.
+     * A single-axis mirror reverses an arc's sweep flag.
+     */
+    fun mirrorShape(shape: GeoShape, mirrorStyle: Int): GeoShape {
+        if (shape.shapeType == ShapeType.STROKE) return shape
+        val style = mirrorStyle.coerceIn(0, 3)
+        if (style == 0) return shape
+        val mirrored = ArrayList<Float>(shape.points.size)
+        for (i in shape.points.indices step 2) {
+            val v = shape.points[i]
+            mirrored.add(if ((style and 1) != 0) -v else v)
+            if (i + 1 < shape.points.size) {
+                val vy = shape.points[i + 1]
+                mirrored.add(if ((style and 2) != 0) -vy else vy)
+            }
+        }
+        val flag = if (shape.shapeType == ShapeType.ARC && (style == 1 || style == 2)) {
+            -shape.segmentFlag
+        } else {
+            shape.segmentFlag
+        }
+        return shape.copy(points = mirrored, segmentFlag = flag, mirrorStyle = 0)
+    }
+
+    /**
+     * All visible copies of a shape: the authored shape plus, for filled geometry,
+     * its single mirrored copy when [GeoShape.mirrorStyle] is non-zero.
+     */
+    fun variants(shape: GeoShape): List<GeoShape> {
+        if (shape.shapeType == ShapeType.STROKE) return listOf(shape)
+        val style = shape.mirrorStyle.coerceIn(0, 3)
+        if (style == 0) return listOf(shape)
+        return listOf(shape, mirrorShape(shape, style))
+    }
+
     fun shapeContains(shape: GeoShape, x: Float, y: Float): Boolean {
         if (shape.deleted) return false
         if (shape.shapeType == ShapeType.STROKE) {
             return shape.stroke?.let { StrokeMath.hitTest(it, x, y) } ?: false
         }
+        return variants(shape).any { containsSingle(it, x, y) }
+    }
+
+    private fun containsSingle(shape: GeoShape, x: Float, y: Float): Boolean {
         return when (shape.shapeType) {
             ShapeType.CIRCLE -> {
                 val c = circle(shape) ?: return false
@@ -171,17 +212,19 @@ object GeoMath {
             }
             if (shape.points.isEmpty()) continue
             any = true
-            when (shape.shapeType) {
-                ShapeType.CIRCLE -> {
-                    val c = circle(shape) ?: continue
-                    include(c.first - c.third, c.second - c.third)
-                    include(c.first + c.third, c.second + c.third)
+            for (variant in variants(shape)) {
+                when (variant.shapeType) {
+                    ShapeType.CIRCLE -> {
+                        val c = circle(variant) ?: continue
+                        include(c.first - c.third, c.second - c.third)
+                        include(c.first + c.third, c.second + c.third)
+                    }
+                    ShapeType.ARC -> {
+                        val spec = arcSpec(variant) ?: continue
+                        for ((px, py) in arcPoints(spec, 32)) include(px, py)
+                    }
+                    else -> for ((px, py) in points(variant)) include(px, py)
                 }
-                ShapeType.ARC -> {
-                    val spec = arcSpec(shape) ?: continue
-                    for ((px, py) in arcPoints(spec, 32)) include(px, py)
-                }
-                else -> for ((px, py) in points(shape)) include(px, py)
             }
         }
         if (!any) return null

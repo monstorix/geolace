@@ -73,6 +73,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -113,6 +114,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.geomme.geomre.R
 import com.geomme.geomre.data.DrawingRepository
+import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.geometry.InkRules
 import com.geomme.geomre.geometry.Palettes
 import com.geomme.geomre.io.GallerySaver
@@ -127,6 +129,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 @Composable
 fun EditorScreen(repository: DrawingRepository, id: String, onBack: () -> Unit) {
@@ -444,8 +447,12 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val inkType = controller.inkType
     val inkStyle = controller.activeInkStyle()
     val tool = controller.tool
+    val geometryMirrorStyle = controller.geometryMirrorStyle
     val density = LocalDensity.current.density
     val canvasDescription = stringResource(R.string.cd_drawing_canvas)
+    val paintedShapes = remember(shapes) {
+        shapes.map { shape -> shape to GeoMath.bounds(listOf(shape)) }
+    }
 
     Box(
         modifier = modifier
@@ -496,7 +503,24 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
             val gridSpacingWorld = controller.gridSpacing()
             val pointSizePx = round(1.6f * density) * 4f
             val gridDiameterPx = round(1.6f * density).coerceAtLeast(1f)
-            val gray = Color(0xFF808080)
+            fun surfaceColorAt(wx: Float, wy: Float): Color {
+                for (i in paintedShapes.indices.reversed()) {
+                    val (shape, bounds) = paintedShapes[i]
+                    if (bounds == null || wx < bounds.minX || wx > bounds.maxX ||
+                        wy < bounds.minY || wy > bounds.maxY
+                    ) continue
+                    if (!GeoMath.shapeContains(shape, wx, wy)) continue
+                    return if (shape.shapeType == ShapeType.STROKE) {
+                        shape.stroke?.style?.color?.let { Color(it) } ?: Color(shape.color)
+                    } else {
+                        Color(shape.color)
+                    }
+                }
+                return Color(bgColor)
+            }
+            fun mirrorPair(point: Pair<Float, Float>, style: Int): Pair<Float, Float> =
+                (if (style and 1 != 0) -point.first else point.first) to
+                    (if (style and 2 != 0) -point.second else point.second)
             translate(left = size.width / 2f, top = size.height / 2f) {
                 scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
                     translate(left = -centerX, top = -centerY) {
@@ -534,10 +558,15 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 for (i in i0..i1) {
                                     val wx = i * gridSpacingWorld
                                     for (j in j0..j1) {
+                                        val wy = j * gridSpacingWorld
                                         drawCircle(
-                                            gray,
+                                            CanvasContrast.adaptiveColor(
+                                                surfaceColorAt(wx, wy),
+                                                targetContrast = 4.5f,
+                                                minAlpha = 0.45f
+                                            ),
                                             radius = radius,
-                                            center = Offset(wx, j * gridSpacingWorld)
+                                            center = Offset(wx, wy)
                                         )
                                     }
                                 }
@@ -553,34 +582,77 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                             }
                         }
                         if (!cameraMode && pending.size > 1) {
-                            val path = Path()
-                            path.moveTo(pending[0].first, pending[0].second)
-                            for (i in 1 until pending.size) {
-                                path.lineTo(pending[i].first, pending[i].second)
+                            val last = pending.last()
+                            val pendingColor = CanvasContrast.adaptiveColor(
+                                surfaceColorAt(last.first, last.second),
+                                targetContrast = 3f,
+                                minAlpha = 0.55f
+                            )
+                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                                val path = Path()
+                                val first = mirrorPair(pending[0], variant)
+                                path.moveTo(first.first, first.second)
+                                for (i in 1 until pending.size) {
+                                    val point = mirrorPair(pending[i], variant)
+                                    path.lineTo(point.first, point.second)
+                                }
+                                drawPath(path, pendingColor, style = Stroke(width = 2f * upp))
                             }
-                            drawPath(path, gray, style = Stroke(width = 2f * upp))
                         }
                         if (!cameraMode && previewArc.size > 1) {
-                            val path = Path()
-                            path.moveTo(previewArc[0].first, previewArc[0].second)
-                            for (i in 1 until previewArc.size) {
-                                path.lineTo(previewArc[i].first, previewArc[i].second)
+                            val firstPoint = previewArc[0]
+                            val arcColor = CanvasContrast.adaptiveColor(
+                                surfaceColorAt(firstPoint.first, firstPoint.second),
+                                targetContrast = 3f,
+                                minAlpha = 0.55f
+                            )
+                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                                val path = Path()
+                                val first = mirrorPair(previewArc[0], variant)
+                                path.moveTo(first.first, first.second)
+                                for (i in 1 until previewArc.size) {
+                                    val point = mirrorPair(previewArc[i], variant)
+                                    path.lineTo(point.first, point.second)
+                                }
+                                drawPath(path, arcColor, style = Stroke(width = 2f * upp))
                             }
-                            drawPath(path, gray, style = Stroke(width = 2f * upp))
                         }
                         val halfSide = pointSizePx * 0.5f / pxPerWorld
                         val hasArcPreview = previewArc.isNotEmpty()
-                        if (!cameraMode) pending.forEachIndexed { index, p ->
-                            val pointColor = if (hasArcPreview && index >= pending.size - 2) {
-                                Color(color)
-                            } else {
-                                gray
+                        if (!cameraMode) {
+                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                                pending.forEachIndexed { index, raw ->
+                                    val p = mirrorPair(raw, variant)
+                                    val background = surfaceColorAt(p.first, p.second)
+                                    val colored = hasArcPreview && index >= pending.size - 2
+                                    if (colored) {
+                                        val haloHalf = halfSide + 1.5f * upp
+                                        drawRect(
+                                            color = CanvasContrast.adaptiveColor(
+                                                background,
+                                                targetContrast = 4.5f,
+                                                minAlpha = 0.85f
+                                            ),
+                                            topLeft = Offset(p.first - haloHalf, p.second - haloHalf),
+                                            size = Size(haloHalf * 2f, haloHalf * 2f)
+                                        )
+                                    }
+                                    val pointColor = if (colored) {
+                                        Color(color)
+                                    } else {
+                                        CanvasContrast.adaptiveColor(
+                                            background,
+                                            targetContrast = 4.5f,
+                                            minAlpha = if (variant == 0) 0.75f else 0.55f
+                                        )
+                                    }
+                                    drawRect(
+                                        color = pointColor,
+                                        topLeft = Offset(p.first - halfSide, p.second - halfSide),
+                                        size = Size(halfSide * 2f, halfSide * 2f)
+                                    )
+                                }
                             }
-                            drawRect(
-                                color = pointColor,
-                                topLeft = Offset(p.first - halfSide, p.second - halfSide),
-                                size = Size(halfSide * 2f, halfSide * 2f)
-                            )
                         }
                         if (!cameraMode && tool == Tool.INK && inkPending.isNotEmpty()) {
                             val vertexColor = Color(inkStyle.color)
@@ -597,6 +669,16 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                             }
                             val pendingHalf = 3.5f * density * upp
                             inkPending.forEach { point ->
+                                val haloHalf = pendingHalf + 1.5f * upp
+                                drawRect(
+                                    color = CanvasContrast.adaptiveColor(
+                                        surfaceColorAt(point.x, point.y),
+                                        targetContrast = 4.5f,
+                                        minAlpha = 0.85f
+                                    ),
+                                    topLeft = Offset(point.x - haloHalf, point.y - haloHalf),
+                                    size = Size(haloHalf * 2f, haloHalf * 2f)
+                                )
                                 drawRect(
                                     color = vertexColor,
                                     topLeft = Offset(point.x - pendingHalf, point.y - pendingHalf),
@@ -613,6 +695,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
 
 @Composable
 private fun EditorControls(controller: EditorController, modifier: Modifier = Modifier) {
+    var showThicknessDialog by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(28.dp),
@@ -731,8 +814,8 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AssistChip(
-                            onClick = { controller.cycleInkThickness() },
-                            label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.toInt())) },
+                            onClick = { showThicknessDialog = true },
+                            label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.roundToInt())) },
                             leadingIcon = {
                                 Icon(
                                     painterResource(R.drawable.ic_stroke),
@@ -759,6 +842,30 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             )
                         )
                     }
+                }
+            }
+            if (controller.tool == Tool.DRAW) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AssistChip(
+                        onClick = { controller.cycleGeometryMirror() },
+                        label = { Text(inkMirrorLabel(controller.geometryMirrorStyle)) },
+                        leadingIcon = {
+                            Icon(
+                                painterResource(R.drawable.ic_mirror),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                    )
                 }
             }
             val hasPending = controller.pendingPoints.isNotEmpty() || controller.inkPending.isNotEmpty()
@@ -815,6 +922,91 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                 }
             }
         }
+    }
+    if (showThicknessDialog) {
+        ThicknessDialog(
+            thickness = controller.activeInkStyle().thickness,
+            onThicknessChange = { controller.chooseInkThickness(it) },
+            onThicknessStep = { controller.stepInkThickness(it) },
+            onDismiss = { showThicknessDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ThicknessDialog(
+    thickness: Float,
+    onThicknessChange: (Float) -> Unit,
+    onThicknessStep: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val current = thickness.roundToInt().coerceIn(1, 100)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.thickness_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    stringResource(R.string.stroke_thickness, current),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ThicknessStepButton(
+                        label = "−5",
+                        description = stringResource(R.string.thickness_decrease_five)
+                    ) { onThicknessStep(-5) }
+                    ThicknessStepButton(
+                        label = "−1",
+                        description = stringResource(R.string.thickness_decrease_one)
+                    ) { onThicknessStep(-1) }
+                    ThicknessStepButton(
+                        label = "+1",
+                        description = stringResource(R.string.thickness_increase_one)
+                    ) { onThicknessStep(1) }
+                    ThicknessStepButton(
+                        label = "+5",
+                        description = stringResource(R.string.thickness_increase_five)
+                    ) { onThicknessStep(5) }
+                }
+                Slider(
+                    value = current.toFloat(),
+                    onValueChange = { onThicknessChange(it.roundToInt().toFloat()) },
+                    valueRange = 1f..100f,
+                    steps = 98
+                )
+                Text(
+                    stringResource(R.string.thickness_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        }
+    )
+}
+
+@Composable
+private fun ThicknessStepButton(
+    label: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier
+            .height(40.dp)
+            .semantics { contentDescription = description },
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+    ) {
+        Text(label)
     }
 }
 

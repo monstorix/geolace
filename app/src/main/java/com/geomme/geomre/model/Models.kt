@@ -35,7 +35,9 @@ data class GeoShape(
     val deleted: Boolean = false,
     val shapeType: Int = ShapeType.POLYGON,
     val vertexFormat: Int = 0,
-    val stroke: InkPath? = null
+    val stroke: InkPath? = null,
+    /** For filled geometry: 0 none, 1 mirror X, 2 mirror Y, 3 mirror both axes. */
+    val mirrorStyle: Int = 0
 )
 
 data class PalettePrefs(

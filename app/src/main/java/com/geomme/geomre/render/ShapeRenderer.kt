@@ -42,26 +42,28 @@ object ShapeRenderer {
         if (shape.shapeType == ShapeType.STROKE) {
             return shape.stroke?.let { InkRenderer.androidPath(it) } ?: path
         }
-        when (shape.shapeType) {
-            ShapeType.CIRCLE -> {
-                val c = GeoMath.circle(shape) ?: return path
-                path.addCircle(c.first, c.second, c.third, AndroidPath.Direction.CW)
-            }
-            ShapeType.ARC -> {
-                val spec = GeoMath.arcSpec(shape) ?: return path
-                val pts = GeoMath.arcPoints(spec, ARC_SEGMENTS)
-                if (pts.isEmpty()) return path
-                path.moveTo(pts[0].first, pts[0].second)
-                for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
-                // Original renderer fills circular segments (chord + arc).
-                path.close()
-            }
-            else -> {
-                val pts = GeoMath.points(shape)
-                if (pts.size < 3) return path
-                path.moveTo(pts[0].first, pts[0].second)
-                for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
-                path.close()
+        for (variant in GeoMath.variants(shape)) {
+            when (variant.shapeType) {
+                ShapeType.CIRCLE -> {
+                    val c = GeoMath.circle(variant) ?: continue
+                    path.addCircle(c.first, c.second, c.third, AndroidPath.Direction.CW)
+                }
+                ShapeType.ARC -> {
+                    val spec = GeoMath.arcSpec(variant) ?: continue
+                    val pts = GeoMath.arcPoints(spec, ARC_SEGMENTS)
+                    if (pts.isEmpty()) continue
+                    path.moveTo(pts[0].first, pts[0].second)
+                    for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
+                    // Original renderer fills circular segments (chord + arc).
+                    path.close()
+                }
+                else -> {
+                    val pts = GeoMath.points(variant)
+                    if (pts.size < 3) continue
+                    path.moveTo(pts[0].first, pts[0].second)
+                    for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
+                    path.close()
+                }
             }
         }
         return path
@@ -72,25 +74,27 @@ object ShapeRenderer {
         if (shape.shapeType == ShapeType.STROKE) {
             return shape.stroke?.let { InkRenderer.composePath(it) } ?: path
         }
-        when (shape.shapeType) {
-            ShapeType.CIRCLE -> {
-                val c = GeoMath.circle(shape) ?: return path
-                path.addOval(Rect(c.first - c.third, c.second - c.third, c.first + c.third, c.second + c.third))
-            }
-            ShapeType.ARC -> {
-                val spec = GeoMath.arcSpec(shape) ?: return path
-                val pts = GeoMath.arcPoints(spec, ARC_SEGMENTS)
-                if (pts.isEmpty()) return path
-                path.moveTo(pts[0].first, pts[0].second)
-                for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
-                path.close()
-            }
-            else -> {
-                val pts = GeoMath.points(shape)
-                if (pts.size < 3) return path
-                path.moveTo(pts[0].first, pts[0].second)
-                for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
-                path.close()
+        for (variant in GeoMath.variants(shape)) {
+            when (variant.shapeType) {
+                ShapeType.CIRCLE -> {
+                    val c = GeoMath.circle(variant) ?: continue
+                    path.addOval(Rect(c.first - c.third, c.second - c.third, c.first + c.third, c.second + c.third))
+                }
+                ShapeType.ARC -> {
+                    val spec = GeoMath.arcSpec(variant) ?: continue
+                    val pts = GeoMath.arcPoints(spec, ARC_SEGMENTS)
+                    if (pts.isEmpty()) continue
+                    path.moveTo(pts[0].first, pts[0].second)
+                    for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
+                    path.close()
+                }
+                else -> {
+                    val pts = GeoMath.points(variant)
+                    if (pts.size < 3) continue
+                    path.moveTo(pts[0].first, pts[0].second)
+                    for (i in 1 until pts.size) path.lineTo(pts[i].first, pts[i].second)
+                    path.close()
+                }
             }
         }
         return path

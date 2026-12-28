@@ -61,6 +61,24 @@ private val tutorials = listOf(
         R.drawable.tutorial_zoom
     ),
     Tutorial(
+        R.string.tutorial_ink_title,
+        R.string.tutorial_ink_body,
+        R.raw.ink_stroke,
+        R.drawable.tutorial_ink_stroke
+    ),
+    Tutorial(
+        R.string.tutorial_mirror_title,
+        R.string.tutorial_mirror_body,
+        R.raw.mirror,
+        R.drawable.tutorial_mirror
+    ),
+    Tutorial(
+        R.string.tutorial_thickness_title,
+        R.string.tutorial_thickness_body,
+        R.raw.thickness,
+        R.drawable.tutorial_thickness
+    ),
+    Tutorial(
         R.string.tutorial_segment_title,
         R.string.tutorial_segment_body,
         R.raw.segment,

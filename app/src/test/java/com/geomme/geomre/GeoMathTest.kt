@@ -155,4 +155,60 @@ class GeoMathTest {
             )
         )
     }
+
+    @Test
+    fun mirrorGeometryCreatesTwinAndIncludesItInHitTestsAndBounds() {
+        val polygon = GeoShape(
+            points = listOf(2f, 1f, 6f, 1f, 2f, 4f),
+            shapeType = ShapeType.POLYGON,
+            mirrorStyle = 1
+        )
+        val variants = GeoMath.variants(polygon)
+        assertEquals(2, variants.size)
+        assertEquals(-2f, variants[1].points[0], 0.001f)
+        assertEquals(1f, variants[1].points[1], 0.001f)
+        assertEquals(-6f, variants[1].points[2], 0.001f)
+        assertEquals(0, variants[1].mirrorStyle)
+        assertTrue(GeoMath.shapeContains(polygon, 3f, 2f))
+        assertTrue(GeoMath.shapeContains(polygon, -3f, 2f))
+        assertFalse(GeoMath.shapeContains(polygon, 5f, 3f))
+        val bounds = GeoMath.bounds(listOf(polygon))!!
+        assertEquals(-6f, bounds.minX, 0.001f)
+        assertEquals(6f, bounds.maxX, 0.001f)
+    }
+
+    @Test
+    fun mirrorGeometryFlipsArcSweepAndSupportsBothAxes() {
+        val arc = GeoShape(
+            points = listOf(1f, 0f, 0f, 1f),
+            segmentFlag = SegmentFlag.QUARTER_CLOCKWISE,
+            shapeType = ShapeType.ARC,
+            vertexFormat = 1,
+            mirrorStyle = 1
+        )
+        assertTrue(GeoMath.shapeContains(arc, 0.6f, 0.6f))
+        assertTrue(GeoMath.shapeContains(arc, -0.6f, 0.6f))
+        assertFalse(GeoMath.shapeContains(arc, -0.2f, 0.2f))
+        val mirrored = GeoMath.mirrorShape(arc, 1)
+        assertEquals(-SegmentFlag.QUARTER_CLOCKWISE, mirrored.segmentFlag)
+        assertEquals(-1f, mirrored.points[0], 0.001f)
+        val arcBounds = GeoMath.bounds(listOf(arc))!!
+        assertEquals(-1f, arcBounds.minX, 0.001f)
+        assertEquals(1f, arcBounds.maxX, 0.001f)
+
+        val circle = GeoShape(
+            points = listOf(3f, 4f, 4f, 4f),
+            shapeType = ShapeType.CIRCLE,
+            vertexFormat = 1,
+            mirrorStyle = 2
+        )
+        assertTrue(GeoMath.shapeContains(circle, 3f, 4f))
+        assertTrue(GeoMath.shapeContains(circle, 3f, -4f))
+        assertFalse(GeoMath.shapeContains(circle, -3f, 4f))
+
+        val both = circle.copy(mirrorStyle = 3)
+        assertEquals(2, GeoMath.variants(both).size)
+        assertTrue(GeoMath.shapeContains(both, -3f, -4f))
+        assertFalse(GeoMath.shapeContains(both, 3f, -4f))
+    }
 }

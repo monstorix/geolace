@@ -62,6 +62,12 @@
     <string name="tool_pick">取色</string>
     <string name="tool_erase">橡皮擦</string>
     <string name="stroke_thickness">线宽 %1$d</string>
+    <string name="thickness_title">线宽调节</string>
+    <string name="thickness_hint">可按 1 或 5 步进，也可拖动滑杆在 1 到 100 之间任意设置。</string>
+    <string name="thickness_decrease_five">线宽减少 5</string>
+    <string name="thickness_decrease_one">线宽减少 1</string>
+    <string name="thickness_increase_one">线宽增加 1</string>
+    <string name="thickness_increase_five">线宽增加 5</string>
     <string name="ink_line">直线</string>
     <string name="ink_arc">圆弧</string>
     <string name="ink_arc_reverse">反向弧</string>
@@ -151,14 +157,20 @@
     <string name="privacy_permissions_body">仅在 Android 9 及更早版本请求存储权限，以便将相机模式截图保存到系统相册。较新版本使用分区存储。</string>
 
     <string name="tutorials_title">教程</string>
-    <string name="tutorials_heading">画布手势</string>
-    <string name="tutorials_subtitle">GeommeRE 画布与工具的原创演示短片。</string>
+    <string name="tutorials_heading">画布手势与点阵工具</string>
+    <string name="tutorials_subtitle">点阵笔画、几何镜像与精确线宽的操作演示。</string>
     <string name="tutorial_close_polygon_title">闭合多边形</string>
     <string name="tutorial_close_polygon_body">依次点击至少三个顶点，再点击第一个顶点闭合图形。交叉边会被拒绝。</string>
     <string name="tutorial_circle_title">从圆心绘制圆</string>
     <string name="tutorial_circle_body">先放置圆心，再放置半径点。再次点击半径点即可将线段变成圆。</string>
     <string name="tutorial_zoom_title">双指缩放</string>
     <string name="tutorial_zoom_body">双指捏合画布即可缩放，视图越近，点阵网格越精细。</string>
+    <string name="tutorial_ink_title">用点阵绘制笔画</string>
+    <string name="tutorial_ink_body">选择“笔画”，再选直线、圆弧或曲线。依次点击点阵顶点，然后按“完成”保留笔画。</string>
+    <string name="tutorial_mirror_title">绘制时镜像几何图形</string>
+    <string name="tutorial_mirror_body">在“绘制”中开启水平、垂直或双向镜像。每个多边形、圆弧和圆都会连同原点轴另一侧的镜像副本一起放置。</string>
+    <string name="tutorial_thickness_title">精确设置笔画线宽</string>
+    <string name="tutorial_thickness_body">点击线宽按钮打开滑杆。可按 1 或 5 步进，也可在 1 到 100 之间任意设置。</string>
     <string name="tutorial_segment_title">拉出弓形</string>
     <string name="tutorial_segment_body">点击两个端点，然后从端点向外拖动，将弦弯成一个弓形。</string>
     <string name="tutorial_last_point_title">移除最后一个顶点</string>

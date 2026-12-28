@@ -39,6 +39,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 enum class Tool { DRAW, INK, FILL, PICK, ERASE, SELECT }
 
@@ -110,6 +111,8 @@ class EditorController(
     var inkPending by mutableStateOf<List<InkPoint>>(emptyList())
         private set
     var inkStyle by mutableStateOf(InkStyle())
+        private set
+    var geometryMirrorStyle by mutableStateOf(0)
         private set
     private var viewWidth by mutableStateOf(0)
     private var viewHeight by mutableStateOf(0)
@@ -215,10 +218,9 @@ class EditorController(
         inkStyle = inkStyle.copy(thickness = InkRules.clampThickness(thickness))
     }
 
-    fun cycleInkThickness() {
-        val values = listOf(5f, 10f, 15f, 25f)
-        val next = values.firstOrNull { it > inkStyle.thickness + 0.01f } ?: values.first()
-        chooseInkThickness(next)
+    fun stepInkThickness(delta: Int) {
+        val current = inkStyle.thickness.roundToInt().coerceIn(1, 100)
+        chooseInkThickness((current + delta).coerceIn(1, 100).toFloat())
     }
 
     fun chooseInkMirror(mirrorStyle: Int) {
@@ -227,6 +229,14 @@ class EditorController(
 
     fun cycleInkMirror() {
         inkStyle = inkStyle.copy(mirrorStyle = (inkStyle.mirrorStyle + 1) % 4)
+    }
+
+    fun chooseGeometryMirror(mirrorStyle: Int) {
+        geometryMirrorStyle = mirrorStyle.coerceIn(0, 3)
+    }
+
+    fun cycleGeometryMirror() {
+        geometryMirrorStyle = (geometryMirrorStyle + 1) % 4
     }
 
     fun cycleInkLineCap() {
@@ -276,7 +286,8 @@ class EditorController(
                 segmentFlag = 0,
                 color = color,
                 shapeType = ShapeType.POLYGON,
-                vertexFormat = 0
+                vertexFormat = 0,
+                mirrorStyle = geometryMirrorStyle
             )
             builder.clear()
             syncBuilder()
@@ -348,7 +359,7 @@ class EditorController(
                 if (abs(sx) >= MAX_WORLD || abs(sy) >= MAX_WORLD) return
                 builder.addPoint(sx, sy)
                 if (builder.closed) {
-                    val shape = builder.buildShape(color)
+                    val shape = builder.buildShape(color)?.copy(mirrorStyle = geometryMirrorStyle)
                     builder.clear()
                     syncBuilder()
                     if (shape != null) addShape(shape)
@@ -452,7 +463,7 @@ class EditorController(
             syncBuilder()
             return false
         }
-        val shape = builder.buildArcShape(color)
+        val shape = builder.buildArcShape(color)?.copy(mirrorStyle = geometryMirrorStyle)
         builder.clear()
         syncBuilder()
         if (shape != null) addShape(shape)

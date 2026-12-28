@@ -8,7 +8,7 @@ base step and the zoom clip scales that same lattice together with its shape.
 import math
 import subprocess
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "app" / "src" / "main" / "res"
@@ -25,6 +25,8 @@ TEAL = (45, 124, 118)
 PALE_TEAL = (213, 229, 226)
 PALE_ACCENT = (245, 222, 205)
 WHITE = (250, 248, 243)
+AXIS = (176, 166, 150)
+SLIDER_TRACK = (92, 112, 128)
 
 CENTER = (640.0, 352.0)
 STEP = 48.0
@@ -97,12 +99,23 @@ def cursor(d, p, spacing=STEP):
 
 
 def brand_mark(d, x=1184, y=684, scale=0.5, color=INK, accent=ACCENT):
-    pts = [(74, 34), (34, 34), (34, 74), (74, 74), (74, 48), (48, 48)]
-    pts = [(x + (px - 54) * scale, y + (py - 54) * scale) for px, py in pts]
-    round_line(d, pts, color, 6 * scale)
-    cx, cy = pts[-1]
-    r = 4.2 * scale
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=accent)
+    # The same orbit-G mark the launcher and in-app brand glyph use:
+    # a compass arc with a two-axis hook in the app's accent colour.
+    r = 20.0 * scale
+    stroke = max(2, round(8.5 * scale))
+    d.arc((x - r, y - r, x + r, y + r), start=40, end=320, fill=color, width=stroke)
+    for angle in (40, 320):
+        a = math.radians(angle)
+        px = x + r * math.cos(a)
+        py = y + r * math.sin(a)
+        cap = stroke / 2
+        d.ellipse((px - cap, py - cap, px + cap, py + cap), fill=color)
+    start = (
+        x + r * math.cos(math.radians(40)),
+        y + r * math.sin(math.radians(40)),
+    )
+    hook = [start, (start[0], y), (x + (56 - 54) * scale, y)]
+    round_line(d, hook, accent, stroke)
 
 
 def base(d, spacing=STEP):
@@ -194,6 +207,221 @@ def draw_zoom(d, t):
         cursor(d, (cx + sx * sep, cy), spacing)
     round_line(d, [(cx - sep + 28, cy), (cx - 3 * spacing - 20, cy)], ACCENT, 4)
     round_line(d, [(cx + sep - 28, cy), (cx + 3 * spacing + 20, cy)], ACCENT, 4)
+
+
+def quad_points(a, control, b, steps=24):
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        u = 1 - t
+        pts.append((
+            u * u * a[0] + 2 * t * u * control[0] + t * t * b[0],
+            u * u * a[1] + 2 * t * u * control[1] + t * t * b[1],
+        ))
+    return pts
+
+
+def dashed_line(d, a, b, color=AXIS, width=3, dash=16, gap=12):
+    dx = b[0] - a[0]
+    dy = b[1] - a[1]
+    length = math.hypot(dx, dy)
+    if length <= 0:
+        return
+    ux = dx / length
+    uy = dy / length
+    pos = 0.0
+    while pos < length:
+        end = min(length, pos + dash)
+        d.line(
+            [(a[0] + ux * pos, a[1] + uy * pos), (a[0] + ux * end, a[1] + uy * end)],
+            fill=color,
+            width=width,
+        )
+        pos += dash + gap
+
+
+def tutorial_font(size, bold=True):
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf" if bold else
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    ]
+    for path in candidates:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def center_text(d, xy, text, font, fill):
+    box = d.textbbox((0, 0), text, font=font)
+    w = box[2] - box[0]
+    h = box[3] - box[1]
+    d.text((xy[0] - w / 2 - box[0], xy[1] - h / 2 - box[1]), text, font=font, fill=fill)
+
+
+def type_strip(d, active):
+    """Language-neutral Line / Arc / Curve icons, mirroring the in-app chips."""
+    x0, y0, x1, y1 = 500, 596, 780, 668
+    d.rounded_rectangle((x0, y0, x1, y1), radius=36, fill=INK)
+    centers = [546, 640, 734]
+    for index, cx in enumerate(centers):
+        cy = 632
+        if index == active:
+            d.rounded_rectangle((cx - 36, y0 + 8, cx + 36, y1 - 8), radius=26, fill=(64, 88, 108))
+            color = ACCENT
+        else:
+            color = PAPER
+        if index == 0:
+            round_line(d, [(cx - 14, cy + 6), (cx + 14, cy - 6)], color, 4)
+        elif index == 1:
+            d.arc((cx - 15, cy - 14, cx + 15, cy + 14), start=200, end=340, fill=color, width=4)
+        else:
+            round_line(
+                d,
+                [(cx - 14, cy + 7), (cx - 6, cy - 8), (cx + 3, cy + 2), (cx + 14, cy - 8)],
+                color,
+                4,
+            )
+
+
+def draw_ink_stroke(d, t):
+    base(d)
+    p0, p1, p2, p3 = (400, 448), (592, 448), (784, 304), (976, 304)
+    control = (880, 208)
+    segments = [
+        [(p0[0] + (p1[0] - p0[0]) * i / 20, p0[1] + (p1[1] - p0[1]) * i / 20) for i in range(21)],
+        quad_points(p1, (592, 304), p2),
+        quad_points(p2, control, p3),
+    ]
+    if t < 0.10:
+        type_strip(d, 0)
+        handle(d, p0)
+        ring(d, p0)
+        cursor(d, move((640, 544), p0, t / 0.10))
+        return
+    progress = min(1.0, (t - 0.10) / 0.86)
+    stage = progress * 3
+    active = min(2, int(stage))
+    frac = stage - active
+    type_strip(d, active)
+    for index in range(3):
+        if index < active:
+            round_line(d, segments[index], INK, 9)
+        elif index == active:
+            count = max(2, int(round(frac * 20)) + 1)
+            round_line(d, segments[index][:count], INK, 9)
+            current = segments[index][min(len(segments[index]) - 1, count - 1)]
+            cursor(d, current)
+    placed = [p0]
+    if progress >= 1 / 3:
+        placed.append(p1)
+    if progress >= 2 / 3:
+        placed.append(p2)
+    if progress >= 1:
+        placed.append(p3)
+    for point in placed:
+        handle(d, point)
+    if active == 1:
+        round_line(d, [p1, (592, 304)], AXIS, 2)
+        round_line(d, [(592, 304), p2], AXIS, 2)
+        handle(d, (592, 304), active=False, radius=7)
+    if active == 2:
+        round_line(d, [p2, control], AXIS, 2)
+        round_line(d, [control, p3], AXIS, 2)
+        handle(d, control, active=False, radius=7)
+    if progress >= 1.0:
+        ring(d, p3)
+
+
+def draw_mirror(d, t):
+    base(d)
+    dashed_line(d, (640, 72), (640, 648), AXIS, 3, 16, 12)
+    axis_x = CENTER[0]
+    right = [(784, 208), (1024, 304), (880, 496), (688, 400)]
+    left = [(2 * axis_x - x, y) for x, y in right]
+    stage = min(t, 0.999) * 5
+    if stage < 4:
+        placed = min(4, int(stage) + 1)
+        frac = stage - int(stage)
+        for prefix in (right, left):
+            for point in prefix[:placed]:
+                handle(d, point)
+            if placed >= 2:
+                round_line(d, prefix[:placed], INK, 8)
+            if placed < 4:
+                cur = move(prefix[placed - 1], prefix[placed], frac)
+                round_line(d, [prefix[placed - 1], cur], ACCENT, 5)
+        cur = move(right[placed - 1] if placed < 4 else right[3],
+                   right[placed] if placed < 4 else right[0], frac)
+        cursor(d, cur)
+        return
+    for points in (right, left):
+        d.polygon(points, fill=PALE_TEAL)
+        round_line(d, points + [points[0]], INK, 8)
+        for point in points:
+            handle(d, point)
+    ring(d, right[0])
+    ring(d, left[0])
+    cursor(d, right[0])
+
+
+def thickness_value(t):
+    if t < 0.16:
+        return 15.0
+    if t < 0.30:
+        return 15.0 + 5.0 * ease((t - 0.16) / 0.14)
+    if t < 0.42:
+        return 20.0
+    if t < 0.56:
+        return 20.0 + ease((t - 0.42) / 0.14)
+    if t < 0.64:
+        return 21.0
+    if t < 0.80:
+        return 21.0 + 5.0 * ease((t - 0.64) / 0.16)
+    return 26.0
+
+
+def draw_thickness(d, t):
+    base(d)
+    value = thickness_value(t)
+    px_width = max(6.0, value * 2.4)
+    left, right = (352, 352), (928, 352)
+    round_line(d, [left, right], INK, px_width)
+    handle(d, left)
+    handle(d, right)
+    ring(d, right)
+    cursor(d, right)
+
+    x0, y0, x1, y1 = 352, 570, 928, 676
+    d.rounded_rectangle((x0, y0, x1, y1), radius=30, fill=INK)
+    buttons = [
+        ("-5", 372, 436, 0.16),
+        ("-1", 444, 508, 9.0),
+        ("+1", 772, 836, 0.42),
+        ("+5", 844, 908, 0.64),
+    ]
+    font = tutorial_font(22)
+    value_font = tutorial_font(34)
+    for label, bx0, bx1, press_start in buttons:
+        if press_start < 2.0:
+            pressed = press_start <= t < press_start + 0.18
+        else:
+            pressed = False
+        fill = ACCENT if pressed else SLIDER_TRACK
+        text_color = INK if pressed else PAPER
+        d.rounded_rectangle((bx0, 588, bx1, 628), radius=12, fill=fill)
+        center_text(d, ((bx0 + bx1) / 2, 608), label, font, text_color)
+    center_text(d, (640, 608), str(int(round(value))), value_font, PAPER)
+
+    sx0, sx1 = 392, 888
+    sy = 650
+    round_line(d, [(sx0, sy), (sx1, sy)], SLIDER_TRACK, 6)
+    knob_x = sx0 + (sx1 - sx0) * (value - 1.0) / 99.0
+    round_line(d, [(sx0, sy), (knob_x, sy)], ACCENT, 6)
+    d.ellipse((knob_x - 12, sy - 12, knob_x + 12, sy + 12), fill=PAPER, outline=INK, width=3)
 
 
 def draw_segment(d, t):
@@ -332,6 +560,9 @@ DEMOS = {
     "polygon": draw_polygon,
     "circle": draw_circle,
     "zoom": draw_zoom,
+    "ink_stroke": draw_ink_stroke,
+    "mirror": draw_mirror,
+    "thickness": draw_thickness,
     "segment": draw_segment,
     "go_back": draw_go_back,
     "edit_line": draw_edit_line,
@@ -341,6 +572,7 @@ DEMOS = {
 POSTER_T = {
     "polygon": 0.88, "circle": 0.86, "zoom": 0.78, "segment": 0.92,
     "go_back": 0.9, "edit_line": 0.9, "last_point": 0.92, "capture_screen": 0.84,
+    "ink_stroke": 0.93, "mirror": 0.92, "thickness": 0.88,
 }
 
 

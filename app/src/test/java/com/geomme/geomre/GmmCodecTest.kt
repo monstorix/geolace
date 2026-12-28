@@ -78,6 +78,7 @@ class GmmCodecTest {
             assertEquals(a.shapeType, b.shapeType)
             assertEquals(a.segmentFlag, b.segmentFlag)
             assertEquals(a.color, b.color)
+            assertEquals(a.mirrorStyle, b.mirrorStyle)
             assertEquals(a.points.size, b.points.size)
             a.points.zip(b.points).forEach { (x, y) -> assertEquals(x, y, 0.001f) }
             val sa = a.stroke
@@ -232,5 +233,18 @@ class GmmCodecTest {
     fun rejectsMalformedJson() {
         assertThrows(GmmFormatException::class.java) { GmmCodec.decode("not json") }
         assertThrows(GmmFormatException::class.java) { GmmCodec.decode("[1,2,3]") }
+    }
+
+    @Test
+    fun geometryMirrorRoundTripsAndLegacyGeometryDefaultsToNone() {
+        val source = GmmCodec.decode(sampleText())
+        val base = source.shapes.first { it.shapeType == ShapeType.POLYGON }
+        val mirrored = base.copy(mirrorStyle = 2)
+        val encoded = GmmCodec.encode(source.copy(shapes = listOf(mirrored)))
+        val decoded = GmmCodec.decode(encoded)
+        assertEquals(1, decoded.shapes.size)
+        assertEquals(2, decoded.shapes.single().mirrorStyle)
+        assertEquals(mirrored.points, decoded.shapes.single().points)
+        assertTrue(source.shapes.filter { it.shapeType != ShapeType.STROKE }.all { it.mirrorStyle == 0 })
     }
 }
