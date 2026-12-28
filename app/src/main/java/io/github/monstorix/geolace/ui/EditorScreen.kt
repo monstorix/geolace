@@ -1,0 +1,1369 @@
+package io.github.monstorix.geolace.ui
+
+import android.Manifest
+import androidx.annotation.StringRes
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.monstorix.geolace.R
+import io.github.monstorix.geolace.data.DrawingRepository
+import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.geometry.InkRules
+import io.github.monstorix.geolace.geometry.Palettes
+import io.github.monstorix.geolace.io.GallerySaver
+import io.github.monstorix.geolace.model.PalettePrefs
+import io.github.monstorix.geolace.model.InkSegmentType
+import io.github.monstorix.geolace.model.ShapeType
+import io.github.monstorix.geolace.render.InkRenderer
+import io.github.monstorix.geolace.render.ShapeRenderer
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.round
+import kotlin.math.roundToInt
+
+@Composable
+fun EditorScreen(repository: DrawingRepository, id: String, onBack: () -> Unit) {
+    val controller = remember(id) { EditorController(repository, id) }
+    BackHandler {
+        if (controller.cameraMode) controller.exitCameraMode() else onBack()
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) controller.saveNow()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            controller.close()
+        }
+    }
+
+    val loaded = controller.loaded
+    val error = controller.error
+    if (!loaded) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    } else if (error != null) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(error)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onBack) { Text(stringResource(R.string.editor_go_back)) }
+        }
+    } else {
+        EditorContent(controller = controller, onBack = onBack)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showPalette by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var showTitleDialog by remember { mutableStateOf(false) }
+    var titleDraft by remember { mutableStateOf("") }
+
+    val gmmLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            val bytes = controller.gmmBytes()
+            scope.launch { writeBytes(context, uri, bytes, R.string.saved_drawing) }
+        }
+    }
+    val svgLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/svg+xml")
+    ) { uri ->
+        if (uri != null) {
+            val bytes = controller.svgBytes()
+            scope.launch { writeBytes(context, uri, bytes, R.string.saved_svg) }
+        }
+    }
+    val pngLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null) {
+            val bytes = controller.pngBytes()
+            if (bytes != null) {
+                scope.launch { writeBytes(context, uri, bytes, R.string.saved_png) }
+            }
+        }
+    }
+
+    var captureInProgress by remember { mutableStateOf(false) }
+
+    fun saveViewportToGallery() {
+        if (captureInProgress) return
+        val bytes = controller.viewportPngBytes()
+        if (bytes == null) {
+            Toast.makeText(context, context.getString(R.string.could_not_capture), Toast.LENGTH_SHORT).show()
+            return
+        }
+        captureInProgress = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { GallerySaver.save(context, bytes) }
+            }
+            captureInProgress = false
+            Toast.makeText(
+                context,
+                if (saved.isSuccess) context.getString(R.string.screenshot_saved) else context.getString(R.string.could_not_save_screenshot),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            saveViewportToGallery()
+        } else {
+            Toast.makeText(context, context.getString(R.string.storage_permission_required), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun onCaptureClick() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            saveViewportToGallery()
+        } else {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
+    fun share(kind: String) {
+        scope.launch {
+            val bytes = when (kind) {
+                "gmm" -> controller.gmmBytes()
+                "svg" -> controller.svgBytes()
+                else -> controller.pngBytes()
+            }
+            if (bytes == null || bytes.isEmpty()) {
+                Toast.makeText(context, context.getString(R.string.could_not_export), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val (name, mime) = when (kind) {
+                "gmm" -> safeTitle(context, controller.title, "gmm") to "application/octet-stream"
+                "svg" -> safeTitle(context, controller.title, "svg") to "image/svg+xml"
+                else -> safeTitle(context, controller.title, "png") to "image/png"
+            }
+            runCatching { shareBytes(context, bytes, name, mime) }
+                .onFailure { Toast.makeText(context, context.getString(R.string.sharing_failed), Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
+                    }
+                },
+                title = {
+                    Text(
+                        controller.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable {
+                            titleDraft = controller.title
+                            showTitleDialog = true
+                        }
+                    )
+                },
+                actions = {
+                    if (!controller.cameraMode) {
+                        IconButton(onClick = { controller.undo() }, enabled = controller.canUndo) {
+                            Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(R.string.cd_undo))
+                        }
+                        IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
+                            Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(R.string.cd_redo))
+                        }
+                        IconButton(onClick = { showPalette = true }) {
+                            Icon(
+                                painterResource(R.drawable.ic_palette),
+                                contentDescription = stringResource(R.string.cd_colors)
+                            )
+                        }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.cd_export_or_share))
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_save), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_save_copy)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        gmmLauncher.launch(safeTitle(context, controller.title, "gmm"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_file), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_export_svg)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        svgLauncher.launch(safeTitle(context, controller.title, "svg"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_image), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_export_png)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        pngLauncher.launch(safeTitle(context, controller.title, "png"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_share_gmm)) },
+                                    onClick = { menuOpen = false; share("gmm") }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_share_svg)) },
+                                    onClick = { menuOpen = false; share("svg") }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.menu_share_png)) },
+                                    onClick = { menuOpen = false; share("png") }
+                                )
+                            }
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            DrawingCanvas(controller, Modifier.fillMaxSize())
+            AnimatedVisibility(
+                visible = !controller.cameraMode,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    EditorControls(controller, Modifier.widthIn(max = 520.dp).fillMaxWidth())
+                }
+            }
+            AnimatedVisibility(
+                visible = controller.cameraMode,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(24.dp)
+                    .navigationBarsPadding(),
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                FloatingActionButton(onClick = { onCaptureClick() }) {
+                    if (captureInProgress) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            painterResource(R.drawable.ic_camera),
+                            contentDescription = stringResource(R.string.cd_take_screenshot)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPalette) {
+        ModalBottomSheet(onDismissRequest = { showPalette = false }) {
+            PaletteSheet(controller)
+        }
+    }
+
+    if (showTitleDialog) {
+        AlertDialog(
+            onDismissRequest = { showTitleDialog = false },
+            title = { Text(stringResource(R.string.rename_drawing)) },
+            text = {
+                OutlinedTextField(
+                    value = titleDraft,
+                    onValueChange = { titleDraft = it },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller.renameTitle(titleDraft)
+                    showTitleDialog = false
+                }) { Text(stringResource(R.string.action_rename)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTitleDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Modifier) {
+    val shapes = controller.shapes
+    val bgColor = controller.bgColor
+    val centerX = controller.centerX
+    val centerY = controller.centerY
+    val halfHeight = controller.halfHeight
+    val color = controller.color
+    val pending = controller.pendingPoints
+    val previewArc = controller.previewArcOutline()
+    val selectedIndex = controller.selectedIndex
+    val cameraMode = controller.cameraMode
+    val inkPending = controller.inkPending
+    val inkType = controller.inkType
+    val inkStyle = controller.activeInkStyle()
+    val tool = controller.tool
+    val geometryMirrorStyle = controller.geometryMirrorStyle
+    val density = LocalDensity.current.density
+    val canvasDescription = stringResource(R.string.cd_drawing_canvas)
+    val paintedShapes = remember(shapes) {
+        shapes.map { shape -> shape to GeoMath.bounds(listOf(shape)) }
+    }
+
+    Box(
+        modifier = modifier
+            .background(Color(bgColor))
+            .semantics { contentDescription = canvasDescription }
+            .onSizeChanged { controller.onViewportChanged(it.width, it.height, density) }
+            .pointerInput(controller.id, tool) {
+                detectTapGestures(
+                    onTap = { controller.onTapScreen(it.x, it.y) },
+                    onLongPress = { controller.onLongPressScreen(it.x, it.y) }
+                )
+            }
+            .pointerInput(controller.id, tool) {
+                detectTransformGestures { centroid, pan, zoom, _ ->
+                    controller.onTransform(centroid, pan, zoom)
+                }
+            }
+            .pointerInput(controller.id, tool) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!controller.onArcDragStart(down.position.x, down.position.y)) {
+                        return@awaitEachGesture
+                    }
+                    var dragging = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (!dragging &&
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        ) {
+                            dragging = true
+                        }
+                        if (dragging) {
+                            change.consume()
+                            controller.onArcDragMove(change.position.x, change.position.y)
+                        }
+                    }
+                    controller.onArcDragEnd()
+                }
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val safeHalf = halfHeight.coerceAtLeast(0.001f)
+            val upp = 2f * safeHalf / size.height.coerceAtLeast(1f)
+            val pxPerWorld = size.height.coerceAtLeast(1f) / (2f * safeHalf)
+            val s = size.height / (2f * safeHalf)
+            val gridSpacingWorld = controller.gridSpacing()
+            val pointSizePx = round(1.6f * density) * 4f
+            val gridDiameterPx = round(1.6f * density).coerceAtLeast(1f)
+            fun surfaceColorAt(wx: Float, wy: Float): Color {
+                for (i in paintedShapes.indices.reversed()) {
+                    val (shape, bounds) = paintedShapes[i]
+                    if (bounds == null || wx < bounds.minX || wx > bounds.maxX ||
+                        wy < bounds.minY || wy > bounds.maxY
+                    ) continue
+                    if (!GeoMath.shapeContains(shape, wx, wy)) continue
+                    return if (shape.shapeType == ShapeType.STROKE) {
+                        shape.stroke?.style?.color?.let { Color(it) } ?: Color(shape.color)
+                    } else {
+                        Color(shape.color)
+                    }
+                }
+                return Color(bgColor)
+            }
+            fun mirrorPair(point: Pair<Float, Float>, style: Int): Pair<Float, Float> =
+                (if (style and 1 != 0) -point.first else point.first) to
+                    (if (style and 2 != 0) -point.second else point.second)
+            translate(left = size.width / 2f, top = size.height / 2f) {
+                scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
+                    translate(left = -centerX, top = -centerY) {
+                        shapes.forEach { shape ->
+                            val path = ShapeRenderer.composePath(shape)
+                            val stroke = shape.stroke
+                            if (shape.shapeType == ShapeType.STROKE && stroke != null) {
+                                val style = stroke.style
+                                if (style.fill) drawPath(path, Color(style.color))
+                                drawPath(
+                                    path,
+                                    Color(style.color),
+                                    style = Stroke(
+                                        width = InkRules.clampThickness(style.thickness),
+                                        cap = InkRenderer.composeCap(style.lineCap),
+                                        join = InkRenderer.composeJoin(style.lineJoin)
+                                    )
+                                )
+                            } else {
+                                drawPath(path, Color(shape.color))
+                            }
+                        }
+                        if (!cameraMode && gridSpacingWorld > 0f) {
+                            val spacingPx = gridSpacingWorld * pxPerWorld
+                            if (spacingPx >= 2f) {
+                                val left = centerX - (size.width / 2f) * upp
+                                val right = centerX + (size.width / 2f) * upp
+                                val bottom = centerY - (size.height / 2f) * upp
+                                val top = centerY + (size.height / 2f) * upp
+                                val i0 = ceil(left / gridSpacingWorld).toInt()
+                                val i1 = floor(right / gridSpacingWorld).toInt()
+                                val j0 = ceil(bottom / gridSpacingWorld).toInt()
+                                val j1 = floor(top / gridSpacingWorld).toInt()
+                                val radius = (gridDiameterPx * 0.5f) / pxPerWorld
+                                for (i in i0..i1) {
+                                    val wx = i * gridSpacingWorld
+                                    for (j in j0..j1) {
+                                        val wy = j * gridSpacingWorld
+                                        drawCircle(
+                                            CanvasContrast.adaptiveColor(
+                                                surfaceColorAt(wx, wy),
+                                                targetContrast = 4.5f,
+                                                minAlpha = 0.45f
+                                            ),
+                                            radius = radius,
+                                            center = Offset(wx, wy)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (!cameraMode) selectedIndex?.let { index ->
+                            shapes.getOrNull(index)?.let { shape ->
+                                drawPath(
+                                    ShapeRenderer.composePath(shape),
+                                    Color(0xFF1E88E5),
+                                    style = Stroke(width = 2f * upp)
+                                )
+                            }
+                        }
+                        if (!cameraMode && pending.size > 1) {
+                            val last = pending.last()
+                            val pendingColor = CanvasContrast.adaptiveColor(
+                                surfaceColorAt(last.first, last.second),
+                                targetContrast = 3f,
+                                minAlpha = 0.55f
+                            )
+                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                                val path = Path()
+                                val first = mirrorPair(pending[0], variant)
+                                path.moveTo(first.first, first.second)
+                                for (i in 1 until pending.size) {
+                                    val point = mirrorPair(pending[i], variant)
+                                    path.lineTo(point.first, point.second)
+                                }
+                                drawPath(path, pendingColor, style = Stroke(width = 2f * upp))
+                            }
+                        }
+                        if (!cameraMode && previewArc.size > 1) {
+                            val firstPoint = previewArc[0]
+                            val arcColor = CanvasContrast.adaptiveColor(
+                                surfaceColorAt(firstPoint.first, firstPoint.second),
+                                targetContrast = 3f,
+                                minAlpha = 0.55f
+                            )
+                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                                val path = Path()
+                                val first = mirrorPair(previewArc[0], variant)
+                                path.moveTo(first.first, first.second)
+                                for (i in 1 until previewArc.size) {
+                                    val point = mirrorPair(previewArc[i], variant)
+                                    path.lineTo(point.first, point.second)
+                                }
+                                drawPath(path, arcColor, style = Stroke(width = 2f * upp))
+                            }
+                        }
+                        val halfSide = pointSizePx * 0.5f / pxPerWorld
+                        val hasArcPreview = previewArc.isNotEmpty()
+                        if (!cameraMode) {
+                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                                pending.forEachIndexed { index, raw ->
+                                    val p = mirrorPair(raw, variant)
+                                    val background = surfaceColorAt(p.first, p.second)
+                                    val colored = hasArcPreview && index >= pending.size - 2
+                                    if (colored) {
+                                        val haloHalf = halfSide + 1.5f * upp
+                                        drawRect(
+                                            color = CanvasContrast.adaptiveColor(
+                                                background,
+                                                targetContrast = 4.5f,
+                                                minAlpha = 0.85f
+                                            ),
+                                            topLeft = Offset(p.first - haloHalf, p.second - haloHalf),
+                                            size = Size(haloHalf * 2f, haloHalf * 2f)
+                                        )
+                                    }
+                                    val pointColor = if (colored) {
+                                        Color(color)
+                                    } else {
+                                        CanvasContrast.adaptiveColor(
+                                            background,
+                                            targetContrast = 4.5f,
+                                            minAlpha = if (variant == 0) 0.75f else 0.55f
+                                        )
+                                    }
+                                    drawRect(
+                                        color = pointColor,
+                                        topLeft = Offset(p.first - halfSide, p.second - halfSide),
+                                        size = Size(halfSide * 2f, halfSide * 2f)
+                                    )
+                                }
+                            }
+                        }
+                        if (!cameraMode && tool == Tool.INK && inkPending.isNotEmpty()) {
+                            val vertexColor = Color(inkStyle.color)
+                            if (inkType != InkSegmentType.CLOSE) {
+                                drawPath(
+                                    InkRenderer.composePreview(
+                                        inkType,
+                                        inkPending,
+                                        inkStyle
+                                    ),
+                                    vertexColor,
+                                    style = Stroke(width = 2f * upp)
+                                )
+                            }
+                            val pendingHalf = 3.5f * density * upp
+                            inkPending.forEach { point ->
+                                val haloHalf = pendingHalf + 1.5f * upp
+                                drawRect(
+                                    color = CanvasContrast.adaptiveColor(
+                                        surfaceColorAt(point.x, point.y),
+                                        targetContrast = 4.5f,
+                                        minAlpha = 0.85f
+                                    ),
+                                    topLeft = Offset(point.x - haloHalf, point.y - haloHalf),
+                                    size = Size(haloHalf * 2f, haloHalf * 2f)
+                                )
+                                drawRect(
+                                    color = vertexColor,
+                                    topLeft = Offset(point.x - pendingHalf, point.y - pendingHalf),
+                                    size = Size(pendingHalf * 2f, pendingHalf * 2f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorControls(controller: EditorController, modifier: Modifier = Modifier) {
+    var showThicknessDialog by remember { mutableStateOf(false) }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 10.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_edit),
+                            contentDescription = stringResource(R.string.tool_draw)
+                        )
+                    },
+                    selected = controller.tool == Tool.DRAW,
+                    onClick = { controller.chooseTool(Tool.DRAW) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_ink),
+                            contentDescription = stringResource(R.string.tool_ink)
+                        )
+                    },
+                    selected = controller.tool == Tool.INK,
+                    onClick = { controller.chooseTool(Tool.INK) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_fill),
+                            contentDescription = stringResource(R.string.tool_fill)
+                        )
+                    },
+                    selected = controller.tool == Tool.FILL,
+                    onClick = { controller.chooseTool(Tool.FILL) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_pick),
+                            contentDescription = stringResource(R.string.tool_pick)
+                        )
+                    },
+                    selected = controller.tool == Tool.PICK,
+                    onClick = { controller.chooseTool(Tool.PICK) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_eraser),
+                            contentDescription = stringResource(R.string.tool_erase)
+                        )
+                    },
+                    selected = controller.tool == Tool.ERASE,
+                    onClick = { controller.chooseTool(Tool.ERASE) }
+                )
+            }
+            if (controller.tool == Tool.INK) {
+                val inkStyle = controller.activeInkStyle()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(
+                            InkSegmentType.LINE to R.drawable.ic_line,
+                            InkSegmentType.ARC_C to R.drawable.ic_arc,
+                            InkSegmentType.BEZIER to R.drawable.ic_curve
+                        ).forEach { (type, iconRes) ->
+                            FilterChip(
+                                selected = controller.inkType == type,
+                                onClick = { controller.chooseInkType(type) },
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(iconRes),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                label = { Text(inkTypeLabel(type)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AssistChip(
+                            onClick = { showThicknessDialog = true },
+                            label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.roundToInt())) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_stroke),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                        AssistChip(
+                            onClick = { controller.cycleInkMirror() },
+                            label = { Text(inkMirrorLabel(inkStyle.mirrorStyle)) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_mirror),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                    }
+                }
+            }
+            if (controller.tool == Tool.DRAW) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AssistChip(
+                        onClick = { controller.cycleGeometryMirror() },
+                        label = { Text(inkMirrorLabel(controller.geometryMirrorStyle)) },
+                        leadingIcon = {
+                            Icon(
+                                painterResource(R.drawable.ic_mirror),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
+                    )
+                }
+            }
+            val hasPending = controller.pendingPoints.isNotEmpty() || controller.inkPending.isNotEmpty()
+            val hasSelection = controller.selectedIndex != null
+            if (hasPending || hasSelection) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasPending) {
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_check,
+                            description = stringResource(R.string.action_finish),
+                            enabled = controller.canFinishPending(),
+                            onClick = { controller.finishPending() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_clear,
+                            description = stringResource(R.string.action_clear_points),
+                            onClick = { controller.cancelPending() }
+                        )
+                    }
+                    if (hasSelection) {
+                        ActionIconButton(
+                            iconRes = R.drawable.send_to_back,
+                            description = stringResource(R.string.action_to_back),
+                            onClick = { controller.sendToBack() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.send_backward,
+                            description = stringResource(R.string.action_backward),
+                            onClick = { controller.sendBackward() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.bring_forward,
+                            description = stringResource(R.string.action_forward),
+                            onClick = { controller.bringForward() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.bring_to_front,
+                            description = stringResource(R.string.action_to_front),
+                            onClick = { controller.bringToFront() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_delete,
+                            description = stringResource(R.string.action_delete),
+                            onClick = { controller.deleteSelected() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (showThicknessDialog) {
+        ThicknessDialog(
+            thickness = controller.activeInkStyle().thickness,
+            onThicknessChange = { controller.chooseInkThickness(it) },
+            onThicknessStep = { controller.stepInkThickness(it) },
+            onDismiss = { showThicknessDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ThicknessDialog(
+    thickness: Float,
+    onThicknessChange: (Float) -> Unit,
+    onThicknessStep: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val current = thickness.roundToInt().coerceIn(1, 100)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.thickness_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    stringResource(R.string.stroke_thickness, current),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ThicknessStepButton(
+                        label = "−5",
+                        description = stringResource(R.string.thickness_decrease_five)
+                    ) { onThicknessStep(-5) }
+                    ThicknessStepButton(
+                        label = "−1",
+                        description = stringResource(R.string.thickness_decrease_one)
+                    ) { onThicknessStep(-1) }
+                    ThicknessStepButton(
+                        label = "+1",
+                        description = stringResource(R.string.thickness_increase_one)
+                    ) { onThicknessStep(1) }
+                    ThicknessStepButton(
+                        label = "+5",
+                        description = stringResource(R.string.thickness_increase_five)
+                    ) { onThicknessStep(5) }
+                }
+                Slider(
+                    value = current.toFloat(),
+                    onValueChange = { onThicknessChange(it.roundToInt().toFloat()) },
+                    valueRange = 1f..100f,
+                    steps = 98
+                )
+                Text(
+                    stringResource(R.string.thickness_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        }
+    )
+}
+
+@Composable
+private fun ThicknessStepButton(
+    label: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier
+            .height(40.dp)
+            .semantics { contentDescription = description },
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+    ) {
+        Text(label)
+    }
+}
+
+@Composable
+private fun ToolToggle(
+    icon: @Composable () -> Unit,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    FilledIconToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        modifier = Modifier.size(48.dp),
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconToggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary
+        )
+    ) { icon() }
+}
+
+@Composable
+private fun ActionIconButton(
+    iconRes: Int,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        modifier = Modifier.size(48.dp)
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = description,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaletteSheet(controller: EditorController) {
+    var tab by remember { mutableStateOf(0) }
+    val groupNames = stringArrayResource(R.array.palette_group_names)
+    var familyIndex by remember {
+        val initial = Palettes.groups.indexOfFirst { it.contains(controller.color) }
+        mutableStateOf(initial.takeIf { it >= 0 } ?: 0)
+    }
+    var hsv by remember {
+        mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(controller.color, it) })
+    }
+    val currentHex = hexColor(controller.color)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.palette_colors),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    stringResource(R.string.palette_current_color),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                currentHex,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(controller.color))
+                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        if (controller.recentColors.size > 1) {
+            Text(
+                stringResource(R.string.palette_recent),
+                style = MaterialTheme.typography.titleSmall
+            )
+            LazyRow(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(controller.recentColors) { _, color ->
+                    ColorSwatch(
+                        color = color,
+                        selected = controller.color == color,
+                        modifier = Modifier.size(38.dp)
+                    ) { controller.chooseColor(color) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        PrimaryTabRow(selectedTabIndex = tab) {
+            Tab(
+                selected = tab == 0,
+                onClick = { tab = 0 },
+                text = { Text(stringResource(R.string.palette_palette)) }
+            )
+            Tab(
+                selected = tab == 1,
+                onClick = {
+                    tab = 1
+                    hsv = FloatArray(3).also {
+                        android.graphics.Color.colorToHSV(controller.color, it)
+                    }
+                },
+                text = { Text(stringResource(R.string.palette_custom)) }
+            )
+        }
+        if (tab == 0) {
+            Column(Modifier.padding(top = 10.dp)) {
+                Text(
+                    stringResource(R.string.palette_standard),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                LazyRow(
+                    modifier = Modifier.padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(groupNames) { index, name ->
+                        FilterChip(
+                            selected = familyIndex == index,
+                            onClick = { familyIndex = index },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.palette_shades),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier.fillMaxWidth().height(252.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(Palettes.groups[familyIndex].toList(), key = { it }) { color ->
+                        ColorSwatch(
+                            color = color,
+                            selected = controller.color == color,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { controller.chooseColor(color) }
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.padding(top = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Color(controller.color))
+                            .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.palette_custom_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            currentHex,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.palette_custom_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                ColorSlider(
+                    label = stringResource(R.string.palette_hue),
+                    value = hsv[0],
+                    valueRange = 0f..360f,
+                    valueText = "${hsv[0].roundToInt()}°"
+                ) { value ->
+                    hsv = floatArrayOf(value, hsv[1], hsv[2])
+                    controller.chooseColor(android.graphics.Color.HSVToColor(hsv))
+                }
+                ColorSlider(
+                    label = stringResource(R.string.palette_saturation),
+                    value = hsv[1],
+                    valueRange = 0f..1f,
+                    valueText = "${(hsv[1] * 100).roundToInt()}%"
+                ) { value ->
+                    hsv = floatArrayOf(hsv[0], value, hsv[2])
+                    controller.chooseColor(android.graphics.Color.HSVToColor(hsv))
+                }
+                ColorSlider(
+                    label = stringResource(R.string.palette_brightness),
+                    value = hsv[2],
+                    valueRange = 0f..1f,
+                    valueText = "${(hsv[2] * 100).roundToInt()}%"
+                ) { value ->
+                    hsv = floatArrayOf(hsv[0], hsv[1], value)
+                    controller.chooseColor(android.graphics.Color.HSVToColor(hsv))
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.palette_tones),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                LazyRow(
+                    modifier = Modifier.padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    itemsIndexed(Palettes.tonalScale(hsv[0], hsv[1])) { _, color ->
+                        ColorSwatch(
+                            color = color,
+                            selected = controller.color == color,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            controller.chooseColor(color)
+                            hsv = FloatArray(3).also {
+                                android.graphics.Color.colorToHSV(color, it)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSlider(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    onValueChange: (Float) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.width(66.dp)
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            valueText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(42.dp)
+        )
+    }
+}
+
+@Composable
+private fun ColorSwatch(
+    color: Int,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val swatch = Color(color)
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(shape)
+            .background(swatch)
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                },
+                shape = shape
+            )
+            .semantics { contentDescription = hexColor(color) }
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = stringResource(R.string.palette_selected_color),
+                tint = if (swatch.luminance() > 0.55f) Color.Black else Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+private fun hexColor(argb: Int): String = String.format(Locale.US, "#%06X", argb and 0xFFFFFF)
+
+private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, @StringRes successRes: Int) {
+    val ok = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                ?: error("Cannot open output")
+        }.isSuccess
+    }
+    Toast.makeText(
+        context,
+        if (ok) context.getString(successRes) else context.getString(R.string.error_write_file),
+        Toast.LENGTH_SHORT
+    ).show()
+}
+
+private fun safeTitle(context: Context, title: String, extension: String): String {
+    val cleaned = title.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { context.getString(R.string.drawing_file_fallback) }
+    return "$cleaned.$extension"
+}
+
+@Composable
+private fun inkTypeLabel(type: InkSegmentType): String = when (type) {
+    InkSegmentType.LINE -> stringResource(R.string.ink_line)
+    InkSegmentType.ARC_C -> stringResource(R.string.ink_arc)
+    InkSegmentType.ARC_R -> stringResource(R.string.ink_arc_reverse)
+    InkSegmentType.ARC_C_FULL -> stringResource(R.string.ink_arc_full)
+    InkSegmentType.ARC_R_FULL -> stringResource(R.string.ink_full_reverse)
+    InkSegmentType.BEZIER -> stringResource(R.string.ink_curve)
+    InkSegmentType.CLOSE -> stringResource(R.string.ink_close)
+}
+
+@Composable
+private fun inkMirrorLabel(mirrorStyle: Int): String = when (mirrorStyle) {
+    1 -> stringResource(R.string.mirror_x)
+    2 -> stringResource(R.string.mirror_y)
+    3 -> stringResource(R.string.mirror_both)
+    else -> stringResource(R.string.mirror_none)
+}

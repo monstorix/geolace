@@ -1,0 +1,449 @@
+package io.github.monstorix.geolace.ui
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.monstorix.geolace.R
+import io.github.monstorix.geolace.data.DrawingMeta
+import io.github.monstorix.geolace.data.DrawingRepository
+import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.geometry.InkRules
+import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.ShapeType
+import io.github.monstorix.geolace.render.InkRenderer
+import io.github.monstorix.geolace.render.ShapeRenderer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    repository: DrawingRepository,
+    refreshKey: Int,
+    openEditor: (String) -> Unit,
+    openTutorials: () -> Unit,
+    openSample: () -> Unit,
+    openAbout: () -> Unit,
+    openTrash: () -> Unit,
+    onChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf<List<DrawingMeta>?>(null) }
+    var renameTarget by remember { mutableStateOf<DrawingMeta?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    fun reload() {
+        scope.launch {
+            items = withContext(Dispatchers.IO) {
+                repository.list()
+            }
+        }
+    }
+
+    LaunchedEffect(refreshKey) { reload() }
+
+    fun moveToTrash(meta: DrawingMeta) {
+        scope.launch {
+            withContext(Dispatchers.IO) { repository.archive(meta.id) }
+            reload()
+            onChanged()
+            val result = snackbarHostState.showSnackbar(
+                message = context.getString(R.string.file_moved_to_trash),
+                actionLabel = context.getString(R.string.action_undo),
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                withContext(Dispatchers.IO) { repository.restore(meta.id) }
+                reload()
+                onChanged()
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val meta = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = uri.lastPathSegment
+                        ?.substringAfterLast('/')
+                        ?.substringBeforeLast('.')
+                        ?.ifBlank { context.getString(R.string.title_imported) } ?: context.getString(R.string.title_imported)
+                    val text = context.contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error(context.getString(R.string.error_cannot_open_file))
+                    repository.importText(text, name)
+                }.getOrNull()
+            }
+            if (meta != null) {
+                reload()
+                openEditor(meta.id)
+            } else {
+                Toast.makeText(context, context.getString(R.string.toast_could_not_import), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                actions = {
+                    IconButton(onClick = openTrash) {
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.cd_trash))
+                    }
+                    IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+                        Icon(
+                            painterResource(R.drawable.ic_folder),
+                            contentDescription = stringResource(R.string.cd_import)
+                        )
+                    }
+                    IconButton(onClick = openTutorials) {
+                        Icon(painterResource(R.drawable.ic_play), contentDescription = stringResource(R.string.cd_tutorials))
+                    }
+                    IconButton(onClick = openSample) {
+                        Icon(
+                            painterResource(R.drawable.ic_image),
+                            contentDescription = stringResource(R.string.cd_sample_drawing)
+                        )
+                    }
+                    IconButton(onClick = openAbout) {
+                        Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.cd_about))
+                    }
+                }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    scope.launch {
+                        val meta = withContext(Dispatchers.IO) { repository.create(context.getString(R.string.untitled)) }
+                        openEditor(meta.id)
+                    }
+                },
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                text = { Text(stringResource(R.string.new_drawing)) },
+                shape = RoundedCornerShape(22.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            val list = items
+            when {
+                list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                list.isEmpty() -> EmptyHome(
+                    modifier = Modifier.align(Alignment.Center),
+                    onImport = { importLauncher.launch(arrayOf("*/*")) }
+                )
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(R.string.your_drawings),
+                                style = MaterialTheme.typography.headlineSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            ) {
+                                Text(
+                                    list.size.toString(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                    items(list, key = { it.id }) { meta ->
+                        DrawingCard(
+                            meta = meta,
+                            repository = repository,
+                            onClick = { openEditor(meta.id) },
+                            onRename = {
+                                renameTarget = meta
+                                renameText = meta.title
+                            },
+                            onDuplicate = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { repository.duplicate(meta.id) }
+                                    reload()
+                                }
+                            },
+                            onDelete = { moveToTrash(meta) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    renameTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text(stringResource(R.string.rename_drawing)) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val t = target
+                    renameTarget = null
+                    scope.launch {
+                        withContext(Dispatchers.IO) { repository.rename(t.id, renameText) }
+                        reload()
+                        onChanged()
+                    }
+                }) { Text(stringResource(R.string.action_rename)) }
+            },
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.action_cancel)) } }
+        )
+    }
+
+}
+
+@Composable
+private fun EmptyHome(modifier: Modifier = Modifier, onImport: () -> Unit) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(96.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_ink), contentDescription = null, modifier = Modifier.size(40.dp))
+            }
+        }
+        Text(
+            stringResource(R.string.empty_home_title),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            stringResource(R.string.empty_home_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        FilledTonalButton(onClick = onImport) {
+            Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.import_drawing))
+        }
+    }
+}
+
+@Composable
+private fun DrawingCard(
+    meta: DrawingMeta,
+    repository: DrawingRepository,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    ElevatedCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DrawingThumbnail(
+                repository = repository,
+                id = meta.id,
+                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(20.dp))
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    meta.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.edited_at, formatDate(meta.editedAt)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.cd_more))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_edit), contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_rename)) },
+                        onClick = { menuOpen = false; onRename() }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_duplicate), contentDescription = null) },
+                        text = { Text(stringResource(R.string.duplicate)) },
+                        onClick = { menuOpen = false; onDuplicate() }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+                        text = { Text(stringResource(R.string.move_to_trash)) },
+                        onClick = { menuOpen = false; onDelete() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DrawingThumbnail(
+    repository: DrawingRepository,
+    id: String,
+    modifier: Modifier = Modifier
+) {
+    val file by produceState<DrawingFile?>(initialValue = null, repository, id) {
+        value = withContext(Dispatchers.IO) { repository.load(id) }
+    }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        val drawing = file
+        if (drawing != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(Color(drawing.bgColor))
+                val bounds = GeoMath.bounds(drawing.shapes) ?: return@Canvas
+                val fit = GeoMath.fitCamera(bounds, size.width / size.height)
+                val s = size.height / (2f * fit.third)
+                translate(left = size.width / 2f, top = size.height / 2f) {
+                    scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
+                        translate(left = -fit.first, top = -fit.second) {
+                            drawing.shapes.forEach { shape ->
+                                if (!shape.deleted) {
+                                    val path = ShapeRenderer.composePath(shape)
+                                    val stroke = shape.stroke
+                                    if (shape.shapeType == ShapeType.STROKE && stroke != null) {
+                                        val style = stroke.style
+                                        if (style.fill) drawPath(path, Color(style.color))
+                                        drawPath(
+                                            path,
+                                            Color(style.color),
+                                            style = Stroke(
+                                                width = InkRules.clampThickness(style.thickness),
+                                                cap = InkRenderer.composeCap(style.lineCap),
+                                                join = InkRenderer.composeJoin(style.lineJoin)
+                                            )
+                                        )
+                                    } else {
+                                        drawPath(path, Color(shape.color))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatDate(timestamp: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))

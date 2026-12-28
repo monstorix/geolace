@@ -1,0 +1,265 @@
+package io.github.monstorix.geolace
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.monstorix.geolace.data.DrawingRepository
+import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.ShapeType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.math.floor
+import kotlin.math.log2
+import kotlin.math.pow
+
+/**
+ * Device-side regression tests for the touch gestures that drive the canvas. These run on the
+ * real Canvas/Compose pipeline, unlike the Robolectric unit tests that only exercise the
+ * controller model.
+ */
+@RunWith(AndroidJUnit4::class)
+class EditorGestureTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun s(id: Int, vararg args: Any) =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
+    private fun freshList() = DrawingRepository(ApplicationProvider.getApplicationContext()).list()
+
+    private fun freshLoad(id: String) =
+        DrawingRepository(ApplicationProvider.getApplicationContext()).load(id)
+
+    private fun waitForDescription(description: String) {
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription(description)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForText(text: String) {
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun openNewDrawing(): String {
+        waitForDescription(s(R.string.cd_import))
+        val before = freshList().map { it.id }.toSet()
+        rule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        var id: String? = null
+        rule.waitUntil(10_000) {
+            val fresh = freshList().firstOrNull { it.id !in before }
+            if (fresh != null) id = fresh.id
+            fresh != null
+        }
+        return id!!
+    }
+
+    private fun waitForShape(
+        id: String,
+        predicate: (List<io.github.monstorix.geolace.model.GeoShape>) -> Boolean
+    ): List<io.github.monstorix.geolace.model.GeoShape> {
+        val deadline = System.currentTimeMillis() + 10_000
+        var last: DrawingFile? = null
+        while (System.currentTimeMillis() < deadline) {
+            last = runCatching { freshLoad(id) }.getOrNull()
+            val shapes = last?.shapes
+            if (shapes != null && predicate(shapes)) return shapes
+            Thread.sleep(100)
+        }
+        fail("Timed out waiting for saved shape; last file=$last")
+        throw AssertionError()
+    }
+
+    private fun canvasSize() =
+        rule.onNodeWithContentDescription(s(R.string.cd_drawing_canvas)).fetchSemanticsNode().size
+
+    private fun center(size: androidx.compose.ui.unit.IntSize) =
+        Offset(size.width / 2f, size.height / 2f)
+
+    /** Initial half-height is 100 world units; grid spacing is 2^floor(log2(192*100/dpHeight)). */
+    private fun spacingPx(size: androidx.compose.ui.unit.IntSize): Float {
+        val density = rule.density.density
+        val dpHeight = size.height / density
+        val gridWorld = 2f.pow(floor(log2(192f * 100f / dpHeight)))
+        val pxPerWorld = size.height / 200f
+        return gridWorld * pxPerWorld
+    }
+
+    private fun canvas() = rule.onNodeWithContentDescription(s(R.string.cd_drawing_canvas))
+
+    @Test
+    fun polygonClosesWhenTappingFirstPointAgain() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a = c + Offset(-2 * s, -2 * s)
+        val b = c + Offset(2 * s, -2 * s)
+        val d = c + Offset(0f, 2 * s)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+
+        val shapes = waitForShape(id) { it.isNotEmpty() }
+        assertEquals(1, shapes.size)
+        val shape = shapes.single()
+        assertEquals(ShapeType.POLYGON, shape.shapeType)
+        assertEquals(0, shape.vertexFormat)
+        assertEquals(6, shape.points.size)
+    }
+
+    @Test
+    fun arcDragFromEndpointCreatesSemicircle() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a = c + Offset(-2 * s, 0f)
+        val b = c + Offset(2 * s, 0f)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        val drag = 48f * rule.density.density * 2.2f
+        canvas().performTouchInput {
+            swipe(start = b, end = b + Offset(0f, drag), durationMillis = 500)
+        }
+
+        val shapes = waitForShape(id) { it.isNotEmpty() }
+        assertEquals(1, shapes.size)
+        val shape = shapes.single()
+        assertEquals(ShapeType.ARC, shape.shapeType)
+        assertEquals(-2, shape.segmentFlag)
+    }
+
+    @Test
+    fun pinchChangesSavedZoomAndBackSaves() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        canvas().performTouchInput {
+            pinch(
+                start0 = c + Offset(-s, 0f),
+                end0 = c + Offset(-3 * s, 0f),
+                start1 = c + Offset(s, 0f),
+                end1 = c + Offset(3 * s, 0f),
+                durationMillis = 400
+            )
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        waitForDescription(s(R.string.cd_import))
+        val deadline = System.currentTimeMillis() + 10_000
+        var zoom = 0f
+        while (System.currentTimeMillis() < deadline) {
+            zoom = freshLoad(id)?.zoom ?: 0f
+            if (zoom in 0.1f..90f) break
+            Thread.sleep(100)
+        }
+        assertTrue("Expected pinch to reduce saved zoom, got $zoom", zoom in 0.1f..90f)
+    }
+
+    @Test
+    fun longPressShapeEntersReorderAndTapBackgroundExits() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a = c + Offset(-2 * s, -2 * s)
+        val b = c + Offset(2 * s, -2 * s)
+        val d = c + Offset(0f, 2 * s)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+        waitForShape(id) { it.isNotEmpty() }
+
+        val centroid = (a + b + d) / 3f
+        canvas().performTouchInput { longClick(centroid) }
+        waitForDescription(s(R.string.action_to_back))
+
+        val empty = c + Offset(0f, -4 * s)
+        canvas().performTouchInput { click(empty) }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription(s(R.string.action_to_back)).fetchSemanticsNodes().isEmpty()
+        }
+        waitForDescription(s(R.string.tool_draw))
+    }
+
+    @Test
+    fun geometryMirrorPlacesTwinAcrossVerticalAxis() {
+        val id = openNewDrawing()
+        rule.onNodeWithText(s(R.string.mirror_none)).performClick()
+        waitForText(s(R.string.mirror_x))
+
+        val size = canvasSize()
+        val c = center(size)
+        val step = spacingPx(size)
+        val a = c + Offset(0f, -2 * step)
+        val b = c + Offset(2 * step, -2 * step)
+        val d = c + Offset(0f, 2 * step)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+
+        val shapes = waitForShape(id) { it.isNotEmpty() }
+        assertEquals(1, shapes.size)
+        assertEquals(1, shapes.single().mirrorStyle)
+        val copies = GeoMath.variants(shapes.single())
+        assertEquals(2, copies.size)
+        val mirroredXs = copies[1].points.filterIndexed { index, _ -> index % 2 == 0 }
+        assertTrue(mirroredXs.all { it <= 0f })
+    }
+
+    @Test
+    fun thicknessDialogAllowsSingleAndFiveStepAdjustment() {
+        openNewDrawing()
+        rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
+        waitForText(s(R.string.stroke_thickness, 15))
+        rule.onNodeWithText(s(R.string.stroke_thickness, 15)).performClick()
+        waitForText(s(R.string.thickness_title))
+
+        rule.onNodeWithContentDescription(s(R.string.thickness_increase_five)).performClick()
+        waitForText(s(R.string.stroke_thickness, 20))
+        rule.onNodeWithContentDescription(s(R.string.thickness_increase_one)).performClick()
+        waitForText(s(R.string.stroke_thickness, 21))
+        rule.onNodeWithContentDescription(s(R.string.thickness_decrease_one)).performClick()
+        waitForText(s(R.string.stroke_thickness, 20))
+        rule.onNodeWithText(s(R.string.action_close)).performClick()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.action_close)).fetchSemanticsNodes().isEmpty()
+        }
+        rule.waitForIdle()
+    }
+}
