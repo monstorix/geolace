@@ -116,7 +116,7 @@ fun AboutScreen(
                 Spacer(Modifier.height(10.dp))
                 AboutRow(R.drawable.ic_palette, stringResource(R.string.about_feature_palette))
                 Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_camera, stringResource(R.string.about_feature_capture))
+                AboutRow(R.drawable.ic_share, stringResource(R.string.about_feature_export))
             }
             AboutCard {
                 Text(

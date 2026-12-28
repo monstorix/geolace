@@ -126,11 +126,11 @@
     <string name="about_title">About Geolace</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_intro">A geometric drawing app built around points, arcs and polygons.</string>
-    <string name="about_body">The canvas is organized around a dot lattice that adapts as you zoom. Tap points to draw shapes, adjust line width, mirror shapes across the center lines, and add point-snapped strokes on the same grid. Drawings are saved in a single .gmm file and can be exported as SVG or PNG, or saved to the gallery in camera mode.</string>
+    <string name="about_body">The canvas is organized around a dot lattice that adapts as you zoom. Tap points to draw shapes, adjust line width, mirror shapes across the center lines, and add point-snapped strokes on the same grid. Drawings are saved in a single .gmm file, and can be exported as SVG or PNG or saved as an image to your gallery.</string>
     <string name="about_feature_gmm">One .gmm file holds shapes, strokes and the canvas view</string>
     <string name="about_feature_ink">Point-snapped strokes with 1–100 width adjustment and X/Y mirroring</string>
     <string name="about_feature_palette">104 colors for selection, plus custom hue and tonal controls</string>
-    <string name="about_feature_capture">Camera mode hides the interface and saves the canvas to the gallery</string>
+    <string name="about_feature_export">Export or share as .gmm, SVG or PNG, and save drawings to the gallery</string>
     <string name="about_more">More</string>
     <string name="about_licenses">Open source licenses</string>
     <string name="about_privacy">Privacy policy</string>

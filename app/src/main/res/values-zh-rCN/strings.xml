@@ -121,11 +121,11 @@
     <string name="about_title">关于 Geolace</string>
     <string name="about_version">版本 %1$s</string>
     <string name="about_intro">一款围绕点、圆弧与多边形构建的几何绘图应用。</string>
-    <string name="about_body">画布基于会随缩放变化的点阵。点选位置即可绘制图形，可调整线宽、沿中心线镜像，或在同一网格上添加贴合点阵的笔画。作品保存在单个 .gmm 文件中，可导出为 SVG 或 PNG，也能在相机模式下保存到相册。</string>
+    <string name="about_body">画布基于会随缩放变化的点阵。点选位置即可绘制图形，可调整线宽、沿中心线镜像，或在同一网格上添加贴合点阵的笔画。作品保存在单个 .gmm 文件中，可导出为 SVG 或 PNG，也可保存为图片至相册。</string>
     <string name="about_feature_gmm">一个 .gmm 文件保存图形、笔画与画布视角</string>
     <string name="about_feature_ink">贴合点阵的笔画，支持 1–100 线宽调节与 X/Y 镜像</string>
     <string name="about_feature_palette">内置 104 种颜色，并提供自定义色相与明暗色阶</string>
-    <string name="about_feature_capture">相机模式隐藏界面，可将画布保存至相册</string>
+    <string name="about_feature_export">支持导出或分享为 .gmm、SVG、PNG，也可将作品保存至相册</string>
     <string name="about_more">更多</string>
     <string name="about_licenses">开源许可</string>
     <string name="about_privacy">隐私政策</string>
