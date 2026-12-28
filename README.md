@@ -48,3 +48,10 @@ Dotgrid by Hundredrabbits (MIT). Thanks to both projects.
   layout, architecture and asset generation
 - [`.gmm` format](docs/GMM_FORMAT.md)
 - [Capability and verification notes](docs/PARITY.md)
+
+## License
+
+Geolace is released under the [MIT License](LICENSE).
+
+Copyright © 2026 Monstorix. Third-party components remain under their own
+licenses; see the in-app **Open source licenses** page for details.
