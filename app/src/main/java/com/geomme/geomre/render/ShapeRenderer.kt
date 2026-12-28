@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path as ComposePath
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.model.GeoShape
+import com.geomme.geomre.model.InkState
 import com.geomme.geomre.model.ShapeType
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -97,7 +98,8 @@ object ShapeRenderer {
         height: Int,
         centerX: Float,
         centerY: Float,
-        halfHeight: Float
+        halfHeight: Float,
+        ink: InkState = InkState()
     ): Bitmap {
         val (w, h) = fittedSize(width, height)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -116,6 +118,21 @@ object ShapeRenderer {
             if (shape.deleted) continue
             paint.color = shape.color
             canvas.drawPath(androidPath(shape), paint)
+        }
+        val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        for (stroke in ink.strokes) {
+            if (stroke.points.size < 4 || stroke.points.size % 2 != 0) continue
+            inkPaint.color = stroke.color
+            inkPaint.strokeWidth = if (stroke.thickness.isFinite() && stroke.thickness > 0f) {
+                stroke.thickness
+            } else {
+                5f
+            }
+            canvas.drawPath(InkRenderer.androidPath(stroke, ink.mirror), inkPaint)
         }
         canvas.restore()
         return bitmap

@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Opt out of system-level force dark so that canvas content (notably
-        // the chick sample and user drawings) keeps its stored colours.
+        // the bundled sample and user drawings) keeps its stored colours.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.decorView.setForceDarkAllowed(false)
         }

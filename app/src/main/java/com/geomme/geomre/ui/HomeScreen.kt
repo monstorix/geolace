@@ -106,7 +106,6 @@ fun HomeScreen(
     fun reload() {
         scope.launch {
             items = withContext(Dispatchers.IO) {
-                repository.removeLegacyAutoSeed()
                 repository.list()
             }
         }
@@ -181,7 +180,7 @@ fun HomeScreen(
                     }
                     IconButton(onClick = openSample) {
                         Icon(
-                            painterResource(R.drawable.ic_chick),
+                            painterResource(R.drawable.ic_brand),
                             contentDescription = "Sample drawing"
                         )
                     }
@@ -309,7 +308,7 @@ private fun EmptyHome(modifier: Modifier = Modifier, onImport: () -> Unit) {
             modifier = Modifier.size(96.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(40.dp))
+                Icon(painterResource(R.drawable.ic_ink), contentDescription = null, modifier = Modifier.size(40.dp))
             }
         }
         Text(

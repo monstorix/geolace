@@ -42,12 +42,10 @@ private data class LicenseEntry(
 )
 
 private val licenseEntries = listOf(
-    LicenseEntry("CursorRecyclerAdapter", 2015, "ARNAUD FRUGIER", apache = false),
-    LicenseEntry("Picasso", 2013, "Square, Inc", apache = true),
-    LicenseEntry("google-gson", 2008, "Google Inc", apache = true),
-    LicenseEntry("PNGJ", 2013, "Hernan J. González", apache = true),
     LicenseEntry("AndroidX and Jetpack Compose", 2024, "The Android Open Source Project", apache = true),
-    LicenseEntry("Kotlin", 2016, "JetBrains s.r.o.", apache = true)
+    LicenseEntry("Kotlin", 2016, "JetBrains s.r.o.", apache = true),
+    LicenseEntry("Gson", 2008, "Google Inc.", apache = true),
+    LicenseEntry("Dotgrid", 2017, "Hundredrabbits", apache = false)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,25 +169,25 @@ fun PrivacyScreen(onBack: () -> Unit) {
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
         ) {
             PrivacySection(
-                "Local-first drawings",
-                "GeommeRE keeps your drawings in the app's private storage. Importing, " +
-                    "editing, exporting and sharing only touch the files you choose."
+                "Drawings stay on this device",
+                "GeommeRE stores drawings in its private app storage. Import, export and " +
+                    "sharing only use the files you explicitly pick."
             )
             PrivacySection(
-                "Camera-mode screenshots",
-                "When you long-press the background and use the camera button, the " +
-                    "rendered canvas is saved as a PNG in Pictures/Geomme on this device."
+                "Camera-mode captures",
+                "A capture from camera mode is written as a PNG under Pictures/Geomme on " +
+                    "this device. No capture is uploaded anywhere."
             )
             PrivacySection(
-                "No analytics or network features",
-                "This rewrite does not include Google Analytics, crash reporting, " +
-                    "advertising or network access. The original Geomme app sent crash " +
-                    "and usage reports through Google Analytics; that behaviour is removed."
+                "No analytics or network access",
+                "GeommeRE contains no advertising, analytics, crash reporting or network " +
+                    "features. Everything runs locally."
             )
             PrivacySection(
-                "Original privacy policy",
-                "The original app's privacy policy was published at " +
-                    "http://www.geomme.com/privacy.html. GeommeRE does not load that page."
+                "Permissions",
+                "Storage access is requested only on Android 9 and older so camera-mode " +
+                    "captures can be saved to the shared gallery. Newer versions use " +
+                    "scoped media storage."
             )
         }
     }

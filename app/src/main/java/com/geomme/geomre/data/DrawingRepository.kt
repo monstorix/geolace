@@ -212,41 +212,15 @@ class DrawingRepository(private val context: Context) {
         trashed.size
     }
 
-    /**
-     * Previous development builds auto-seeded the bundled chick tutorial as a regular
-     * drawing. The sample now lives behind its own toolbar entry, so remove only an
-     * untouched auto-seeded copy from those installs; edited or renamed files are kept.
-     */
-    fun removeLegacyAutoSeed() {
-        val prefs = context.getSharedPreferences("geomme", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("seed_removed", false)) return
-        synchronized(lock) {
-            val list = loadIndexLocked()
-            val normalized = runCatching {
-                GmmCodec.encode(GmmCodec.decode(SampleDrawing.text(context)))
-            }.getOrNull()
-            if (normalized != null) {
-                val ids = list.filter { meta ->
-                    meta.title == "Chick tutorial" &&
-                        fileFor(meta.id).let { it.exists() && it.readText() == normalized }
-                }.map { it.id }
-                if (ids.isNotEmpty()) {
-                    ids.forEach { fileFor(it).delete() }
-                    list.removeAll { it.id in ids }
-                    writeIndexLocked()
-                }
-            }
-            prefs.edit().putBoolean("seed_removed", true).apply()
-        }
-    }
-
     fun gmmString(id: String): String? = load(id)?.let { GmmCodec.encode(it) }
 
-    fun svgString(id: String): String? = load(id)?.let { SvgExporter.export(it.shapes, it.bgColor) }
+    fun svgString(id: String): String? = load(id)?.let {
+        SvgExporter.export(it.shapes, it.bgColor, it.ink)
+    }
 
     fun pngBytes(id: String): ByteArray? {
         val drawing = load(id) ?: return null
-        return PngExporter.bytes(drawing.shapes, drawing.bgColor)
+        return PngExporter.bytes(drawing.shapes, drawing.bgColor, drawing.ink)
     }
 
     fun safeName(title: String): String {

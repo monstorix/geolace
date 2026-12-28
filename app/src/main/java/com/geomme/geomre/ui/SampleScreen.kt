@@ -29,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.geomme.geomre.data.SampleDrawing
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.model.DrawingFile
+import com.geomme.geomre.render.InkRenderer
 import com.geomme.geomre.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,12 +66,12 @@ fun SampleScreen(onBack: () -> Unit) {
                 title = {
                     Column {
                         Text(
-                            "Chick tutorial",
+                            SampleDrawing.TITLE,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Original sample drawing",
+                            SampleDrawing.SUBTITLE,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -110,7 +114,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
             .onSizeChanged { newSize ->
                 viewSize = newSize
                 if (!initialized && newSize.width > 0 && newSize.height > 0) {
-                    val bounds = GeoMath.bounds(drawing.shapes)
+                    val bounds = GeoMath.union(GeoMath.bounds(drawing.shapes), InkRenderer.bounds(drawing.ink))
                     if (bounds != null) {
                         val fit = GeoMath.fitCamera(bounds, newSize.width.toFloat() / newSize.height)
                         centerX = fit.first
@@ -156,6 +160,18 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
                             if (!shape.deleted) {
                                 drawPath(ShapeRenderer.composePath(shape), Color(shape.color))
                             }
+                        }
+                        drawing.ink.strokes.forEach { stroke ->
+                            val width = if (stroke.thickness.isFinite() && stroke.thickness > 0f) {
+                                stroke.thickness
+                            } else {
+                                5f
+                            }
+                            drawPath(
+                                InkRenderer.composePath(stroke, drawing.ink.mirror),
+                                Color(stroke.color),
+                                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
                         }
                     }
                 }

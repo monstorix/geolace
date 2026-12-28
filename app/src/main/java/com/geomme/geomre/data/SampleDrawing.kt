@@ -5,10 +5,13 @@ import com.geomme.geomre.R
 import com.geomme.geomre.io.GmmCodec
 import com.geomme.geomre.model.DrawingFile
 
-/** The bundled chick tutorial, kept byte-identical to the original 1.0.9 asset. */
+/** The bundled original sample drawing, including its freehand ink layer. */
 object SampleDrawing {
+    const val TITLE = "Meadow study"
+    const val SUBTITLE = "An original GeommeRE sample"
+
     fun text(context: Context): String =
-        context.resources.openRawResource(R.raw.chick_tutorial)
+        context.resources.openRawResource(R.raw.sample_meadow)
             .bufferedReader(Charsets.UTF_8)
             .use { it.readText() }
 

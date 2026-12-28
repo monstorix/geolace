@@ -71,15 +71,15 @@ class GeoMathTest {
     }
 
     @Test
-    fun halfArcBulgeDirectionMatchesLegacyFlagSign() {
+    fun halfArcBulgeDirectionFollowsFlagSign() {
         val clockwise = GeoShape(
             points = listOf(-1f, 0f, 1f, 0f),
             segmentFlag = SegmentFlag.HALF_CLOCKWISE,
             shapeType = ShapeType.ARC,
             vertexFormat = 1
         )
-        // Shape 4 of the chick sample (the eggshell) uses flag +2 and must hang
-        // below its horizontal chord, matching the original triangle-fan fill.
+        // A half arc with flag +2 must hang below its horizontal chord,
+        // matching the renderer's circular-segment fill.
         assertTrue(GeoMath.shapeContains(clockwise, 0f, -0.5f))
         assertFalse(GeoMath.shapeContains(clockwise, 0f, 0.5f))
 

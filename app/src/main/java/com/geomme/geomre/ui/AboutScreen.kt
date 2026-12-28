@@ -31,6 +31,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,14 +75,14 @@ fun AboutScreen(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = Color(0xFF172A3A),
                 modifier = Modifier.size(84.dp)
             ) {
                 Icon(
-                    painterResource(R.drawable.ic_chick),
+                    painterResource(R.drawable.ic_launcher_foreground),
                     contentDescription = null,
-                    modifier = Modifier.padding(20.dp)
+                    tint = Color.Unspecified,
+                    modifier = Modifier.padding(6.dp)
                 )
             }
             Text(
@@ -102,25 +103,28 @@ fun AboutScreen(
             }
             AboutCard {
                 Text(
-                    "A modern rewrite of the classic Geomme geometric drawing app, " +
-                        "originally version 1.0.9 (2016).",
+                    "A geometric drawing studio for Android, built from scratch with Kotlin " +
+                        "and Jetpack Compose.",
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Draw circles, circular segments (arcs), polygons and free-shading shapes " +
-                        "on a zoomable, pannable canvas. Drawings are stored in the original " +
-                        ".gmm JSON format and can be exported as SVG or PNG.",
+                    "Compose drawings from circles, circular segments and polygons on a " +
+                        "zoomable dot grid, or sketch with the mirrored ink pen. Documents " +
+                        "use the GMM 3 container, a superset of earlier GMM files, and can " +
+                        "be exported as SVG or PNG.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             AboutCard {
-                AboutRow(R.drawable.ic_folder, "Original .gmm compatibility")
+                AboutRow(R.drawable.ic_folder, "GMM 3 files: geometry, ink and camera")
                 Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_palette, "Material colour palettes and schemes")
+                AboutRow(R.drawable.ic_ink, "Mirrored freehand ink on the dot grid")
                 Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_chick, "Bundled tutorial videos and sample drawing")
+                AboutRow(R.drawable.ic_palette, "Procedural colour library and schemes")
+                Spacer(Modifier.height(10.dp))
+                AboutRow(R.drawable.ic_brand, "Original icons, clips and sample drawing")
             }
             AboutCard {
                 Text(
@@ -148,8 +152,9 @@ fun AboutScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Tutorial videos, colour palette design and the sample drawing are " +
-                        "reproduced from the original Geomme app.",
+                    "Icons, launcher art, tutorial clips and the sample drawing are original " +
+                        "GeommeRE assets. The ink layer was inspired by Dotgrid by " +
+                        "Hundredrabbits (MIT).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

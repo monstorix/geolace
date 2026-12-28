@@ -28,11 +28,10 @@ data class Bounds(val minX: Float, val minY: Float, val maxX: Float, val maxY: F
 object GeoMath {
     /**
      * Computes the circle supporting an arc. Points are the two chord endpoints and the
-     * offset is the original Geomme SegmentFlag convention (quarter = +/-1, half = +/-2).
+     * flag uses the SegmentFlag convention (quarter = +/-1, half = +/-2).
      * The returned sweep describes traversal from point 0 to point 1 in world coordinates
-     * (Y up). The original GL renderer fills arcs as a triangle fan whose centre vertex is
-     * the chord midpoint, so the filled region is the circular segment between the chord
-     * and the arc (not the sector through the supporting circle's centre).
+     * (Y up). Arcs are filled as circular segments: the region between the chord and the
+     * arc, not the sector through the supporting circle's centre.
      */
     fun arcSpec(shape: GeoShape): ArcSpec? {
         val p = shape.points
@@ -177,6 +176,17 @@ object GeoMath {
         }
         if (!any) return null
         return Bounds(minX, minY, maxX, maxY)
+    }
+
+    fun union(first: Bounds?, second: Bounds?): Bounds? {
+        if (first == null) return second
+        if (second == null) return first
+        return Bounds(
+            min(first.minX, second.minX),
+            min(first.minY, second.minY),
+            max(first.maxX, second.maxX),
+            max(first.maxY, second.maxY)
+        )
     }
 
     /** Camera that shows all shapes with a small margin. Returns (centerX, centerY, halfHeight). */

@@ -5,6 +5,8 @@ import com.geomme.geomre.model.DEFAULT_BACKGROUND
 import com.geomme.geomre.model.DEFAULT_COLOR
 import com.geomme.geomre.model.DrawingFile
 import com.geomme.geomre.model.GeoShape
+import com.geomme.geomre.model.InkState
+import com.geomme.geomre.model.InkStroke
 import com.geomme.geomre.model.PalettePrefs
 import com.geomme.geomre.model.ShapeType
 import com.google.gson.Gson
@@ -17,13 +19,13 @@ import kotlin.math.abs
 class GmmFormatException(message: String) : Exception(message)
 
 /**
- * Reader/writer for the Geomme `.gmm` format (version 2 JSON).
+ * Reader/writer for the Geomme `.gmm` format.
  *
- * Reading accepts both the original serialized palette keys (`a`, `b`, `c`) and the semantic
- * keys (`hue`, `scheme`, `withNeutrals`) used by some shipped files. Files that lack `points`
- * (version 0/1) are migrated from their tessellated `vertices` where possible.
- * Writing always normalises the camera to fine world units (scale=1, maxZoom=100000) and
- * writes both palette key sets so both old and new Geomme builds can read the result.
+ * Version 3 keeps the complete version 2 shape, palette, colour-filter and camera fields and
+ * adds an `ink` layer of freehand strokes with optional X/Y mirroring. Readers accept every
+ * earlier geometry layout (missing `points` are recovered from tessellated `vertices`) and
+ * version 2 files decode with an empty ink layer. Writers always emit version 3, normalise
+ * the camera to fine world units (scale=1, maxZoom=100000) and also emit the short palette keys.
  */
 object GmmCodec {
     private val gson = Gson()
@@ -58,6 +60,10 @@ object GmmCodec {
         val cy = (rawCenter.getOrNull(1) ?: 0f) * centerScale
         val rawZoom = root.floatOr("zoom", -1f)
         val zoom = if (rawZoom > 0f) rawZoom * centerScale else rawZoom
+        val sourceVersion = root.intOr("version", 2)
+        val inkElement = root.get("ink")
+        val ink = parseInk(inkElement)
+        val version = if (sourceVersion >= 3 || (inkElement?.isJsonObject == true && inkElement.asJsonObject.has("strokes"))) 3 else 2
 
         return DrawingFile(
             shapes = shapes,
@@ -70,7 +76,8 @@ object GmmCodec {
             maxZoom = 100000f,
             scale = 1f,
             surfaceChanged = true,
-            version = 2
+            version = version,
+            ink = ink
         )
     }
 
@@ -84,7 +91,7 @@ object GmmCodec {
             addProperty("hue", file.palette.hue)
             addProperty("scheme", file.palette.scheme)
             addProperty("withNeutrals", file.palette.withNeutrals)
-            // Legacy field names as serialized by Geomme 1.x Gson.
+            // Short palette keys written by earlier version-2 recorders.
             addProperty("a", file.palette.hue)
             addProperty("b", file.palette.scheme)
             addProperty("c", file.palette.withNeutrals)
@@ -109,14 +116,77 @@ object GmmCodec {
         root.addProperty("maxZoom", 100000f)
         root.addProperty("scale", 1f)
         root.addProperty("surfaceChanged", true)
-        root.addProperty("version", 2)
+        root.addProperty("version", 3)
         root.addProperty("zoom", file.zoom)
+        root.add("ink", JsonObject().apply {
+            addProperty("mirror", file.ink.mirror.coerceIn(0, 3))
+            add("strokes", JsonArray().apply {
+                file.ink.strokes.forEach { stroke ->
+                    if (stroke.points.size < 4 || stroke.points.size % 2 != 0) return@forEach
+                    if (stroke.points.any { !it.isFinite() }) return@forEach
+                    add(JsonObject().apply {
+                        add("points", JsonArray().apply { stroke.points.forEach { add(it) } })
+                        addProperty("color", stroke.color)
+                        addProperty("thickness", stroke.thickness.takeIf { it.isFinite() && it > 0f } ?: 5f)
+                        addProperty("closed", stroke.closed)
+                    })
+                }
+            })
+        })
         val filter = file.colorFilter.map { it }.toMutableList()
         while (filter.size < Palettes.defaultColorFilter.size) filter.add(false)
         root.add("colorFilter", JsonObject().apply {
             add("a", JsonArray().apply { filter.forEach { add(it) } })
         })
         return gson.toJson(root)
+    }
+
+    private fun parseInk(element: JsonElement?): InkState {
+        if (element == null || element.isJsonNull) return InkState()
+        val strokesArray: JsonArray
+        val mirror: Int
+        when {
+            element.isJsonArray -> {
+                strokesArray = element.asJsonArray
+                mirror = InkState.MIRROR_NONE
+            }
+            element.isJsonObject -> {
+                val obj = element.asJsonObject
+                mirror = obj.intOr("mirror", InkState.MIRROR_NONE).coerceIn(0, 3)
+                strokesArray = obj.get("strokes")?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
+            }
+            else -> return InkState()
+        }
+        val strokes = ArrayList<InkStroke>()
+        strokesArray.forEach { el ->
+            if (!el.isJsonObject) return@forEach
+            val obj = el.asJsonObject
+            val points = obj.get("points")?.takeIf { it.isJsonArray }?.asJsonArray?.inkPoints()
+            if (points != null && points.size >= 4) {
+                val thickness = obj.floatOr("thickness", 5f)
+                strokes.add(
+                    InkStroke(
+                        points = points,
+                        color = obj.intOr("color", DEFAULT_COLOR),
+                        thickness = if (thickness.isFinite() && thickness > 0f) thickness else 5f,
+                        closed = obj.boolOr("closed", false)
+                    )
+                )
+            }
+        }
+        return InkState(strokes = strokes, mirror = mirror)
+    }
+
+    private fun JsonArray.inkPoints(): List<Float>? {
+        if (size() < 4 || size() % 2 != 0) return null
+        val result = ArrayList<Float>(size())
+        for (el in this) {
+            if (!el.isJsonPrimitive || !el.asJsonPrimitive.isNumber) return null
+            val v = el.asFloat
+            if (!v.isFinite()) return null
+            result.add(v)
+        }
+        return result
     }
 
     private fun shapeArrayJson(element: JsonElement?): JsonArray? {
@@ -183,7 +253,7 @@ object GmmCodec {
         )
     }
 
-    /** Rebuilds user-facing points from the tessellated vertex buffer of old files. */
+    /** Rebuilds user-facing points from the tessellated vertex buffer of version-2 files. */
     internal fun recoverFromVertices(shapeType: Int, flag: Int, vertices: List<Float>): List<Float> {
         if (vertices.size < 12) return emptyList()
         return when (shapeType) {

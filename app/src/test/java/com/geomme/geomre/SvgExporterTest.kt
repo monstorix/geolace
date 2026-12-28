@@ -49,12 +49,15 @@ class SvgExporterTest {
 
     @Test
     fun exportsShippedSample() {
-        val local = File("src/main/res/raw/chick_tutorial.gmm")
-        val file = if (local.exists()) local else File("../app/src/main/res/raw/chick_tutorial.gmm")
+        val local = File("src/main/res/raw/sample_meadow.gmm")
+        val file = if (local.exists()) local else File("../app/src/main/res/raw/sample_meadow.gmm")
         val drawing = GmmCodec.decode(file.readText())
-        val svg = SvgExporter.export(drawing.shapes, drawing.bgColor)
+        val svg = SvgExporter.export(drawing.shapes, drawing.bgColor, drawing.ink)
         assertTrue(svg.contains("<circle"))
-        assertTrue(svg.split("<path").size - 1 >= 9)
+        assertTrue(svg.contains("<polygon"))
+        assertTrue(svg.split("<path").size - 1 >= 7)
+        assertTrue(svg.contains("fill=\"none\""))
+        assertTrue(svg.contains("stroke-linecap=\"round\""))
         DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(InputSource(StringReader(svg)))
     }

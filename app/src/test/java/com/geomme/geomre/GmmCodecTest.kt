@@ -12,8 +12,8 @@ import java.io.File
 
 class GmmCodecTest {
     private fun sampleText(): String {
-        val local = File("src/main/res/raw/chick_tutorial.gmm")
-        val file = if (local.exists()) local else File("../app/src/main/res/raw/chick_tutorial.gmm")
+        val local = File("src/main/res/raw/sample_meadow.gmm")
+        val file = if (local.exists()) local else File("../app/src/main/res/raw/sample_meadow.gmm")
         assertTrue("sample GMM must be available at ${file.absolutePath}", file.exists())
         return file.readText()
     }
@@ -21,18 +21,23 @@ class GmmCodecTest {
     @Test
     fun decodesShippedSample() {
         val drawing = GmmCodec.decode(sampleText())
-        assertEquals(16, drawing.shapes.size)
-        assertEquals(9, drawing.shapes.count { it.shapeType == ShapeType.ARC })
-        assertEquals(6, drawing.shapes.count { it.shapeType == ShapeType.POLYGON })
+        assertEquals(6, drawing.shapes.size)
+        assertEquals(2, drawing.shapes.count { it.shapeType == ShapeType.ARC })
+        assertEquals(3, drawing.shapes.count { it.shapeType == ShapeType.POLYGON })
         assertEquals(1, drawing.shapes.count { it.shapeType == ShapeType.CIRCLE })
-        assertEquals(-10453621, drawing.bgColor)
-        assertEquals(-16121, drawing.color)
+        assertEquals(-725018, drawing.bgColor)
+        assertEquals(-14136477, drawing.color)
         assertEquals(0, drawing.palette.hue)
-        assertEquals(7, drawing.palette.scheme)
+        assertEquals(0, drawing.palette.scheme)
         assertEquals(true, drawing.palette.withNeutrals)
-        // Legacy camera is normalized into fine world units.
-        assertEquals(1942.8265f * 4.1994753f, drawing.zoom, 0.01f)
-        assertEquals(2, drawing.version)
+        assertEquals(-1f, drawing.zoom, 0.01f)
+        assertEquals(3, drawing.version)
+        assertEquals(1, drawing.ink.mirror)
+        assertEquals(5, drawing.ink.strokes.size)
+        val firstStroke = drawing.ink.strokes.first()
+        assertEquals(8, firstStroke.points.size)
+        assertEquals(1.8f, firstStroke.thickness, 0.001f)
+        assertEquals(-14729930, firstStroke.color)
     }
 
     @Test
@@ -44,6 +49,16 @@ class GmmCodecTest {
             assertEquals(a.shapeType, b.shapeType)
             assertEquals(a.segmentFlag, b.segmentFlag)
             assertEquals(a.color, b.color)
+            assertEquals(a.points.size, b.points.size)
+            a.points.zip(b.points).forEach { (x, y) -> assertEquals(x, y, 0.001f) }
+        }
+        assertEquals(3, second.version)
+        assertEquals(first.ink.mirror, second.ink.mirror)
+        assertEquals(first.ink.strokes.size, second.ink.strokes.size)
+        first.ink.strokes.zip(second.ink.strokes).forEach { (a, b) ->
+            assertEquals(a.color, b.color)
+            assertEquals(a.thickness, b.thickness, 0.001f)
+            assertEquals(a.closed, b.closed)
             assertEquals(a.points.size, b.points.size)
             a.points.zip(b.points).forEach { (x, y) -> assertEquals(x, y, 0.001f) }
         }
@@ -81,6 +96,36 @@ class GmmCodecTest {
         assertEquals(8f, drawing.center[1], 0.001f)
         assertEquals(40f, drawing.zoom, 0.001f)
         assertEquals(1, drawing.shapes.size)
+        assertEquals(2, drawing.version)
+        assertTrue(drawing.ink.strokes.isEmpty())
+    }
+
+    @Test
+    fun decodesInkAndNormalizesInvalidValues() {
+        val json = """
+            {
+              "version": 3,
+              "ink": {
+                "mirror": 9,
+                "strokes": [
+                  {"points": [1, 2, 30, 40], "color": -1, "thickness": -3, "closed": true},
+                  {"points": [1, 2, 3]},
+                  {"points": [1, 2, 3, 4]},
+                  "not a stroke"
+                ]
+              },
+              "shapeArray": {"shapeArray": []}
+            }
+        """.trimIndent()
+        val drawing = GmmCodec.decode(json)
+        assertEquals(3, drawing.version)
+        assertEquals(3, drawing.ink.mirror)
+        assertEquals(2, drawing.ink.strokes.size)
+        assertEquals(5f, drawing.ink.strokes[0].thickness, 0.001f)
+        assertEquals(true, drawing.ink.strokes[0].closed)
+        val encoded = GmmCodec.decode(GmmCodec.encode(drawing))
+        assertEquals(2, encoded.ink.strokes.size)
+        assertEquals(3, encoded.ink.mirror)
     }
 
     @Test

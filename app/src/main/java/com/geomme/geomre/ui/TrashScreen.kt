@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
@@ -131,7 +130,7 @@ fun TrashScreen(
                         onClick = { emptyConfirm = true },
                         enabled = !items.isNullOrEmpty()
                     ) {
-                        Icon(Icons.Default.DeleteSweep, contentDescription = "Empty trash")
+                        Icon(Icons.Default.Delete, contentDescription = "Empty trash")
                     }
                 }
             )

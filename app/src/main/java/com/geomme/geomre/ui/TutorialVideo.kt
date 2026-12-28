@@ -49,11 +49,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 /**
  * Compose tutorial player.
  *
- * The legacy implementation used VideoView, which is backed by a SurfaceView.
+ * The player uses TextureView rather than a SurfaceView-backed video widget.
  * A SurfaceView cannot be composited inside the clipped/graphics-layer hierarchy
- * that Compose creates for rounded cards, so the decoder ran but the frame stayed
- * black. TextureView draws into the ordinary view hierarchy and works inside
- * Compose clipping, rounded corners and scrolling containers.
+ * Compose creates for rounded cards; TextureView draws into the ordinary view
+ * hierarchy and works inside Compose clipping, rounded corners and scrolling
+ * containers.
  */
 @Composable
 fun TutorialVideo(

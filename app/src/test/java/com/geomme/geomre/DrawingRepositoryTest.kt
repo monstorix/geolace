@@ -33,41 +33,36 @@ class DrawingRepositoryTest {
     @Test
     fun sampleDrawingMatchesOriginalAsset() {
         val sample = SampleDrawing.load(context)
-        assertEquals(16, sample.shapes.size)
-        assertEquals(9, sample.shapes.count { it.shapeType == ShapeType.ARC })
-        assertEquals(6, sample.shapes.count { it.shapeType == ShapeType.POLYGON })
+        assertEquals(6, sample.shapes.size)
+        assertEquals(2, sample.shapes.count { it.shapeType == ShapeType.ARC })
+        assertEquals(3, sample.shapes.count { it.shapeType == ShapeType.POLYGON })
         assertEquals(1, sample.shapes.count { it.shapeType == ShapeType.CIRCLE })
-        assertEquals(-10453621, sample.bgColor)
+        assertEquals(-725018, sample.bgColor)
+        assertEquals(5, sample.ink.strokes.size)
+        assertEquals(1, sample.ink.mirror)
     }
 
     @Test
-    fun freshHomeDoesNotAutoSeedSampleDrawing() {
+    fun freshHomeIsEmpty() {
         val repository = DrawingRepository(context)
-        repository.removeLegacyAutoSeed()
         assertTrue(repository.list().isEmpty())
     }
 
     @Test
-    fun legacyAutoSeedIsRemovedOnlyWhenUntouched() {
+    fun sampleInkSurvivesSaveLoadAndExport() {
         val repository = DrawingRepository(context)
-        val untouched = repository.create("Chick tutorial", SampleDrawing.load(context))
-        assertEquals(16, repository.load(untouched.id)!!.shapes.size)
-        repository.removeLegacyAutoSeed()
-        assertTrue(repository.list().isEmpty())
-
-        // The migration runs once; a drawing created later is never auto-deleted.
-        val later = repository.create("Chick tutorial", SampleDrawing.load(context))
-        repository.removeLegacyAutoSeed()
-        assertEquals(listOf(later.id), repository.list().map { it.id })
-    }
-
-    @Test
-    fun editedLegacySampleIsKept() {
-        val repository = DrawingRepository(context)
-        val edited = SampleDrawing.load(context).copy(bgColor = 0xFF000000.toInt())
-        val meta = repository.create("Chick tutorial", edited)
-        repository.removeLegacyAutoSeed()
-        assertEquals(listOf(meta.id), repository.list().map { it.id })
+        val meta = repository.create(SampleDrawing.TITLE, SampleDrawing.load(context))
+        val stored = repository.load(meta.id)!!
+        assertEquals(5, stored.ink.strokes.size)
+        assertEquals(1, stored.ink.mirror)
+        assertEquals(3, stored.version)
+        val gmm = repository.gmmString(meta.id)!!
+        assertTrue(gmm.contains("\"ink\""))
+        assertEquals(5, GmmCodec.decode(gmm).ink.strokes.size)
+        val svg = repository.svgString(meta.id)!!
+        assertTrue(svg.contains("fill=\"none\""))
+        val png = repository.pngBytes(meta.id)!!
+        assertEquals(0x89.toByte(), png[0])
     }
 
     @Test

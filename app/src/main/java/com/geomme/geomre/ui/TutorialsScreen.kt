@@ -43,60 +43,62 @@ private data class Tutorial(
 
 private val tutorials = listOf(
     Tutorial(
-        "Draw a polygon",
-        "Connect 3 points or more. Lines can't intersect",
+        "Close a polygon",
+        "Tap at least three corners, then tap the first point again to close the shape. " +
+            "Crossing edges are refused.",
         R.raw.polygon,
         R.drawable.tutorial_polygon
     ),
     Tutorial(
-        "Draw a circle",
-        "Draw a line and click the second point again to create a circle. " +
-            "The first point will be the center of the circle",
+        "Draw a circle from its center",
+        "Place the center point, then a radius point. Tap the radius point again to " +
+            "turn the line into a circle.",
         R.raw.circle,
         R.drawable.tutorial_circle
     ),
     Tutorial(
-        "Zoom in & out",
-        "Use pinch to zoom to see more dots on the grid",
+        "Zoom with a pinch",
+        "Pinch the canvas to zoom. The dot grid refines as the view gets closer.",
         R.raw.zoom,
         R.drawable.tutorial_zoom
     ),
     Tutorial(
-        "Draw a segment",
-        "Draw a line and pull on one of the ends to create a segment",
+        "Sweep a circular segment",
+        "Tap two endpoints, then pull away from an endpoint to bow the chord into a " +
+            "circular segment.",
         R.raw.segment,
         R.drawable.tutorial_segment
     ),
     Tutorial(
-        "Undo last point",
-        "To remove the last point, click the previous point",
+        "Remove the last point",
+        "Tap the previous point to take back the most recent point in the shape.",
         R.raw.go_back,
         R.drawable.tutorial_go_back
     ),
     Tutorial(
-        "Edit line",
-        "Add a point in the same direction of the last line to change it's length",
+        "Extend a line",
+        "Add a point that continues the last edge to lengthen or shorten that edge.",
         R.raw.edit_line,
         R.drawable.tutorial_edit_line
     ),
     Tutorial(
-        "Close a polygon",
-        "You can also close a polygon by clicking the last point a second time. " +
-            "Lines can't intersect",
+        "Tap the last point to close",
+        "Tapping the most recent point a second time closes the polygon. " +
+            "Crossing edges are refused.",
         R.raw.last_point,
         R.drawable.tutorial_last_point
     ),
     Tutorial(
-        "Save to gallery",
-        "Long press on the background to enter camera mode. Click the camera button " +
-            "to take a screenshot. Click anywhere to exit camera mode",
+        "Capture from camera mode",
+        "Long-press empty canvas to hide the tools, then press the camera button. " +
+            "Tap the canvas to return to editing.",
         R.raw.capture_screen,
         R.drawable.tutorial_capture_screen
     ),
     Tutorial(
-        "Reorder Shape",
-        "Long press on a shape to enter reorder mode. Use the new toolbar to reorder " +
-            "the shape. Click the background to exit reorder mode",
+        "Change shape depth",
+        "Long-press a shape to select it. Move it forward, backward, to the front or " +
+            "to the back, then tap empty space to stop.",
         null,
         null
     )
@@ -136,12 +138,12 @@ fun TutorialsScreen(onBack: () -> Unit) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Learn the gestures",
+                        "Canvas gestures",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Short clips reproduced from the original Geomme app.",
+                        "Original clips of the GeommeRE canvas and its tools.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

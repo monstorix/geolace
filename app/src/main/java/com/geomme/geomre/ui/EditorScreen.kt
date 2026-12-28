@@ -22,6 +22,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -49,11 +51,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -91,6 +90,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -113,6 +114,7 @@ import com.geomme.geomre.data.DrawingRepository
 import com.geomme.geomre.geometry.Palettes
 import com.geomme.geomre.io.GallerySaver
 import com.geomme.geomre.model.PalettePrefs
+import com.geomme.geomre.render.InkRenderer
 import com.geomme.geomre.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -285,10 +287,10 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                 actions = {
                     if (!controller.cameraMode) {
                         IconButton(onClick = { controller.undo() }, enabled = controller.canUndo) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
+                            Icon(painterResource(R.drawable.ic_undo), contentDescription = "Undo")
                         }
                         IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
-                            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
+                            Icon(painterResource(R.drawable.ic_redo), contentDescription = "Redo")
                         }
                         IconButton(onClick = { showPalette = true }) {
                             Icon(
@@ -368,7 +370,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                         )
                     } else {
                         Icon(
-                            Icons.Default.PhotoCamera,
+                            painterResource(R.drawable.ic_camera),
                             contentDescription = "Take screenshot"
                         )
                     }
@@ -419,6 +421,9 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val previewArc = controller.previewArcOutline()
     val selectedIndex = controller.selectedIndex
     val cameraMode = controller.cameraMode
+    val ink = controller.ink
+    val inkDraft = controller.inkDraft
+    val tool = controller.tool
     val density = LocalDensity.current.density
 
     Box(
@@ -426,18 +431,74 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
             .background(Color(bgColor))
             .semantics { contentDescription = "Drawing canvas" }
             .onSizeChanged { controller.onViewportChanged(it.width, it.height, density) }
-            .pointerInput(controller.id) {
+            .pointerInput(controller.id, tool) {
                 detectTapGestures(
                     onTap = { controller.onTapScreen(it.x, it.y) },
                     onLongPress = { controller.onLongPressScreen(it.x, it.y) }
                 )
             }
-            .pointerInput(controller.id) {
-                detectTransformGestures { centroid, pan, zoom, _ ->
-                    controller.onTransform(centroid, pan, zoom)
+            .pointerInput(controller.id, tool) {
+                if (tool != Tool.INK) {
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        controller.onTransform(centroid, pan, zoom)
+                    }
                 }
             }
-            .pointerInput(controller.id) {
+            .pointerInput(controller.id, tool) {
+                if (tool != Tool.INK) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (controller.cameraMode) return@awaitEachGesture
+                    val slop = viewConfiguration.touchSlop
+                    var strokeStarted = false
+                    var transforming = false
+                    var transformed = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) break
+                        if (controller.cameraMode) {
+                            controller.cancelInkStroke()
+                            strokeStarted = false
+                            break
+                        }
+                        if (pressed.size >= 2 || transforming) {
+                            if (strokeStarted) {
+                                controller.cancelInkStroke()
+                                strokeStarted = false
+                            }
+                            transforming = true
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            if (zoomChange != 1f || panChange != Offset.Zero) transformed = true
+                            if (transformed) {
+                                val centroid = pressed.fold(Offset.Zero) { acc, change ->
+                                    acc + change.position
+                                } / pressed.size.toFloat()
+                                controller.onTransform(centroid, panChange, zoomChange)
+                            }
+                            event.changes.forEach { it.consume() }
+                        } else {
+                            val change = pressed.first()
+                            if (transforming) {
+                                change.consume()
+                            } else if (!strokeStarted) {
+                                if ((change.position - down.position).getDistance() > slop) {
+                                    controller.beginInkStroke(down.position.x, down.position.y)
+                                    strokeStarted = true
+                                    controller.appendInkStroke(change.position.x, change.position.y)
+                                    change.consume()
+                                }
+                            } else {
+                                controller.appendInkStroke(change.position.x, change.position.y)
+                                change.consume()
+                            }
+                        }
+                    }
+                    if (strokeStarted) controller.endInkStroke()
+                }
+            }
+            .pointerInput(controller.id, tool) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!controller.onArcDragStart(down.position.x, down.position.y)) {
@@ -500,6 +561,30 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     }
                                 }
                             }
+                        }
+                        ink.strokes.forEach { stroke ->
+                            val width = if (stroke.thickness.isFinite() && stroke.thickness > 0f) {
+                                stroke.thickness
+                            } else {
+                                5f
+                            }
+                            drawPath(
+                                InkRenderer.composePath(stroke, ink.mirror),
+                                Color(stroke.color),
+                                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                        }
+                        inkDraft?.let { stroke ->
+                            val width = if (stroke.thickness.isFinite() && stroke.thickness > 0f) {
+                                stroke.thickness
+                            } else {
+                                5f
+                            }
+                            drawPath(
+                                InkRenderer.composePath(stroke, ink.mirror),
+                                Color(stroke.color),
+                                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
                         }
                         if (!cameraMode) selectedIndex?.let { index ->
                             shapes.getOrNull(index)?.let { shape ->
@@ -577,6 +662,16 @@ private fun EditorControls(controller: EditorController) {
                 ToolToggle(
                     icon = {
                         Icon(
+                            painterResource(R.drawable.ic_ink),
+                            contentDescription = "Ink"
+                        )
+                    },
+                    selected = controller.tool == Tool.INK,
+                    onClick = { controller.chooseTool(Tool.INK) }
+                )
+                ToolToggle(
+                    icon = {
+                        Icon(
                             painterResource(R.drawable.ic_fill),
                             contentDescription = "Fill"
                         )
@@ -604,6 +699,40 @@ private fun EditorControls(controller: EditorController) {
                     selected = controller.tool == Tool.ERASE,
                     onClick = { controller.chooseTool(Tool.ERASE) }
                 )
+            }
+            if (controller.tool == Tool.INK) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(2, 4, 8).forEach { width ->
+                        FilterChip(
+                            selected = controller.inkWidthDp == width,
+                            onClick = { controller.chooseInkWidth(width) },
+                            label = { Text("${width}dp") }
+                        )
+                    }
+                    listOf(
+                        0 to "No mirror",
+                        1 to "Mirror X",
+                        2 to "Mirror Y",
+                        3 to "Both"
+                    ).forEach { (mirror, label) ->
+                        FilterChip(
+                            selected = controller.ink.mirror == mirror,
+                            onClick = { controller.chooseInkMirror(mirror) },
+                            label = { Text(label) }
+                        )
+                    }
+                    TextButton(
+                        onClick = { controller.clearInk() },
+                        enabled = controller.ink.strokes.isNotEmpty()
+                    ) { Text("Clear ink") }
+                }
             }
             val hasPending = controller.pendingPoints.isNotEmpty()
             val hasSelection = controller.selectedIndex != null

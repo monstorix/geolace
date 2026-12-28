@@ -13,9 +13,9 @@ class PalettesTest {
     @Test
     fun allGroupsContainUniqueColors() {
         val all = Palettes.groups.flatMap { it.toList() }
-        assertEquals(192, all.size)
+        assertEquals(104, all.size)
         assertEquals(all.size, all.toSet().size)
-        assertEquals(19, Palettes.groupNames.size)
+        assertEquals(13, Palettes.groupNames.size)
     }
 
     @Test
@@ -23,6 +23,7 @@ class PalettesTest {
         val colors = Palettes.filteredGroups(Palettes.defaultColorFilter.toList())
         assertTrue(colors.isNotEmpty())
         assertEquals(colors.size, colors.toSet().size)
+        assertEquals(56, colors.size)
     }
 
     @Test

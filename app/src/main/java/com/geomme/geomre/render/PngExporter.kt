@@ -3,13 +3,18 @@ package com.geomme.geomre.render
 import android.graphics.Bitmap
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.model.GeoShape
+import com.geomme.geomre.model.InkState
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 object PngExporter {
-    fun bytes(shapes: List<GeoShape>, bgColor: Int): ByteArray {
-        val bounds = GeoMath.bounds(shapes)
+    fun bytes(
+        shapes: List<GeoShape>,
+        bgColor: Int,
+        ink: InkState = InkState()
+    ): ByteArray {
+        val bounds = GeoMath.union(GeoMath.bounds(shapes), InkRenderer.bounds(ink))
         val width: Int
         val height: Int
         val cx: Float
@@ -32,11 +37,11 @@ object PngExporter {
             cy = fit.second
             halfHeight = fit.third
         }
-        val bitmap = ShapeRenderer.drawBitmap(shapes, bgColor, width, height, cx, cy, halfHeight)
+        val bitmap = ShapeRenderer.drawBitmap(shapes, bgColor, width, height, cx, cy, halfHeight, ink)
         return compress(bitmap)
     }
 
-    /** Renders exactly the passed viewport, used by the legacy 2x camera screenshot. */
+    /** Renders exactly the supplied viewport, used by the 2x camera capture. */
     fun viewportBytes(
         shapes: List<GeoShape>,
         bgColor: Int,
@@ -44,7 +49,8 @@ object PngExporter {
         height: Int,
         centerX: Float,
         centerY: Float,
-        halfHeight: Float
+        halfHeight: Float,
+        ink: InkState = InkState()
     ): ByteArray {
         val bitmap = ShapeRenderer.drawBitmap(
             shapes,
@@ -53,7 +59,8 @@ object PngExporter {
             height,
             centerX,
             centerY,
-            halfHeight
+            halfHeight,
+            ink
         )
         return compress(bitmap)
     }

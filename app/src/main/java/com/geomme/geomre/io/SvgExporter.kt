@@ -2,20 +2,24 @@ package com.geomme.geomre.io
 
 import com.geomme.geomre.geometry.GeoMath
 import com.geomme.geomre.model.GeoShape
+import com.geomme.geomre.model.InkState
 import com.geomme.geomre.model.ShapeType
+import com.geomme.geomre.render.InkRenderer
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Writes the drawing as an SVG. Arcs are emitted as chord-bounded circular segments,
- * matching both Geomme's on-screen OpenGL triangle fans and its original SVG exporter.
- */
+/** Writes the drawing as an SVG, including filled shapes and freehand ink strokes. */
 object SvgExporter {
-    fun export(shapes: List<GeoShape>, bgColor: Int): String {
+    fun export(
+        shapes: List<GeoShape>,
+        bgColor: Int,
+        ink: InkState = InkState()
+    ): String {
         val visible = shapes.filter { !it.deleted && it.points.size >= 2 }
-        val bounds = GeoMath.bounds(visible) ?: com.geomme.geomre.geometry.Bounds(-100f, -100f, 100f, 100f)
+        val bounds = GeoMath.union(GeoMath.bounds(visible), InkRenderer.bounds(ink))
+            ?: com.geomme.geomre.geometry.Bounds(-100f, -100f, 100f, 100f)
         val pad = max(max(bounds.width, bounds.height) * 0.08f, 1f)
         val vbW = bounds.width + 2f * pad
         val vbH = bounds.height + 2f * pad
@@ -26,7 +30,7 @@ object SvgExporter {
                 fmt(vbW) + " " + fmt(vbH) + "\" width=\"" + fmt(vbW) + "\" height=\"" +
                 fmt(vbH) + "\">\n"
         )
-        sb.append("  <title>Geomme drawing</title>\n")
+        sb.append("  <title>GeommeRE drawing</title>\n")
         sb.append("  <rect x=\"0\" y=\"0\" width=\"").append(fmt(vbW)).append("\" height=\"")
             .append(fmt(vbH)).append("\" fill=\"").append(hex(bgColor)).append("\"/>\n")
         sb.append("  <g transform=\"translate(").append(fmt(pad - bounds.minX)).append(",")
@@ -65,6 +69,26 @@ object SvgExporter {
                     sb.append("\" fill=\"").append(fill).append("\"/>\n")
                 }
             }
+        }
+        for (stroke in ink.strokes) {
+            if (stroke.points.size < 4 || stroke.points.size % 2 != 0) continue
+            val variants = InkRenderer.pointVariants(stroke, ink.mirror)
+            if (variants.isEmpty()) continue
+            val d = StringBuilder()
+            variants.forEach { pts ->
+                if (d.isNotEmpty()) d.append(' ')
+                d.append("M ").append(fmt(pts[0])).append(' ').append(fmt(pts[1]))
+                var i = 2
+                while (i + 1 < pts.size) {
+                    d.append(" L ").append(fmt(pts[i])).append(' ').append(fmt(pts[i + 1]))
+                    i += 2
+                }
+                if (stroke.closed) d.append(" Z")
+            }
+            val width = if (stroke.thickness.isFinite() && stroke.thickness > 0f) stroke.thickness else 5f
+            sb.append("    <path d=\"").append(d).append("\" fill=\"none\" stroke=\"")
+                .append(hex(stroke.color)).append("\" stroke-width=\"").append(fmt(width))
+                .append("\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n")
         }
         sb.append("  </g>\n</svg>\n")
         return sb.toString()

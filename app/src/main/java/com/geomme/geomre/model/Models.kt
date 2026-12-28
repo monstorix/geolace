@@ -33,12 +33,33 @@ data class PalettePrefs(
     val withNeutrals: Boolean = Palettes.DEFAULT_WITH_NEUTRALS
 )
 
+/** A freehand polyline. Points are interleaved x/y pairs in fine world units. */
+data class InkStroke(
+    val points: List<Float> = emptyList(),
+    val color: Int = DEFAULT_COLOR,
+    val thickness: Float = 5f,
+    val closed: Boolean = false
+)
+
+/** Freehand layer plus optional mirror copy axes. Bit 0 mirrors X, bit 1 mirrors Y. */
+data class InkState(
+    val strokes: List<InkStroke> = emptyList(),
+    val mirror: Int = 0
+) {
+    companion object {
+        const val MIRROR_NONE = 0
+        const val MIRROR_X = 1
+        const val MIRROR_Y = 2
+        const val MIRROR_XY = 3
+    }
+}
+
 /**
  * In-memory representation of a .gmm file.
  *
  * [center] and [zoom] are in the same coordinate space as shape points ("fine" world units).
- * Legacy files store a coarse camera; the codec normalises those values on read and always
- * writes scale=1 / maxZoom=100000 so that the geometry and camera remain self-consistent.
+ * Files are written in version 3, which keeps the version 2 shape/palette fields and adds an
+ * [ink] layer. Older files without ink decode with an empty layer.
  */
 data class DrawingFile(
     val shapes: List<GeoShape> = emptyList(),
@@ -51,7 +72,8 @@ data class DrawingFile(
     val maxZoom: Float = 100000f,
     val scale: Float = 1f,
     val surfaceChanged: Boolean = true,
-    val version: Int = 2
+    val version: Int = 3,
+    val ink: InkState = InkState()
 )
 
 fun interface ShapeFilter {

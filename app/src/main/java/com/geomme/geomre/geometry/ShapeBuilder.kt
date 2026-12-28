@@ -5,9 +5,9 @@ import com.geomme.geomre.model.ShapeType
 import kotlin.math.abs
 
 /**
- * Faithful port of the original Geomme shape builder (gl.objects.e).
+ * Tap-based shape builder for the editor's geometry tool.
  *
- * The legacy editor has one drawing mode: every tap appends a point to the current
+ * In geometry mode every tap appends a point to the current
  * outline. Tapping the previous point removes it, tapping the point two positions back
  * removes the last two points, collinear points are folded and self-intersections are
  * rejected. A closed outline becomes either a circle (two stored points: centre and a
