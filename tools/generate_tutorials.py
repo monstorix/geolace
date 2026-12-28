@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render original GeommeRE tutorial clips and poster frames.
+"""Render original Geolace tutorial clips and poster frames.
 
 Every control point, handle and cursor in these clips sits on the same dotted
 lattice the app draws: the grid is anchored at the screen centre with a 48px

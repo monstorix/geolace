@@ -38,4 +38,14 @@ class PalettesTest {
             }
         }
     }
+
+    @Test
+    fun tonalScaleProducesDistinctFinalColors() {
+        for (hue in 0..360 step 30) {
+            val scale = Palettes.tonalScale(hue.toFloat(), 0.8f)
+            assertEquals(8, scale.size)
+            assertEquals(scale.size, scale.toSet().size)
+        }
+        assertEquals(2, Palettes.tonalScale(20f, 0.5f, steps = 1).size)
+    }
 }

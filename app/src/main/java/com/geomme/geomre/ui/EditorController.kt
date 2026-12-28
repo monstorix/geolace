@@ -80,6 +80,8 @@ class EditorController(
         private set
     var color by mutableStateOf(DEFAULT_COLOR)
         private set
+    var recentColors by mutableStateOf<List<Int>>(emptyList())
+        private set
     var palette by mutableStateOf(PalettePrefs())
         private set
     var colorFilter by mutableStateOf(Palettes.defaultColorFilter.toList())
@@ -137,6 +139,7 @@ class EditorController(
             shapes = file.shapes.filter { !it.deleted }
             bgColor = file.bgColor
             color = file.color
+            recentColors = listOf(file.color)
             palette = file.palette
             colorFilter = file.colorFilter
             centerX = file.center.getOrNull(0) ?: 0f
@@ -193,6 +196,7 @@ class EditorController(
 
     fun chooseColor(newColor: Int) {
         color = newColor
+        recentColors = (listOf(newColor) + recentColors.filter { it != newColor }).take(8)
         scheduleSave()
     }
 

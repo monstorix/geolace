@@ -1,7 +1,7 @@
 package com.geomme.geomre.geometry
 
 /**
- * GeommeRE's original colour library.
+ * Geolace's colour library.
  *
  * Twelve hue families are generated procedurally from hand-picked hue anchors so the
  * palette stays compact in source while still offering light-to-deep shades. A graphite
@@ -52,6 +52,21 @@ object Palettes {
     val wheelColors: IntArray = IntArray(families.size) { index ->
         val family = families[index]
         hsvToArgb(family.hue, (family.saturation * 0.88f).coerceIn(0f, 1f), (family.value * 0.92f).coerceIn(0.1f, 1f))
+    }
+
+    /**
+     * A light-to-deep tonal ramp for the custom colour picker. It keeps the
+     * chosen hue while varying saturation and brightness like a Material tonal
+     * palette, so every swatch in the result is an applicable final colour.
+     */
+    fun tonalScale(hue: Float, saturation: Float, steps: Int = 8): List<Int> {
+        val count = steps.coerceAtLeast(2)
+        return List(count) { index ->
+            val t = index / (count - 1f)
+            val sat = (saturation * (0.45f + 0.55f * t)).coerceIn(0f, 1f)
+            val value = (0.14f + 0.84f * t).coerceIn(0f, 1f)
+            hsvToArgb(hue, sat, value)
+        }
     }
 
     /** The hue families' shade ramps (the graphite ramp is excluded). */

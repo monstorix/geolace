@@ -51,6 +51,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -123,6 +124,7 @@ import com.geomme.geomre.model.InkSegmentType
 import com.geomme.geomre.model.ShapeType
 import com.geomme.geomre.render.InkRenderer
 import com.geomme.geomre.render.ShapeRenderer
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -303,7 +305,7 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
                         IconButton(onClick = { showPalette = true }) {
                             Icon(
                                 painterResource(R.drawable.ic_palette),
-                                contentDescription = stringResource(R.string.palette_colors)
+                                contentDescription = stringResource(R.string.cd_colors)
                             )
                         }
                         Box {
@@ -1055,13 +1057,23 @@ private fun ActionIconButton(
 @Composable
 private fun PaletteSheet(controller: EditorController) {
     var tab by remember { mutableStateOf(0) }
+    val groupNames = stringArrayResource(R.array.palette_group_names)
+    var familyIndex by remember {
+        val initial = Palettes.groups.indexOfFirst { it.contains(controller.color) }
+        mutableStateOf(initial.takeIf { it >= 0 } ?: 0)
+    }
+    var hsv by remember {
+        mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(controller.color, it) })
+    }
+    val currentHex = hexColor(controller.color)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
-        val schemeNames = stringArrayResource(R.array.palette_scheme_names)
-        val groupNames = stringArrayResource(R.array.palette_group_names)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1075,6 +1087,12 @@ private fun PaletteSheet(controller: EditorController) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Text(
+                currentHex,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(10.dp))
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -1083,187 +1101,157 @@ private fun PaletteSheet(controller: EditorController) {
                     .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
+        if (controller.recentColors.size > 1) {
+            Text(
+                stringResource(R.string.palette_recent),
+                style = MaterialTheme.typography.titleSmall
+            )
+            LazyRow(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(controller.recentColors) { _, color ->
+                    ColorSwatch(
+                        color = color,
+                        selected = controller.color == color,
+                        modifier = Modifier.size(38.dp)
+                    ) { controller.chooseColor(color) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.palette_scheme)) })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.palette_palette)) })
+            Tab(
+                selected = tab == 0,
+                onClick = { tab = 0 },
+                text = { Text(stringResource(R.string.palette_palette)) }
+            )
+            Tab(
+                selected = tab == 1,
+                onClick = {
+                    tab = 1
+                    hsv = FloatArray(3).also {
+                        android.graphics.Color.colorToHSV(controller.color, it)
+                    }
+                },
+                text = { Text(stringResource(R.string.palette_custom)) }
+            )
         }
         if (tab == 0) {
             Column(Modifier.padding(top = 10.dp)) {
-                Text(stringResource(R.string.palette_scheme), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.palette_standard),
+                    style = MaterialTheme.typography.titleSmall
+                )
                 LazyRow(
                     modifier = Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    itemsIndexed(schemeNames) { index, name ->
+                    itemsIndexed(groupNames) { index, name ->
                         FilterChip(
-                            selected = controller.palette.scheme == index,
-                            onClick = {
-                                controller.choosePalette(controller.palette.copy(scheme = index))
-                            },
+                            selected = familyIndex == index,
+                            onClick = { familyIndex = index },
                             label = { Text(name) }
                         )
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.palette_base_hue), style = MaterialTheme.typography.titleSmall)
-                LazyRow(
-                    modifier = Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(Palettes.wheelColors.toList()) { index, color ->
-                        val selected = controller.palette.hue == index
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color(color))
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant
-                                    },
-                                    shape = CircleShape
-                                )
-                                .clickable {
-                                    controller.choosePalette(controller.palette.copy(hue = index))
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (selected) {
-                                Icon(
-                                    painterResource(R.drawable.ic_check),
-                                    contentDescription = stringResource(R.string.palette_selected_hue),
-                                    tint = if (Color(color).luminance() > 0.5f) {
-                                        Color.Black
-                                    } else {
-                                        Color.White
-                                    },
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                FilterChip(
-                    selected = controller.palette.withNeutrals,
-                    onClick = {
-                        controller.choosePalette(
-                            controller.palette.copy(withNeutrals = !controller.palette.withNeutrals)
-                        )
-                    },
-                    label = { Text(stringResource(R.string.palette_include_neutrals)) }
+                Text(
+                    stringResource(R.string.palette_shades),
+                    style = MaterialTheme.typography.titleSmall
                 )
-                Spacer(Modifier.height(12.dp))
-                val colors = Palettes.shadeColors(
-                    controller.palette.scheme,
-                    controller.palette.hue,
-                    controller.palette.withNeutrals
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.palette_colors), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Text(
-                        colors.size.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(6),
-                    modifier = Modifier.fillMaxWidth().height(216.dp),
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier.fillMaxWidth().height(252.dp),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(colors, key = { it }) { color ->
-                        ColorSwatch(color, selected = controller.color == color) {
-                            controller.chooseColor(color)
-                        }
+                    items(Palettes.groups[familyIndex].toList(), key = { it }) { color ->
+                        ColorSwatch(
+                            color = color,
+                            selected = controller.color == color,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { controller.chooseColor(color) }
                     }
                 }
             }
         } else {
             Column(Modifier.padding(top = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Color(controller.color))
+                            .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.palette_color_groups), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            stringResource(R.string.palette_color_groups_count, controller.colorFilter.count { it }, Palettes.groupNames.size),
-                            style = MaterialTheme.typography.labelSmall,
+                            stringResource(R.string.palette_custom_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            currentHex,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    TextButton(
-                        onClick = {
-                            controller.applyColorFilter(List(Palettes.groupNames.size) { true })
-                        }
-                    ) { Text(stringResource(R.string.action_all)) }
-                    TextButton(
-                        onClick = {
-                            controller.applyColorFilter(List(Palettes.groupNames.size) { false })
-                        }
-                    ) { Text(stringResource(R.string.action_none)) }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.palette_custom_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                ColorSlider(
+                    label = stringResource(R.string.palette_hue),
+                    value = hsv[0],
+                    valueRange = 0f..360f,
+                    valueText = "${hsv[0].roundToInt()}°"
+                ) { value ->
+                    hsv = floatArrayOf(value, hsv[1], hsv[2])
+                    controller.chooseColor(android.graphics.Color.HSVToColor(hsv))
+                }
+                ColorSlider(
+                    label = stringResource(R.string.palette_saturation),
+                    value = hsv[1],
+                    valueRange = 0f..1f,
+                    valueText = "${(hsv[1] * 100).roundToInt()}%"
+                ) { value ->
+                    hsv = floatArrayOf(hsv[0], value, hsv[2])
+                    controller.chooseColor(android.graphics.Color.HSVToColor(hsv))
+                }
+                ColorSlider(
+                    label = stringResource(R.string.palette_brightness),
+                    value = hsv[2],
+                    valueRange = 0f..1f,
+                    valueText = "${(hsv[2] * 100).roundToInt()}%"
+                ) { value ->
+                    hsv = floatArrayOf(hsv[0], hsv[1], value)
+                    controller.chooseColor(android.graphics.Color.HSVToColor(hsv))
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.palette_tones),
+                    style = MaterialTheme.typography.titleSmall
+                )
                 LazyRow(
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    itemsIndexed(groupNames) { index, name ->
-                        FilterChip(
-                            selected = controller.colorFilter.getOrElse(index) { false },
-                            onClick = {
-                                val filter = controller.colorFilter.toMutableList()
-                                if (index in filter.indices) {
-                                    filter[index] = !filter[index]
-                                }
-                                controller.applyColorFilter(filter)
-                            },
-                            label = { Text(name) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                val filtered = Palettes.filteredGroups(controller.colorFilter)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.palette_colors), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Text(
-                        filtered.size.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (filtered.isEmpty()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().height(180.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_palette),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            stringResource(R.string.palette_all_hidden),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(48.dp),
-                        modifier = Modifier.fillMaxWidth().height(240.dp),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filtered, key = { it }) { color ->
-                            ColorSwatch(color, selected = controller.color == color) {
-                                controller.chooseColor(color)
+                    itemsIndexed(Palettes.tonalScale(hsv[0], hsv[1])) { _, color ->
+                        ColorSwatch(
+                            color = color,
+                            selected = controller.color == color,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            controller.chooseColor(color)
+                            hsv = FloatArray(3).also {
+                                android.graphics.Color.colorToHSV(color, it)
                             }
                         }
                     }
@@ -1274,12 +1262,47 @@ private fun PaletteSheet(controller: EditorController) {
 }
 
 @Composable
-private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
+private fun ColorSlider(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    onValueChange: (Float) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.width(66.dp)
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            valueText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(42.dp)
+        )
+    }
+}
+
+@Composable
+private fun ColorSwatch(
+    color: Int,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val swatch = Color(color)
+    val shape = RoundedCornerShape(14.dp)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(swatch)
             .border(
                 width = if (selected) 3.dp else 1.dp,
@@ -1288,8 +1311,9 @@ private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
                 } else {
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                 },
-                shape = RoundedCornerShape(10.dp)
+                shape = shape
             )
+            .semantics { contentDescription = hexColor(color) }
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -1303,6 +1327,8 @@ private fun ColorSwatch(color: Int, selected: Boolean, onClick: () -> Unit) {
         }
     }
 }
+
+private fun hexColor(argb: Int): String = String.format(Locale.US, "#%06X", argb and 0xFFFFFF)
 
 private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, @StringRes successRes: Int) {
     val ok = withContext(Dispatchers.IO) {

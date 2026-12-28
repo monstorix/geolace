@@ -12,8 +12,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Saves a PNG into the public Pictures/Geomme gallery folder. */
+/** Saves a PNG into the public Pictures/Geolace gallery folder. */
 object GallerySaver {
+    private const val FOLDER = "Geolace"
+
     fun save(context: Context, png: ByteArray, timestamp: Long = System.currentTimeMillis()): Uri {
         val name = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date(timestamp)) + ".png"
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -30,7 +32,7 @@ object GallerySaver {
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             put(
                 MediaStore.Images.Media.RELATIVE_PATH,
-                "${Environment.DIRECTORY_PICTURES}/Geomme"
+                "${Environment.DIRECTORY_PICTURES}/$FOLDER"
             )
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
@@ -51,9 +53,9 @@ object GallerySaver {
     private fun saveToPublicDirectory(context: Context, name: String, png: ByteArray): Uri {
         val dir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-            "Geomme"
+            FOLDER
         )
-        if (!dir.exists() && !dir.mkdirs()) error("Could not create Pictures/Geomme")
+        if (!dir.exists() && !dir.mkdirs()) error("Could not create Pictures/$FOLDER")
         val base = name.removeSuffix(".png")
         var file = File(dir, name)
         var suffix = 1

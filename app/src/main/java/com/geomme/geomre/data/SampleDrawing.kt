@@ -8,7 +8,7 @@ import com.geomme.geomre.model.DrawingFile
 /** The bundled original sample drawing, including its point-defined strokes. */
 object SampleDrawing {
     const val TITLE = "Lakeside study"
-    const val SUBTITLE = "An original GeommeRE sample"
+    const val SUBTITLE = "An original Geolace sample"
 
     fun text(context: Context): String =
         context.resources.openRawResource(R.raw.sample_meadow)

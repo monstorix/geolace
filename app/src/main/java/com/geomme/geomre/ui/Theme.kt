@@ -13,7 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * GeommeRE's own visual language: ink navy, warm paper, amber nodes and teal accents.
+ * Geolace's own visual language: ink navy, warm paper, amber nodes and teal accents.
  * Drawing colours are never themed — a drawing always paints its stored background and colours.
  */
 private val LightColors = lightColorScheme(

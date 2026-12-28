@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "GeommeRE"
+rootProject.name = "Geolace"
 include(":app")

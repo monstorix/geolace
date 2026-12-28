@@ -178,7 +178,7 @@ fun HomeScreen(
                     }
                     IconButton(onClick = openSample) {
                         Icon(
-                            painterResource(R.drawable.ic_brand),
+                            painterResource(R.drawable.ic_image),
                             contentDescription = stringResource(R.string.cd_sample_drawing)
                         )
                     }

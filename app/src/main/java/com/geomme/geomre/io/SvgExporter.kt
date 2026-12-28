@@ -31,7 +31,7 @@ object SvgExporter {
                 fmt(vbW) + " " + fmt(vbH) + "\" width=\"" + fmt(vbW) + "\" height=\"" +
                 fmt(vbH) + "\">\n"
         )
-        sb.append("  <title>GeommeRE drawing</title>\n")
+        sb.append("  <title>Geolace drawing</title>\n")
         sb.append("  <rect x=\"0\" y=\"0\" width=\"").append(fmt(vbW)).append("\" height=\"")
             .append(fmt(vbH)).append("\" fill=\"").append(hex(bgColor)).append("\"/>\n")
         sb.append("  <g transform=\"translate(").append(fmt(pad - bounds.minX)).append(",")

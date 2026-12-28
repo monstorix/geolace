@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GeommeRE</string>
+    <string name="app_name">Geolace</string>
 
     <!-- Common -->
     <string name="cd_back">Back</string>
@@ -17,40 +17,40 @@
     <string name="edited_at">Edited %1$s</string>
 
     <!-- Home -->
-    <string name="cd_trash">Trash</string>
-    <string name="cd_import">Import</string>
-    <string name="cd_tutorials">Tutorials</string>
-    <string name="cd_sample_drawing">Sample drawing</string>
-    <string name="cd_about">About</string>
+    <string name="cd_trash">Open trash</string>
+    <string name="cd_import">Import a drawing</string>
+    <string name="cd_tutorials">Open tutorials</string>
+    <string name="cd_sample_drawing">Open the sample drawing</string>
+    <string name="cd_about">About Geolace</string>
     <string name="new_drawing">New drawing</string>
     <string name="your_drawings">Your drawings</string>
-    <string name="empty_home_title">A blank canvas awaits</string>
-    <string name="empty_home_body">Create a drawing with the button below, or import an existing .gmm file.</string>
+    <string name="empty_home_title">A blank canvas, whenever you\'re ready</string>
+    <string name="empty_home_body">Start a new drawing below, or open a .gmm file you already have.</string>
     <string name="import_drawing">Import drawing</string>
-    <string name="file_moved_to_trash">File moved to trash</string>
+    <string name="file_moved_to_trash">Moved to trash</string>
     <string name="rename_drawing">Rename drawing</string>
     <string name="move_to_trash">Move to trash</string>
     <string name="duplicate">Duplicate</string>
-    <string name="cd_more">More</string>
-    <string name="error_cannot_open_file">Cannot open file</string>
-    <string name="toast_could_not_import">Could not import drawing</string>
+    <string name="cd_more">Drawing options</string>
+    <string name="error_cannot_open_file">Can\'t open that file</string>
+    <string name="toast_could_not_import">That drawing couldn\'t be imported</string>
     <string name="share_chooser_title">Share %1$s</string>
 
     <!-- Editor -->
-    <string name="error_drawing_not_found">Drawing not found</string>
-    <string name="editor_go_back">Go back</string>
-    <string name="saved_drawing">Saved drawing</string>
-    <string name="saved_svg">Saved SVG</string>
-    <string name="saved_png">Saved PNG</string>
-    <string name="could_not_capture">Could not capture drawing</string>
-    <string name="screenshot_saved">Screenshot saved to gallery</string>
-    <string name="could_not_save_screenshot">Could not save screenshot</string>
-    <string name="storage_permission_required">Storage permission is required</string>
-    <string name="could_not_export">Could not export drawing</string>
+    <string name="error_drawing_not_found">That drawing is no longer available</string>
+    <string name="editor_go_back">Back</string>
+    <string name="saved_drawing">Drawing saved</string>
+    <string name="saved_svg">SVG saved</string>
+    <string name="saved_png">PNG saved</string>
+    <string name="could_not_capture">Couldn\'t capture the drawing</string>
+    <string name="screenshot_saved">Saved to your gallery</string>
+    <string name="could_not_save_screenshot">Couldn\'t save the screenshot</string>
+    <string name="storage_permission_required">Storage permission is needed to save captures</string>
+    <string name="could_not_export">Couldn\'t export the drawing</string>
     <string name="sharing_failed">Sharing failed</string>
-    <string name="cd_colors">Colors</string>
+    <string name="cd_colors">Open colors</string>
     <string name="cd_export_or_share">Export or share</string>
-    <string name="cd_take_screenshot">Take screenshot</string>
+    <string name="cd_take_screenshot">Take a screenshot</string>
     <string name="menu_save_copy">Save a copy (.gmm)</string>
     <string name="menu_export_svg">Export SVG</string>
     <string name="menu_export_png">Export PNG</string>
@@ -65,18 +65,18 @@
     <string name="tool_fill">Fill</string>
     <string name="tool_pick">Pick</string>
     <string name="tool_erase">Erase</string>
-    <string name="stroke_thickness">Stroke %1$d</string>
+    <string name="stroke_thickness">Width %1$d</string>
     <string name="thickness_title">Line width</string>
-    <string name="thickness_hint">Step by 1 or 5, or drag the slider for any width from 1 to 100.</string>
+    <string name="thickness_hint">Use −1 / −5 and +1 / +5 for quick steps, or drag the slider to any width from 1 to 100.</string>
     <string name="thickness_decrease_five">Decrease width by 5</string>
     <string name="thickness_decrease_one">Decrease width by 1</string>
     <string name="thickness_increase_one">Increase width by 1</string>
     <string name="thickness_increase_five">Increase width by 5</string>
     <string name="ink_line">Line</string>
     <string name="ink_arc">Arc</string>
-    <string name="ink_arc_reverse">Arc reverse</string>
-    <string name="ink_arc_full">Arc full</string>
-    <string name="ink_full_reverse">Full reverse</string>
+    <string name="ink_arc_reverse">Reverse arc</string>
+    <string name="ink_arc_full">Full arc</string>
+    <string name="ink_full_reverse">Reverse full arc</string>
     <string name="ink_curve">Curve</string>
     <string name="ink_close">Close</string>
     <string name="mirror_none">No mirror</string>
@@ -91,30 +91,21 @@
     <string name="action_to_front">To front</string>
     <string name="palette_colors">Colors</string>
     <string name="palette_current_color">Current color</string>
-    <string name="palette_scheme">Scheme</string>
     <string name="palette_palette">Palette</string>
-    <string name="palette_base_hue">Base hue</string>
-    <string name="palette_selected_hue">Selected hue</string>
-    <string name="palette_include_neutrals">Include neutrals</string>
-    <string name="palette_color_groups">Color groups</string>
-    <string name="palette_color_groups_count">%1$d of %2$d groups</string>
-    <string name="action_all">All</string>
-    <string name="action_none">None</string>
-    <string name="palette_all_hidden">All color groups are hidden</string>
+    <string name="palette_custom">Custom</string>
+    <string name="palette_recent">Recently used</string>
+    <string name="palette_standard">Standard palette</string>
+    <string name="palette_shades">Tones</string>
+    <string name="palette_custom_title">Custom color</string>
+    <string name="palette_custom_hint">Fine-tune hue, saturation and brightness. The scale below gives you ready-to-use colors at a glance.</string>
+    <string name="palette_hue">Hue</string>
+    <string name="palette_saturation">Saturation</string>
+    <string name="palette_brightness">Brightness</string>
+    <string name="palette_tones">Tonal scale</string>
     <string name="palette_selected_color">Selected color</string>
-    <string name="error_write_file">Could not write file</string>
+    <string name="error_write_file">Couldn\'t write the file</string>
     <string name="drawing_file_fallback">drawing</string>
 
-    <string-array name="palette_scheme_names">
-        <item>Open hues</item>
-        <item>Analogous</item>
-        <item>Monochrome</item>
-        <item>Complement</item>
-        <item>Split complement</item>
-        <item>Rectangle</item>
-        <item>Triad</item>
-        <item>Square</item>
-    </string-array>
     <string-array name="palette_group_names">
         <item>Coral</item>
         <item>Rose</item>
@@ -132,86 +123,87 @@
     </string-array>
 
     <!-- About -->
-    <string name="about_title">About GeommeRE</string>
+    <string name="about_title">About Geolace</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_intro">A geometric drawing studio for Android, built from scratch with Kotlin and Jetpack Compose.</string>
-    <string name="about_body">Compose drawings from circles, circular segments and polygons on a zoomable dot grid, or draw point-defined strokes from lines, arcs, beziers and closed paths on that same lattice. Documents use the GMM 5 container, a superset of earlier GMM files, and can be exported as SVG or PNG.</string>
-    <string name="about_feature_gmm">GMM 5 files: unified geometry, strokes and camera</string>
-    <string name="about_feature_ink">Lattice strokes with thickness and X/Y mirroring</string>
-    <string name="about_feature_palette">Procedural colour library and schemes</string>
-    <string name="about_feature_assets">Original icons, clips and sample drawing</string>
+    <string name="about_intro">An independent geometric drawing app, made from scratch and inspired by Geomme.</string>
+    <string name="about_body">Sketch with circles, arcs and polygons on a dot lattice that scales as you zoom. Adjust line width, mirror shapes across the center lines, and draw point-snapped strokes on the same grid. Your work lives in one .gmm file — export it as SVG or PNG, or capture it straight to your gallery.</string>
+    <string name="about_feature_gmm">Self-contained .gmm files for shapes, strokes and view</string>
+    <string name="about_feature_ink">Point-snapped strokes with fine width control and X/Y mirroring</string>
+    <string name="about_feature_palette">Readable standard palettes and flexible custom colors</string>
+    <string name="about_feature_assets">Original icons, tutorial clips and a sample drawing</string>
     <string name="about_more">More</string>
     <string name="about_licenses">Open source licenses</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_credits">Credits</string>
-    <string name="about_credits_body">Icons, launcher art, tutorial clips and the sample drawing are original GeommeRE assets. The point-defined stroke model was inspired by Dotgrid by Hundredrabbits (MIT).</string>
+    <string name="about_credits_body">Geolace is an independent, clean-room build. It started as an exploration of the original Geomme app, and the point-snapped stroke model was inspired by Dotgrid by Hundredrabbits (MIT). Icons, launcher art, tutorial clips and the sample drawing are original Geolace work.</string>
 
     <!-- Licenses and privacy -->
     <string name="licenses_title">Open source licenses</string>
-    <string name="licenses_intro">License details for the open source software used by GeommeRE.</string>
+    <string name="licenses_intro">License details for the open-source components that power Geolace.</string>
     <string name="license_apache">Apache License 2.0</string>
     <string name="license_mit">MIT License</string>
     <string name="license_line">%1$s · %2$d %3$s</string>
     <string name="privacy_title">Privacy Policy</string>
-    <string name="privacy_storage_title">Drawings stay on this device</string>
-    <string name="privacy_storage_body">GeommeRE stores drawings in its private app storage. Import, export and sharing only use the files you explicitly pick.</string>
+    <string name="privacy_storage_title">Drawings stay on your device</string>
+    <string name="privacy_storage_body">Geolace keeps drawings in its private app storage. Importing, exporting and sharing only touch the files you choose.</string>
     <string name="privacy_capture_title">Camera-mode captures</string>
-    <string name="privacy_capture_body">A capture from camera mode is written as a PNG under Pictures/Geomme on this device. No capture is uploaded anywhere.</string>
-    <string name="privacy_network_title">No analytics or network access</string>
-    <string name="privacy_network_body">GeommeRE contains no advertising, analytics, crash reporting or network features. Everything runs locally.</string>
+    <string name="privacy_capture_body">A camera-mode capture is saved as a PNG in Pictures/Geolace on this device. It is never uploaded.</string>
+    <string name="privacy_network_title">No tracking, no network access</string>
+    <string name="privacy_network_body">Geolace has no ads, analytics, crash reporting or network features. Everything works offline.</string>
     <string name="privacy_permissions_title">Permissions</string>
-    <string name="privacy_permissions_body">Storage access is requested only on Android 9 and older so camera-mode captures can be saved to the shared gallery. Newer versions use scoped media storage.</string>
+    <string name="privacy_permissions_body">Storage permission is only needed on Android 9 and earlier, so camera-mode captures can be saved to the shared gallery. Newer Android versions use scoped storage.</string>
 
     <!-- Tutorials -->
     <string name="tutorials_title">Tutorials</string>
-    <string name="tutorials_heading">Canvas gestures and lattice tools</string>
-    <string name="tutorials_subtitle">Ink strokes, mirrored geometry and precise width controls.</string>
+    <string name="tutorials_heading">Drawing on the lattice</string>
+    <string name="tutorials_subtitle">Short clips for strokes, mirrored shapes and exact line width.</string>
     <string name="tutorial_close_polygon_title">Close a polygon</string>
-    <string name="tutorial_close_polygon_body">Tap at least three corners, then tap the first point again to close the shape. Crossing edges are refused.</string>
+    <string name="tutorial_close_polygon_body">Tap at least three corners, then tap the first one again to close the shape. Crossing edges aren\'t allowed.</string>
     <string name="tutorial_circle_title">Draw a circle from its center</string>
-    <string name="tutorial_circle_body">Place the center point, then a radius point. Tap the radius point again to turn the line into a circle.</string>
+    <string name="tutorial_circle_body">Set the center, then a point for the radius. Tap that radius point again to turn the line into a circle.</string>
     <string name="tutorial_zoom_title">Zoom with a pinch</string>
-    <string name="tutorial_zoom_body">Pinch the canvas to zoom. The dot grid refines as the view gets closer.</string>
+    <string name="tutorial_zoom_body">Pinch to zoom. The dots get denser as you move closer.</string>
     <string name="tutorial_ink_title">Draw a lattice stroke</string>
-    <string name="tutorial_ink_body">Choose Ink, then Line, Arc or Curve. Tap lattice points, then press Finish to keep the stroke.</string>
-    <string name="tutorial_mirror_title">Mirror geometry while drawing</string>
-    <string name="tutorial_mirror_body">Turn on horizontal, vertical or both-axis mirroring in Draw. Each polygon, arc and circle is placed together with its mirrored twin across the origin axes.</string>
+    <string name="tutorial_ink_body">Pick a stroke type first — line, arc or curve. Tap lattice points, then press Finish to commit the stroke.</string>
+    <string name="tutorial_mirror_title">Mirror shapes while drawing</string>
+    <string name="tutorial_mirror_body">In Draw, turn on horizontal, vertical or both-axis mirroring. Every polygon, arc and circle is placed together with its twin across the center lines.</string>
     <string name="tutorial_thickness_title">Set an exact stroke width</string>
-    <string name="tutorial_thickness_body">Tap the width chip to open the slider. Step by 1 or 5, or choose any width from 1 to 100.</string>
+    <string name="tutorial_thickness_body">Tap the width button to open the slider. Step by 1 or 5, or set any width from 1 to 100.</string>
     <string name="tutorial_segment_title">Sweep a circular segment</string>
-    <string name="tutorial_segment_body">Tap two endpoints, then pull away from an endpoint to bow the chord into a circular segment.</string>
+    <string name="tutorial_segment_body">Tap both endpoints, then drag away from one of them to bow the chord into a circular segment.</string>
     <string name="tutorial_last_point_title">Remove the last point</string>
-    <string name="tutorial_last_point_body">Tap the previous point to take back the most recent point in the shape.</string>
+    <string name="tutorial_last_point_body">Tap the previous point to step back and remove the latest point.</string>
     <string name="tutorial_extend_line_title">Extend a line</string>
-    <string name="tutorial_extend_line_body">Add a point that continues the last edge to lengthen or shorten that edge.</string>
+    <string name="tutorial_extend_line_body">Add a point beyond the last one to extend the edge — or bring it back in to shorten it.</string>
     <string name="tutorial_tap_last_title">Tap the last point to close</string>
-    <string name="tutorial_tap_last_body">Tapping the most recent point a second time closes the polygon. Crossing edges are refused.</string>
+    <string name="tutorial_tap_last_body">Tapping the newest point again closes the polygon. Crossing edges aren\'t allowed.</string>
     <string name="tutorial_capture_title">Capture from camera mode</string>
-    <string name="tutorial_capture_body">Long-press empty canvas to hide the tools, then press the camera button. Tap the canvas to return to editing.</string>
+    <string name="tutorial_capture_body">Long-press empty canvas to hide the tools, then tap the camera button. Tap the canvas to go back to editing.</string>
     <string name="tutorial_depth_title">Change shape depth</string>
-    <string name="tutorial_depth_body">Long-press a shape to select it. Move it forward, backward, to the front or to the back, then tap empty space to stop.</string>
+    <string name="tutorial_depth_body">Long-press a shape to select it. Move it up, down, to the front or to the back, then tap empty canvas when you\'re done.</string>
     <string name="video_unavailable">Video unavailable</string>
     <string name="tutorial_play_desc">Play %1$s tutorial</string>
     <string name="tutorial_pause_desc">Pause %1$s tutorial</string>
 
     <!-- Sample -->
     <string name="sample_title">Lakeside study</string>
-    <string name="sample_subtitle">An original GeommeRE sample</string>
+    <string name="sample_subtitle">Original Geolace sample</string>
     <string name="cd_sample_canvas">Sample canvas</string>
-    <string name="sample_hint">Read-only sample  •  Pinch to zoom  •  Drag to pan</string>
+    <string name="sample_hint_title">Read-only sample</string>
+    <string name="sample_hint_body">Pinch to zoom · Drag to pan</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
     <string name="empty_trash">Empty trash</string>
     <string name="trash_empty_title">Trash is empty</string>
-    <string name="trash_empty_body">Drawings you move to the trash stay here until you delete them permanently.</string>
+    <string name="trash_empty_body">Anything you move here can be restored until you delete it for good.</string>
     <string name="trash_count_one">1 item in trash</string>
     <string name="trash_count_many">%1$d items in trash</string>
-    <string name="file_restored">File restored</string>
-    <string name="file_deleted">File deleted</string>
-    <string name="cant_open_from_trash">Can\'t open from trash</string>
+    <string name="file_restored">Restored</string>
+    <string name="file_deleted">Deleted</string>
+    <string name="cant_open_from_trash">Can\'t open this from trash</string>
     <string name="delete_drawing_title">Delete drawing?</string>
-    <string name="delete_drawing_body">\&quot;%1$s\&quot; will be permanently deleted. You can\'t undo this action.</string>
+    <string name="delete_drawing_body">\"%1$s\" will be permanently deleted. This can\'t be undone.</string>
     <string name="empty_trash_title">Empty trash?</string>
-    <string name="empty_trash_body">Are you sure you want to permanently delete all items in the trash? You can\'t undo this action.</string>
+    <string name="empty_trash_body">Permanently delete everything in the trash? This can\'t be undone.</string>
 </resources>

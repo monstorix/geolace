@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the original bundled GeommeRE sample drawing (GMM version 5).
+"""Generate the original bundled Geolace sample drawing (GMM version 5).
 
 A quiet geometric lakeside: layered mountain ranges, a wave-topped lake, a
 warm sun, two pale cloud arcs, a cream sail, mirrored navy birds, and an amber
@@ -97,7 +97,7 @@ shapes.append(
             segment("line", -42, -10, -16, -46, -42, -46),
             segment("close"),
         ],
-        stroke_style(0xFFFAF6EC, fill=True, thickness=5.0),
+        stroke_style(0xFFFAF6EC, fill=True, thickness=2.0),
         0xFFFAF6EC,
     )
 )
@@ -108,20 +108,29 @@ shapes.append(
             segment("bezier", 48, 48, 52, 58, 55, 52, 59, 58, 64, 48),
             segment("arc_r", 64, 48, 70, 50),
         ],
-        stroke_style(0xFF284B63, mirror=1, thickness=8.0),
+        stroke_style(0xFF284B63, mirror=1, thickness=3.5),
         0xFF284B63,
     )
 )
-# 3) Amber boat: hull, mast, and two reflection lines on the lake.
+# 3) Amber boat: hull and mast.
 shapes.append(
     stroke_shape(
         [
             segment("line", -64, -45, -55, -54, -29, -54, -20, -45),
             segment("line", -42, -8, -42, -46),
+        ],
+        stroke_style(0xFFE5A63A, mirror=0, thickness=4.0),
+        0xFFE5A63A,
+    )
+)
+# 4) Fine amber ripples on the lake, thinner than the boat.
+shapes.append(
+    stroke_shape(
+        [
             segment("line", -82, -65, -62, -68, -42, -65, -22, -68, -2, -65),
             segment("line", 5, -72, 25, -75, 45, -72, 65, -75, 85, -72),
         ],
-        stroke_style(0xFFE5A63A, mirror=0, thickness=8.0),
+        stroke_style(0xFFE5A63A, mirror=0, thickness=2.5),
         0xFFE5A63A,
     )
 )

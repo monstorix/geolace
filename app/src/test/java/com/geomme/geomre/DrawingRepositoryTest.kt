@@ -33,11 +33,11 @@ class DrawingRepositoryTest {
     @Test
     fun sampleDrawingMatchesOriginalAsset() {
         val sample = SampleDrawing.load(context)
-        assertEquals(9, sample.shapes.size)
+        assertEquals(10, sample.shapes.size)
         assertEquals(2, sample.shapes.count { it.shapeType == ShapeType.ARC })
         assertEquals(3, sample.shapes.count { it.shapeType == ShapeType.POLYGON })
         assertEquals(1, sample.shapes.count { it.shapeType == ShapeType.CIRCLE })
-        assertEquals(3, sample.shapes.count { it.shapeType == ShapeType.STROKE })
+        assertEquals(4, sample.shapes.count { it.shapeType == ShapeType.STROKE })
         assertEquals(-725018, sample.bgColor)
         assertEquals(5, sample.version)
         val strokes = sample.shapes.filter { it.shapeType == ShapeType.STROKE }
@@ -48,9 +48,14 @@ class DrawingRepositoryTest {
         val middlePath = strokes[1].stroke!!
         assertEquals(2, middlePath.segments.size)
         assertEquals(1, middlePath.style.mirrorStyle)
-        val topPath = strokes[2].stroke!!
-        assertEquals(4, topPath.segments.size)
-        assertEquals(0, topPath.style.mirrorStyle)
+        val boatPath = strokes[2].stroke!!
+        assertEquals(2, boatPath.segments.size)
+        assertEquals(4f, boatPath.style.thickness, 0.001f)
+        assertEquals(0, boatPath.style.mirrorStyle)
+        val ripplePath = strokes[3].stroke!!
+        assertEquals(2, ripplePath.segments.size)
+        assertEquals(2.5f, ripplePath.style.thickness, 0.001f)
+        assertEquals(0, ripplePath.style.mirrorStyle)
     }
 
     @Test
@@ -64,16 +69,17 @@ class DrawingRepositoryTest {
         val repository = DrawingRepository(context)
         val meta = repository.create(SampleDrawing.TITLE, SampleDrawing.load(context))
         val stored = repository.load(meta.id)!!
-        assertEquals(3, stored.shapes.count { it.shapeType == ShapeType.STROKE })
+        assertEquals(4, stored.shapes.count { it.shapeType == ShapeType.STROKE })
         val strokes = stored.shapes.filter { it.shapeType == ShapeType.STROKE }
-        assertEquals(4, strokes[2].stroke!!.segments.size)
+        assertEquals(2, strokes[2].stroke!!.segments.size)
+        assertEquals(2, strokes[3].stroke!!.segments.size)
         assertEquals(1, strokes[1].stroke!!.style.mirrorStyle)
         assertEquals(5, stored.version)
         val gmm = repository.gmmString(meta.id)!!
         assertTrue(gmm.contains("\"shapeType\":3"))
         assertTrue(gmm.contains("\"stroke\""))
         val decoded = GmmCodec.decode(gmm)
-        assertEquals(3, decoded.shapes.count { it.shapeType == ShapeType.STROKE })
+        assertEquals(4, decoded.shapes.count { it.shapeType == ShapeType.STROKE })
         assertEquals(2, decoded.shapes.filter { it.shapeType == ShapeType.STROKE }[0].stroke!!.segments.size)
         val svg = repository.svgString(meta.id)!!
         assertTrue(svg.contains("fill=\"none\""))

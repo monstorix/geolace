@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the original GeommeRE brand and UI icon assets.
+"""Generate the original Geolace brand and UI icon assets.
 
 The brand mark is an "orbit G": a nearly closed ivory ring with a warm amber
 bar.  It combines the geometry of a compass arc with the soft dot of a point,
@@ -105,7 +105,7 @@ def main():
     # Launcher foreground + monochrome, drawn inside the 66dp safe circle.
     (drawable / "ic_launcher_foreground.xml").write_text(
         vector(108, 108, 108, 108,
-               brand_paths("#FFF4F1E8", "#FFFFB547"), "GeommeRE orbit-G mark."),
+               brand_paths("#FFF4F1E8", "#FFFFB547"), "Geolace orbit-G mark."),
         encoding="utf-8")
     (drawable / "ic_launcher_monochrome.xml").write_text(
         vector(108, 108, 108, 108,
@@ -115,7 +115,7 @@ def main():
     # In-app brand mark (single tintable colour).
     (drawable / "ic_brand.xml").write_text(
         vector(24, 24, 108, 108, brand_paths("#FF000000", "#FF000000"),
-               "GeommeRE orbit-G brand mark."),
+               "Geolace orbit-G brand mark."),
         encoding="utf-8")
 
     # Adaptive icon definitions point at the gradient background.
@@ -159,7 +159,7 @@ def main():
         "ic_pause": "M8,5 L8,19 M16,5 L16,19",
     }
     for name, d in strokes.items():
-        icon(name, stroke_path(d), "Original GeommeRE UI icon.")
+        icon(name, stroke_path(d), "Original Geolace UI icon.")
 
     icon("ic_info", "\n".join([
         stroke_path("M12,3.5 A8.5,8.5 0 1 0 12,20.5 A8.5,8.5 0 1 0 12,3.5"),

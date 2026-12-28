@@ -11,10 +11,12 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.geomme.geomre.geometry.Palettes
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -65,18 +67,23 @@ class MainActivitySmokeTest {
     }
 
     @Test
-    fun paletteSheetFiltersGroupsWithoutDuplicates() {
+    fun paletteSheetShowsFinalColorsAndRecentPicks() {
         waitForText(s(R.string.empty_home_title))
         composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
         waitForDescription(s(R.string.cd_colors))
         composeRule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
-        waitForText(s(R.string.palette_scheme))
-        composeRule.onNodeWithText(s(R.string.palette_palette)).performClick()
-        waitForText(s(R.string.palette_color_groups))
-        composeRule.onNodeWithText(s(R.string.action_none)).performClick()
-        waitForText(s(R.string.palette_all_hidden))
-        composeRule.onNodeWithText(s(R.string.action_all)).performClick()
-        waitForText(s(R.string.palette_color_groups_count, 13, 13))
+        waitForText(s(R.string.palette_standard))
+        waitForText(s(R.string.palette_shades))
+        val firstFamily = composeRule.activity.resources
+            .getStringArray(R.array.palette_group_names)[0]
+        composeRule.onNodeWithText(firstFamily).performClick()
+        val color = Palettes.groups[0][0]
+        val hex = String.format(Locale.US, "#%06X", color and 0xFFFFFF)
+        composeRule.onNodeWithContentDescription(hex).performClick()
+        waitForText(s(R.string.palette_recent))
+        composeRule.onNodeWithText(s(R.string.palette_custom)).performClick()
+        waitForText(s(R.string.palette_custom_title))
+        composeRule.onNodeWithText(s(R.string.palette_hue)).assertExists()
     }
 
     @Test
