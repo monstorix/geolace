@@ -90,6 +90,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -509,6 +510,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
 
     Box(
         modifier = modifier
+            .clipToBounds()
             .background(Color(bgColor))
             .semantics { contentDescription = canvasDescription }
             .onSizeChanged { controller.onViewportChanged(it.width, it.height, density) }
