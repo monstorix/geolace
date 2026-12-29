@@ -107,7 +107,8 @@ object ShapeRenderer {
         height: Int,
         centerX: Float,
         centerY: Float,
-        halfHeight: Float
+        halfHeight: Float,
+        minimumStrokePx: Float = 0f
     ): Bitmap {
         val (w, h) = fittedSize(width, height)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -122,10 +123,15 @@ object ShapeRenderer {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
             style = Paint.Style.FILL
         }
+        val minimumStrokeWorld = if (
+            minimumStrokePx.isFinite() && minimumStrokePx > 0f && scale > 0f
+        ) minimumStrokePx / scale else 0f
         for (shape in shapes) {
             if (shape.deleted) continue
             if (shape.shapeType == ShapeType.STROKE) {
-                shape.stroke?.let { InkRenderer.drawAndroid(canvas, it) }
+                shape.stroke?.let {
+                    InkRenderer.drawAndroid(canvas, it, minimumStrokeWorld = minimumStrokeWorld)
+                }
                 continue
             }
             paint.color = shape.color

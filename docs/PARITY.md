@@ -21,11 +21,12 @@ implemented.
 | Fill shape or canvas background | Fill tool hits topmost shape else background | Done |
 | Colour pick | Pick tool reads hit shape colour else background | Done |
 | Erase shape | Delete tool deletes hit shape | Done |
-| Select/reorder shapes | Long-press selects topmost shape; to back/backward/forward/front and delete actions | Done |
-| Undo/redo | Snapshot stack covering geometry edits, point-defined stroke edits, colour/fill/background and reorder | Done |
+| Select/move/duplicate/reorder shapes | Long-press selects topmost shape; drag moves selected geometry or stroke with one undo entry; Duplicate offsets by one lattice step; to back/backward/forward/front and delete actions | Done (`EditorControllerTest`; added device test) |
+| Undo/redo | Snapshot stack covering geometry edits, point-defined stroke edits, moves, duplication, colour/fill/background and reorder | Done |
 | Unified lattice strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive lattice snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/fill/color and mirror 0–3; shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
 | Geometry mirror | Filled polygons, circles and arcs carry `mirrorStyle` 0–3; draw/export/hit-test/bounds include the reflected copy; arc sweep flips under a single-axis mirror; v5 codec round-trips the field with legacy default 0 | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, device gesture test) |
-| Precise stroke width | 1–100 range with ±1/±5 step buttons and slider in the width dialog; `InkRules.clampThickness` clamps persisted values | Done (device gesture test) |
+| Stroke caps, joins and fill | Butt/round/square caps, miter/round/bevel joins and closed-stroke fill controls; style persists in `.gmm` and renders in editor, PNG and SVG | Done (`SvgExporterTest`, `InkRendererTest`; added device test) |
+| Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device width dialog test) |
 | Adaptive canvas reference marks | Lattice dots, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
 | Pan and pinch zoom, no fling inertia | Compose transform gestures over a Y-up world camera | Partial |
 | Adaptive dot grid and snap | Grid spacing derived from camera height; tap snapping uses rounded grid; hidden in camera mode | Done |
@@ -88,10 +89,10 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **58 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **62 tests**:
   `GmmCodecTest` (8), `GeoMathTest` (9), `ShapeBuilderTest` (8),
-  `SvgExporterTest` (3), `InkRendererTest` (5), `InkRulesTest` (3), `PngExporterTest` (3), `DrawingRepositoryTest` (7),
-  `PalettesTest` (4), `CanvasContrastTest` (2), `MainActivitySmokeTest` (6).
+  `SvgExporterTest` (4), `InkRendererTest` (5), `InkRulesTest` (3), `PngExporterTest` (3), `DrawingRepositoryTest` (7),
+  `EditorControllerTest` (3), `PalettesTest` (4), `CanvasContrastTest` (2), `MainActivitySmokeTest` (6).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
   geometry and containment, unified stroke path rules/mirroring/bounds/hit testing,
@@ -99,10 +100,12 @@ implemented.
   validity, repository persistence/trash/export, palette uniqueness/filtering/
   schemes, and Compose smoke flows including home empty state, sample, palette
   filter, About/licence/privacy, Trash and long-press camera mode.
-- `./gradlew :app:connectedDebugAndroidTest` passes **6 device gesture tests**
-  on a connected 1440×3200 Android 17 device (polygon close, drag-created
-  semicircle, pinch zoom persistence, long-press reorder, geometry mirror twin,
-  width ±1/±5 dialog). Keep the screen awake
+- `./gradlew :app:connectedDebugAndroidTest` compiles **8 device gesture
+  tests** (polygon close, drag-created semicircle, pinch zoom persistence,
+  long-press reorder, geometry mirror twin, width ±1/±5 dialog, plus newly
+  added selected-shape drag/duplicate and ink cap/join/fill controls). The
+  first six passed on a connected 1440×3200 Android 17 device; the two new
+  tests await a hardware re-run. Keep the screen awake
   during the run; a screen timeout stops the activity and breaks the Compose
   test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show
@@ -119,6 +122,10 @@ implemented.
   palette tests run on the plain JVM as well as under Robolectric.
 - `material-icons-extended` was removed from the app dependencies; only core
   Material icon symbols are used.
+- The new width range, hairline preview floor, stroke cap/join/fill controls
+  and geometry/stroke drag/duplicate were verified by JVM unit tests and
+  compilation; the device gesture suite was not re-run after these changes
+  because the test device was disconnected.
 
 ## Not verified / known gaps
 

@@ -427,7 +427,7 @@ fun DrawingThumbnail(
                                             path,
                                             Color(style.color),
                                             style = Stroke(
-                                                width = InkRules.clampThickness(style.thickness),
+                                                width = InkRules.previewThickness(style.thickness, s),
                                                 cap = InkRenderer.composeCap(style.lineCap),
                                                 join = InkRenderer.composeJoin(style.lineJoin)
                                             )

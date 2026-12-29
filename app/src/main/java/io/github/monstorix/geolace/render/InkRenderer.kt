@@ -77,7 +77,7 @@ object InkRenderer {
         InkLineJoin.BEVEL -> Paint.Join.BEVEL
     }
 
-    fun drawAndroid(canvas: Canvas, path: InkPath) {
+    fun drawAndroid(canvas: Canvas, path: InkPath, minimumStrokeWorld: Float = 0f) {
         if (path.segments.isEmpty()) return
         val androidPath = androidPath(path)
         val style = path.style
@@ -91,7 +91,10 @@ object InkRenderer {
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.style = Paint.Style.STROKE
             color = style.color
-            strokeWidth = InkRules.clampThickness(style.thickness)
+            strokeWidth = maxOf(
+                InkRules.clampThickness(style.thickness),
+                if (minimumStrokeWorld.isFinite() && minimumStrokeWorld > 0f) minimumStrokeWorld else 0f
+            )
             strokeCap = androidCap(style.lineCap)
             strokeJoin = androidJoin(style.lineJoin)
         }

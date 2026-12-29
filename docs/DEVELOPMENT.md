@@ -35,16 +35,17 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **58 tests**:
+`./gradlew :app:testDebugUnitTest` runs **62 tests**:
 
 - JVM: `GmmCodecTest` (8), `GeoMathTest` (9), `ShapeBuilderTest` (8),
-  `SvgExporterTest` (3), `InkRendererTest` (5), `InkRulesTest` (3)
+  `SvgExporterTest` (4), `InkRendererTest` (5), `InkRulesTest` (3),
+  `EditorControllerTest` (3)
 - Robolectric/Compose: `PngExporterTest` (3), `DrawingRepositoryTest` (7),
   `PalettesTest` (4), `CanvasContrastTest` (2), `MainActivitySmokeTest` (6)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The six device
-gesture tests in
+resolve the same `CoroutineExceptionHandler` service provider. The eight
+device gesture tests in
 `app/src/androidTest/java/io/github/monstorix/geolace/EditorGestureTest.kt`
 run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity

@@ -11,15 +11,16 @@ PNG.
   circular-segment arcs from taps, with duplicate, collinear and
   self-intersection safeguards.
 - **Unified point-snapped strokes** — line, arc and bezier strokes on the
-  same grid; line width from 1 to 100 with step buttons and a slider; X, Y or
-  both-axis mirroring.
+  same grid; line width stored in drawing units and scales with zoom, with
+  ±1/±5 steps, an expanding logarithmic slider and a live pixel readout;
+  cap, join, fill and X/Y mirroring.
 - **Shape mirroring** — polygons, circles and arcs can be mirrored across the
   center lines together with their reflected copies.
 - **Color selection** — 104 colors across 13 families, with final shades
   shown directly; recent colors; custom hue, saturation and brightness
   sliders with a tonal scale.
-- **Editing** — fill, color pick, erase, long-press selection, depth reorder
-  and undo/redo.
+- **Editing** — fill, color pick, erase, long-press selection, drag to move,
+  duplicate, depth reorder and undo/redo for both geometry and strokes.
 - **Canvas navigation** — pan and pinch zoom, adaptive lattice spacing and
   reference marks that keep their contrast against the drawing surface.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,

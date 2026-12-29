@@ -5,6 +5,7 @@
     <string name="action_cancel">取消</string>
     <string name="action_rename">重命名</string>
     <string name="action_delete">删除</string>
+    <string name="action_duplicate">复制</string>
     <string name="action_restore">恢复</string>
     <string name="action_undo">撤销</string>
     <string name="action_close">关闭</string>
@@ -63,7 +64,8 @@
     <string name="tool_erase">橡皮擦</string>
     <string name="stroke_thickness">线宽 %1$d</string>
     <string name="thickness_title">线宽</string>
-    <string name="thickness_hint">使用 −1 / −5 与 +1 / +5 按档位调整，或拖动滑杆在 1–100 之间选择线宽。</string>
+    <string name="thickness_hint">可按 −1 / −5 或 +1 / +5 逐步调整，也可拖动滑杆在当前视图范围内选择线宽。线宽会随画布的缩放一起变化。</string>
+    <string name="thickness_pixels">当前显示：约 %1$.1f 像素</string>
     <string name="thickness_decrease_five">线宽减少 5</string>
     <string name="thickness_decrease_one">线宽减少 1</string>
     <string name="thickness_increase_one">线宽增加 1</string>
@@ -75,6 +77,15 @@
     <string name="ink_full_reverse">反向整弧</string>
     <string name="ink_curve">曲线</string>
     <string name="ink_close">闭合</string>
+    <string name="ink_cap_label">端点：%1$s</string>
+    <string name="ink_cap_butt">平头</string>
+    <string name="ink_cap_round">圆头</string>
+    <string name="ink_cap_square">方头</string>
+    <string name="ink_join_label">连接：%1$s</string>
+    <string name="ink_join_miter">尖角</string>
+    <string name="ink_join_round">圆角</string>
+    <string name="ink_join_bevel">斜角</string>
+    <string name="ink_fill">填充</string>
     <string name="mirror_none">无镜像</string>
     <string name="mirror_x">水平镜像</string>
     <string name="mirror_y">垂直镜像</string>
@@ -123,7 +134,7 @@
     <string name="about_intro">一款围绕点、圆弧与多边形构建的几何绘图应用。</string>
     <string name="about_body">画布基于会随缩放变化的点阵。点选位置即可绘制图形，可调整线宽、沿中心线镜像，或在同一网格上添加贴合点阵的笔画。作品保存在单个 .gmm 文件中，可导出为 SVG 或 PNG，也可保存为图片至相册。</string>
     <string name="about_feature_gmm">一个 .gmm 文件保存图形、笔画与画布视角</string>
-    <string name="about_feature_ink">贴合点阵的笔画，支持 1–100 线宽调节与 X/Y 镜像</string>
+    <string name="about_feature_ink">贴合点阵的笔画，线宽随画布缩放变化，支持 X/Y 镜像</string>
     <string name="about_feature_palette">内置 104 种颜色，并提供自定义色相与明暗色阶</string>
     <string name="about_feature_export">支持导出或分享为 .gmm、SVG、PNG，也可将作品保存至相册</string>
     <string name="about_more">更多</string>
@@ -161,7 +172,7 @@
     <string name="tutorial_mirror_title">绘制时镜像图形</string>
     <string name="tutorial_mirror_body">在“绘制”工具中开启水平、垂直或双向镜像后，每个多边形、圆弧和圆都会同时生成关于中心线的镜像副本。</string>
     <string name="tutorial_thickness_title">精确设置笔画线宽</string>
-    <string name="tutorial_thickness_body">点击线宽按钮打开滑杆。可按 1 或 5 调整，也可在 1–100 范围内直接选择。</string>
+    <string name="tutorial_thickness_body">点击线宽按钮打开滑杆。可按 1 或 5 调整，也可拖动滑杆；画布缩小时可选范围会随之扩大。</string>
     <string name="tutorial_segment_title">拉出弓形</string>
     <string name="tutorial_segment_body">先点选两个端点，再从其中一个端点向外拖动，使弦弯成弓形。</string>
     <string name="tutorial_last_point_title">移除最后一个顶点</string>

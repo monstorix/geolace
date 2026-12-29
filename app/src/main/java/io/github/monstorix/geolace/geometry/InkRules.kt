@@ -15,6 +15,9 @@ import kotlin.math.roundToInt
  */
 object InkRules {
     val BEZIER_VERTEX_COUNTS = setOf(3, 5, 7, 9)
+    const val MAX_INK_THICKNESS = 200_000f
+    const val MIN_THICKNESS_LIMIT = 100f
+    const val MIN_PREVIEW_STROKE_PX = 1.2f
 
     fun isValidSegment(segment: InkSegment): Boolean {
         val vertices = segment.vertices
@@ -71,7 +74,37 @@ object InkRules {
     }
 
     fun clampThickness(thickness: Float): Float =
-        if (thickness.isFinite() && thickness > 0f) thickness.coerceIn(1f, 100f) else DEFAULT_INK_THICKNESS
+        if (thickness.isFinite() && thickness > 0f) {
+            thickness.coerceIn(1f, MAX_INK_THICKNESS)
+        } else {
+            DEFAULT_INK_THICKNESS
+        }
+
+    /**
+     * Largest width worth exposing for a viewport. Wide strokes stay practical when
+     * zoomed far out, while a typical view still starts with the familiar 100 limit.
+     */
+    fun thicknessLimit(halfHeight: Float): Float {
+        val safeHalf = if (halfHeight.isFinite() && halfHeight > 0f) halfHeight else 100f
+        return maxOf(MIN_THICKNESS_LIMIT, 2f * safeHalf).coerceAtMost(MAX_INK_THICKNESS)
+    }
+
+    /**
+     * World-space stroke width used for on-screen previews. It is identical to the
+     * stored thickness except for very thin (or far-zoomed-out) strokes, which keep
+     * a minimum [minimumPx] so they do not vanish from the screen.
+     */
+    fun previewThickness(
+        thickness: Float,
+        pixelsPerWorld: Float,
+        minimumPx: Float = MIN_PREVIEW_STROKE_PX
+    ): Float {
+        val clamped = clampThickness(thickness)
+        if (!pixelsPerWorld.isFinite() || pixelsPerWorld <= 0f ||
+            !minimumPx.isFinite() || minimumPx <= 0f
+        ) return clamped
+        return maxOf(clamped, minimumPx / pixelsPerWorld)
+    }
 
     private fun isFinite(point: InkPoint): Boolean = point.x.isFinite() && point.y.isFinite()
 

@@ -262,4 +262,61 @@ class EditorGestureTest {
         }
         rule.waitForIdle()
     }
+
+    @Test
+    fun selectedGeometryCanBeDraggedAndDuplicated() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val step = spacingPx(size)
+        val density = rule.density.density
+        val dpHeight = size.height / density
+        val gridWorld = 2f.pow(floor(log2(192f * 100f / dpHeight)))
+        val a = c + Offset(-2 * step, -2 * step)
+        val b = c + Offset(2 * step, -2 * step)
+        val d = c + Offset(0f, 2 * step)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+        val original = waitForShape(id) { it.isNotEmpty() }.single()
+
+        val centroid = (a + b + d) / 3f
+        canvas().performTouchInput { longClick(centroid) }
+        waitForDescription(s(R.string.action_to_back))
+        canvas().performTouchInput {
+            swipe(start = centroid, end = centroid + Offset(2 * step, 2 * step), durationMillis = 400)
+        }
+        val moved = waitForShape(id) { shapes ->
+            val shape = shapes.singleOrNull() ?: return@waitForShape false
+            shape.points[0] > original.points[0] + gridWorld * 1.5f
+        }.single()
+        assertTrue(moved.points[0] > original.points[0] + gridWorld * 1.5f)
+        assertTrue(moved.points[1] > original.points[1] + gridWorld * 1.5f)
+
+        rule.onNodeWithContentDescription(s(R.string.action_duplicate)).performClick()
+        val duplicated = waitForShape(id) { it.size == 2 }
+        assertEquals(2, duplicated.size)
+        assertEquals(duplicated[0].points[0] + gridWorld, duplicated[1].points[0], 0.01f)
+        assertEquals(duplicated[0].points[1] + gridWorld, duplicated[1].points[1], 0.01f)
+    }
+
+    @Test
+    fun inkControlsExposeCapJoinAndFill() {
+        openNewDrawing()
+        rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
+        waitForText(s(R.string.stroke_thickness, 15))
+
+        rule.onNodeWithText(s(R.string.ink_cap_label, s(R.string.ink_cap_round))).performClick()
+        waitForText(s(R.string.ink_cap_label, s(R.string.ink_cap_square)))
+
+        rule.onNodeWithText(s(R.string.ink_join_label, s(R.string.ink_join_round))).performClick()
+        waitForText(s(R.string.ink_join_label, s(R.string.ink_join_bevel)))
+
+        rule.onNodeWithText(s(R.string.ink_fill)).performClick()
+        rule.waitForIdle()
+    }
 }

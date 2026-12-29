@@ -175,7 +175,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
                                         path,
                                         color,
                                         style = Stroke(
-                                            width = InkRules.clampThickness(style.thickness),
+                                            width = InkRules.previewThickness(style.thickness, s),
                                             cap = InkRenderer.composeCap(style.lineCap),
                                             join = InkRenderer.composeJoin(style.lineJoin)
                                         )

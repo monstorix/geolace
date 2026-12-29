@@ -3,6 +3,13 @@ package io.github.monstorix.geolace
 import io.github.monstorix.geolace.io.GmmCodec
 import io.github.monstorix.geolace.io.SvgExporter
 import io.github.monstorix.geolace.model.GeoShape
+import io.github.monstorix.geolace.model.InkLineCap
+import io.github.monstorix.geolace.model.InkLineJoin
+import io.github.monstorix.geolace.model.InkPath
+import io.github.monstorix.geolace.model.InkPoint
+import io.github.monstorix.geolace.model.InkSegment
+import io.github.monstorix.geolace.model.InkSegmentType
+import io.github.monstorix.geolace.model.InkStyle
 import io.github.monstorix.geolace.model.SegmentFlag
 import io.github.monstorix.geolace.model.ShapeType
 import org.junit.Assert.assertEquals
@@ -78,5 +85,35 @@ class SvgExporterTest {
         val svg = SvgExporter.export(listOf(polygon), 0xFFFFFFFF.toInt())
         assertEquals(2, svg.split("<polygon").size - 1)
         assertTrue(svg.contains("-2.0") || svg.contains("-2"))
+    }
+
+    @Test
+    fun exportsWideStrokeWithCapJoinAndFill() {
+        val style = InkStyle(
+            thickness = 500f,
+            lineCap = InkLineCap.SQUARE,
+            lineJoin = InkLineJoin.BEVEL,
+            color = 0xFF112233.toInt(),
+            fill = true
+        )
+        val stroke = InkPath(
+            segments = listOf(
+                InkSegment(
+                    InkSegmentType.LINE,
+                    listOf(InkPoint(0f, 0f), InkPoint(30f, 0f))
+                )
+            ),
+            style = style
+        )
+        val shape = GeoShape(
+            color = style.color,
+            shapeType = ShapeType.STROKE,
+            stroke = stroke
+        )
+        val svg = SvgExporter.export(listOf(shape), 0xFFFFFFFF.toInt())
+        assertTrue(svg.contains("stroke-width=\"500\""))
+        assertTrue(svg.contains("stroke-linecap=\"square\""))
+        assertTrue(svg.contains("stroke-linejoin=\"bevel\""))
+        assertTrue(svg.contains("fill=\"#112233\""))
     }
 }

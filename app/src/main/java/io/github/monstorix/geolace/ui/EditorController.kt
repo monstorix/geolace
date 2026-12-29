@@ -121,6 +121,10 @@ class EditorController(
     private var arcDragging = false
     private var arcDownX = 0f
     private var arcDownY = 0f
+    private var dragShapeIndex: Int? = null
+    private var dragLastWorldX = 0f
+    private var dragLastWorldY = 0f
+    private var dragUndoSaved = false
 
     init {
         scope.launch {
@@ -222,9 +226,21 @@ class EditorController(
         inkStyle = inkStyle.copy(thickness = InkRules.clampThickness(thickness))
     }
 
+    /** Largest width the current viewport exposes in the width picker. */
+    fun thicknessLimit(): Float = InkRules.thicknessLimit(halfHeight)
+
+    /** Width in actual screen pixels at the current zoom. */
+    fun thicknessPixels(thickness: Float): Float =
+        if (viewHeight > 0 && halfHeight > 0f) {
+            thickness * viewHeight / (2f * halfHeight)
+        } else 0f
+
     fun stepInkThickness(delta: Int) {
-        val current = inkStyle.thickness.roundToInt().coerceIn(1, 100)
-        chooseInkThickness((current + delta).coerceIn(1, 100).toFloat())
+        val limit = InkRules.MAX_INK_THICKNESS.roundToInt()
+        val current = inkStyle.thickness.roundToInt().coerceIn(1, limit)
+        val stepCeiling = if (delta > 0) inkStyle.thickness + delta else inkStyle.thickness
+        val ceiling = maxOf(thicknessLimit(), stepCeiling).roundToInt().coerceIn(1, limit)
+        chooseInkThickness((current + delta).coerceIn(1, ceiling).toFloat())
     }
 
     fun chooseInkMirror(mirrorStyle: Int) {
@@ -500,24 +516,107 @@ class EditorController(
         return Offset(sx, sy)
     }
 
+    private fun shapeContainsAt(shape: GeoShape, wx: Float, wy: Float, tolerance: Float): Boolean =
+        if (shape.shapeType == ShapeType.STROKE) {
+            shape.stroke?.let { StrokeMath.hitTest(it, wx, wy, tolerance) } ?: false
+        } else {
+            GeoMath.shapeContains(shape, wx, wy)
+        }
+
     private fun findShapeAt(wx: Float, wy: Float): Int? {
         val upp = 2f * halfHeight / max(1, viewHeight)
         val tolerance = 12f * density * upp
         for (i in shapes.indices.reversed()) {
             val shape = shapes[i]
             if (shape.deleted) continue
-            val hit = if (shape.shapeType == ShapeType.STROKE) {
-                shape.stroke?.let { StrokeMath.hitTest(it, wx, wy, tolerance) } ?: false
-            } else {
-                GeoMath.shapeContains(shape, wx, wy)
-            }
-            if (hit) return i
+            if (shapeContainsAt(shape, wx, wy, tolerance)) return i
         }
         return null
     }
 
+    /**
+     * Starts dragging the selected object. Geometry and strokes share the same gesture:
+     * one undo entry is recorded for the entire drag.
+     */
+    fun beginSelectedDrag(x: Float, y: Float): Boolean {
+        if (cameraMode || tool != Tool.SELECT) return false
+        val index = selectedIndex ?: return false
+        val shape = shapes.getOrNull(index) ?: return false
+        val (wx, wy) = screenToWorld(x, y)
+        val upp = 2f * halfHeight / max(1, viewHeight)
+        val tolerance = 12f * density * upp
+        if (!shapeContainsAt(shape, wx, wy, tolerance)) return false
+        dragShapeIndex = index
+        dragLastWorldX = wx
+        dragLastWorldY = wy
+        dragUndoSaved = false
+        return true
+    }
+
+    fun onSelectedDragMove(x: Float, y: Float) {
+        val index = dragShapeIndex ?: return
+        if (cameraMode) {
+            endSelectedDrag()
+            return
+        }
+        if (index !in shapes.indices) {
+            endSelectedDrag()
+            return
+        }
+        val (wx, wy) = screenToWorld(x, y)
+        val dx = wx - dragLastWorldX
+        val dy = wy - dragLastWorldY
+        if (dx == 0f && dy == 0f) return
+        if (!dragUndoSaved) {
+            pushUndo()
+            dragUndoSaved = true
+        }
+        val moved = translateShape(shapes[index], dx, dy)
+        shapes = shapes.toMutableList().also { it[index] = moved }
+        dragLastWorldX = wx
+        dragLastWorldY = wy
+        scheduleSave()
+    }
+
+    fun endSelectedDrag() {
+        dragShapeIndex = null
+        dragUndoSaved = false
+    }
+
+    /** Copies the selected object and selects the new copy. Works for geometry and strokes. */
+    fun duplicateSelected() {
+        val index = selectedIndex ?: return
+        val shape = shapes.getOrNull(index) ?: return
+        val offset = gridSpacing().coerceAtLeast(1f)
+        val copy = translateShape(shape, offset, offset)
+        pushUndo()
+        shapes = shapes + copy
+        selectedIndex = shapes.lastIndex
+        scheduleSave()
+    }
+
+    private fun translateShape(shape: GeoShape, dx: Float, dy: Float): GeoShape {
+        if (shape.shapeType != ShapeType.STROKE) {
+            val moved = shape.points.toMutableList()
+            var i = 0
+            while (i + 1 < moved.size) {
+                moved[i] += dx
+                moved[i + 1] += dy
+                i += 2
+            }
+            return shape.copy(points = moved)
+        }
+        val stroke = shape.stroke ?: return shape
+        val segments = stroke.segments.map { segment ->
+            segment.copy(
+                vertices = segment.vertices.map { InkPoint(it.x + dx, it.y + dy) }
+            )
+        }
+        return shape.copy(stroke = stroke.copy(segments = segments))
+    }
+
     fun onTransform(centroid: Offset, pan: Offset, zoom: Float) {
-        if (arcDragging) return
+        if (arcDragging || dragShapeIndex != null) return
         if (viewWidth <= 0 || viewHeight <= 0) return
         val aspect = viewWidth.toFloat() / viewHeight
         val oldHalf = halfHeight
@@ -571,6 +670,8 @@ class EditorController(
     }
 
     private fun applySnapshot(snapshot: EditorSnapshot) {
+        dragShapeIndex = null
+        dragUndoSaved = false
         shapes = snapshot.shapes
         bgColor = snapshot.bgColor
         selectedIndex = snapshot.selectedIndex?.takeIf { it in shapes.indices }

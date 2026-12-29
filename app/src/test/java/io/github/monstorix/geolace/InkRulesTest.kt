@@ -103,7 +103,14 @@ class InkRulesTest {
         assertEquals(InkPoint(-15f, -30f), InkRules.mirrorPoint(InkPoint(15f, 30f), 3))
         assertEquals(15f, InkRules.clampThickness(-3f), 0.001f)
         assertEquals(15f, InkRules.clampThickness(0f), 0.001f)
-        assertEquals(100f, InkRules.clampThickness(200f), 0.001f)
+        assertEquals(200f, InkRules.clampThickness(200f), 0.001f)
+        assertEquals(InkRules.MAX_INK_THICKNESS, InkRules.clampThickness(1_000_000f), 0.001f)
+        assertEquals(100f, InkRules.thicknessLimit(20f), 0.001f)
+        assertEquals(200f, InkRules.thicknessLimit(100f), 0.001f)
+        assertEquals(400f, InkRules.thicknessLimit(200f), 0.001f)
+        assertEquals(2f, InkRules.previewThickness(2f, 1f), 0.001f)
+        assertEquals(12f, InkRules.previewThickness(2f, 0.1f), 0.001f)
+        assertEquals(2f, InkRules.previewThickness(2f, 0f), 0.001f)
         assertTrue(InkRules.samePoint(InkPoint(1f, 2f), InkPoint(1.0005f, 2f)))
     }
 }

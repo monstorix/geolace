@@ -52,7 +52,9 @@ Version 5 is a JSON object with the earlier v2 fields:
   arcs and bezier segments take two or more vertices (`bezier` takes 3, 5, 7
   or 9 vertices); `close` takes none. Arc radii are `|dx|,|dy|`; axis-aligned
   arcs become lines.
-- Each stroke has `thickness` (clamped 1–100), `lineCap` (`butt`/`round`/
+- Each stroke has `thickness` (clamped 1–200000 drawing units; the picker
+  exposes a viewport-aware range, previews use a 1.2 px hairline floor, and
+  exports keep the stored width), `lineCap` (`butt`/`round`/
   `square`), `lineJoin` (`miter`/`round`/`bevel`), `color`, `fill`, and
   `mirrorStyle` (0 none, 1 X, 2 Y, 3 both). Mirror styles draw the base path
   plus one reflected copy across the world origin axes, matching Dotgrid's

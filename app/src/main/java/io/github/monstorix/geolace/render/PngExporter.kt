@@ -47,7 +47,8 @@ object PngExporter {
         height: Int,
         centerX: Float,
         centerY: Float,
-        halfHeight: Float
+        halfHeight: Float,
+        minimumStrokePx: Float = 1.2f
     ): ByteArray {
         val bitmap = ShapeRenderer.drawBitmap(
             shapes,
@@ -56,7 +57,8 @@ object PngExporter {
             height,
             centerX,
             centerY,
-            halfHeight
+            halfHeight,
+            minimumStrokePx
         )
         return compress(bitmap)
     }

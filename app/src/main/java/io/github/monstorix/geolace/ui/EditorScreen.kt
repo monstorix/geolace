@@ -119,6 +119,8 @@ import io.github.monstorix.geolace.geometry.GeoMath
 import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.geometry.Palettes
 import io.github.monstorix.geolace.io.GallerySaver
+import io.github.monstorix.geolace.model.InkLineCap
+import io.github.monstorix.geolace.model.InkLineJoin
 import io.github.monstorix.geolace.model.PalettePrefs
 import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.ShapeType
@@ -129,7 +131,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.round
 import kotlin.math.roundToInt
 
@@ -472,10 +476,13 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                     controller.onTransform(centroid, pan, zoom)
                 }
             }
-            .pointerInput(controller.id, tool) {
+            .pointerInput(controller.id, tool, selectedIndex) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    if (!controller.onArcDragStart(down.position.x, down.position.y)) {
+                    val arcDrag = controller.onArcDragStart(down.position.x, down.position.y)
+                    val shapeDrag = !arcDrag &&
+                        controller.beginSelectedDrag(down.position.x, down.position.y)
+                    if (!arcDrag && !shapeDrag) {
                         return@awaitEachGesture
                     }
                     var dragging = false
@@ -490,10 +497,14 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         }
                         if (dragging) {
                             change.consume()
-                            controller.onArcDragMove(change.position.x, change.position.y)
+                            if (arcDrag) {
+                                controller.onArcDragMove(change.position.x, change.position.y)
+                            } else {
+                                controller.onSelectedDragMove(change.position.x, change.position.y)
+                            }
                         }
                     }
-                    controller.onArcDragEnd()
+                    if (arcDrag) controller.onArcDragEnd() else controller.endSelectedDrag()
                 }
             }
     ) {
@@ -536,7 +547,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     path,
                                     Color(style.color),
                                     style = Stroke(
-                                        width = InkRules.clampThickness(style.thickness),
+                                        width = InkRules.previewThickness(style.thickness, pxPerWorld),
                                         cap = InkRenderer.composeCap(style.lineCap),
                                         join = InkRenderer.composeJoin(style.lineJoin)
                                     )
@@ -844,6 +855,59 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             )
                         )
                     }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AssistChip(
+                            onClick = { controller.cycleInkLineCap() },
+                            label = { Text(stringResource(R.string.ink_cap_label, inkCapLabel(inkStyle.lineCap))) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_cap),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                        AssistChip(
+                            onClick = { controller.cycleInkLineJoin() },
+                            label = { Text(stringResource(R.string.ink_join_label, inkJoinLabel(inkStyle.lineJoin))) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_join),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                        FilterChip(
+                            selected = inkStyle.fill,
+                            onClick = { controller.toggleInkFill() },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_fill),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.ink_fill)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
                 }
             }
             if (controller.tool == Tool.DRAW) {
@@ -916,6 +980,11 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             onClick = { controller.bringToFront() }
                         )
                         ActionIconButton(
+                            iconRes = R.drawable.ic_duplicate,
+                            description = stringResource(R.string.action_duplicate),
+                            onClick = { controller.duplicateSelected() }
+                        )
+                        ActionIconButton(
                             iconRes = R.drawable.ic_delete,
                             description = stringResource(R.string.action_delete),
                             onClick = { controller.deleteSelected() }
@@ -928,6 +997,8 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
     if (showThicknessDialog) {
         ThicknessDialog(
             thickness = controller.activeInkStyle().thickness,
+            maxThickness = controller.thicknessLimit(),
+            pixelWidth = controller.thicknessPixels(controller.activeInkStyle().thickness),
             onThicknessChange = { controller.chooseInkThickness(it) },
             onThicknessStep = { controller.stepInkThickness(it) },
             onDismiss = { showThicknessDialog = false }
@@ -938,11 +1009,17 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
 @Composable
 private fun ThicknessDialog(
     thickness: Float,
+    maxThickness: Float,
+    pixelWidth: Float,
     onThicknessChange: (Float) -> Unit,
     onThicknessStep: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val current = thickness.roundToInt().coerceIn(1, 100)
+    val limit = remember { maxOf(maxThickness, thickness, 1f) }
+    val maxValue = limit.roundToInt().coerceAtLeast(1)
+    val current = thickness.roundToInt().coerceIn(1, maxValue)
+    val logMax = ln(limit)
+    val sliderValue = if (logMax > 0f) (ln(current.toFloat()) / logMax).coerceIn(0f, 1f) else 0f
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.thickness_title)) },
@@ -977,10 +1054,19 @@ private fun ThicknessDialog(
                     ) { onThicknessStep(5) }
                 }
                 Slider(
-                    value = current.toFloat(),
-                    onValueChange = { onThicknessChange(it.roundToInt().toFloat()) },
-                    valueRange = 1f..100f,
-                    steps = 98
+                    value = sliderValue,
+                    onValueChange = { fraction ->
+                        val raw = if (logMax > 0f) exp(fraction * logMax) else 1f
+                        onThicknessChange(
+                            raw.roundToInt().coerceIn(1, maxValue).toFloat()
+                        )
+                    },
+                    valueRange = 0f..1f
+                )
+                Text(
+                    stringResource(R.string.thickness_pixels, pixelWidth),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     stringResource(R.string.thickness_hint),
@@ -1366,4 +1452,18 @@ private fun inkMirrorLabel(mirrorStyle: Int): String = when (mirrorStyle) {
     2 -> stringResource(R.string.mirror_y)
     3 -> stringResource(R.string.mirror_both)
     else -> stringResource(R.string.mirror_none)
+}
+
+@Composable
+private fun inkCapLabel(cap: InkLineCap): String = when (cap) {
+    InkLineCap.BUTT -> stringResource(R.string.ink_cap_butt)
+    InkLineCap.ROUND -> stringResource(R.string.ink_cap_round)
+    InkLineCap.SQUARE -> stringResource(R.string.ink_cap_square)
+}
+
+@Composable
+private fun inkJoinLabel(join: InkLineJoin): String = when (join) {
+    InkLineJoin.MITER -> stringResource(R.string.ink_join_miter)
+    InkLineJoin.ROUND -> stringResource(R.string.ink_join_round)
+    InkLineJoin.BEVEL -> stringResource(R.string.ink_join_bevel)
 }

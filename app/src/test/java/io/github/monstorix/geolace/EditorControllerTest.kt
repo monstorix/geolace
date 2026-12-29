@@ -1,0 +1,121 @@
+package io.github.monstorix.geolace
+
+import android.content.Context
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.monstorix.geolace.data.DrawingRepository
+import io.github.monstorix.geolace.geometry.InkRules
+import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.InkLineCap
+import io.github.monstorix.geolace.model.InkLineJoin
+import io.github.monstorix.geolace.ui.EditorController
+import io.github.monstorix.geolace.ui.Tool
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class EditorControllerTest {
+    private fun loadedController(): EditorController {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = DrawingRepository(context)
+        val meta = repository.create(drawing = DrawingFile(zoom = 100f))
+        val controller = EditorController(repository, meta.id)
+        val mainLooper = shadowOf(Looper.getMainLooper())
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!controller.loaded && System.currentTimeMillis() < deadline) {
+            mainLooper.idle()
+            Thread.sleep(5)
+        }
+        assertTrue("Controller did not load", controller.loaded)
+        controller.onViewportChanged(1000, 2000, 2f)
+        return controller
+    }
+
+    private fun EditorController.drawTriangle() {
+        onTapScreen(200f, 700f)
+        onTapScreen(800f, 700f)
+        onTapScreen(500f, 1300f)
+        onTapScreen(200f, 700f)
+    }
+
+    @Test
+    fun geometryAndStrokeCanBeMovedAndDuplicated() {
+        val controller = loadedController()
+        try {
+            controller.drawTriangle()
+            assertEquals(1, controller.shapes.size)
+            val original = controller.shapes.single()
+
+            controller.onLongPressScreen(500f, 1000f)
+            assertEquals(Tool.SELECT, controller.tool)
+            assertTrue(controller.beginSelectedDrag(500f, 1000f))
+            controller.onSelectedDragMove(650f, 1150f)
+            controller.endSelectedDrag()
+
+            val moved = controller.shapes.single()
+            assertEquals(original.points[0] + 15f, moved.points[0], 0.01f)
+            assertEquals(original.points[1] - 15f, moved.points[1], 0.01f)
+            controller.undo()
+            assertEquals(original.points[0], controller.shapes.single().points[0], 0.01f)
+
+            controller.duplicateSelected()
+            assertEquals(2, controller.shapes.size)
+            val grid = controller.gridSpacing()
+            assertEquals(controller.shapes[0].points[0] + grid, controller.shapes[1].points[0], 0.01f)
+            assertEquals(controller.shapes[0].points[1] + grid, controller.shapes[1].points[1], 0.01f)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun inkStyleExposesCapJoinFillAndScalableThickness() {
+        val controller = loadedController()
+        try {
+            controller.chooseInkThickness(15f)
+            assertEquals(150f, controller.thicknessPixels(15f), 0.01f)
+            assertEquals(200f, controller.thicknessLimit(), 0.01f)
+
+            controller.cycleInkLineCap()
+            assertEquals(InkLineCap.SQUARE, controller.inkStyle.lineCap)
+            controller.cycleInkLineJoin()
+            assertEquals(InkLineJoin.BEVEL, controller.inkStyle.lineJoin)
+            assertTrue(controller.inkStyle.fill == false)
+            controller.toggleInkFill()
+            assertTrue(controller.inkStyle.fill)
+
+            controller.chooseInkThickness(500f)
+            assertEquals(500f, controller.inkStyle.thickness, 0.01f)
+            controller.stepInkThickness(5)
+            assertEquals(505f, controller.inkStyle.thickness, 0.01f)
+            controller.chooseInkThickness(1_000_000f)
+            assertEquals(InkRules.MAX_INK_THICKNESS, controller.inkStyle.thickness, 0.01f)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun draggingWithoutMovementDoesNotRecordUndo() {
+        val controller = loadedController()
+        try {
+            controller.drawTriangle()
+            val original = controller.shapes.single()
+            controller.onLongPressScreen(500f, 1000f)
+            assertTrue(controller.beginSelectedDrag(500f, 1000f))
+            controller.onSelectedDragMove(500f, 1000f)
+            controller.endSelectedDrag()
+            assertEquals(original, controller.shapes.single())
+            controller.undo()
+            assertTrue("A no-op drag must not add an undo entry", controller.shapes.isEmpty())
+        } finally {
+            controller.close()
+        }
+    }
+}
