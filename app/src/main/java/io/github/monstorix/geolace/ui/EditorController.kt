@@ -186,10 +186,16 @@ class EditorController(
         val dpHeight = viewHeight / density
         if (dpHeight <= 0f) return DEFAULT_INK_GRID
         val target = halfHeight * 192f / dpHeight
+        if (!target.isFinite() || target <= 0f) return DEFAULT_INK_GRID
         var spacing = DEFAULT_INK_GRID
         while (spacing * 2f <= target) spacing *= 2f
+        while (spacing > target && spacing > MIN_GRID_SPACING) spacing /= 2f
         return spacing
     }
+
+    /** True while the viewport is pinned at the finest allowed magnification. */
+    val maxZoomReached: Boolean
+        get() = halfHeight <= MIN_HALF_HEIGHT + 0.0001f
 
     fun chooseTool(newTool: Tool) {
         if (newTool == Tool.SELECT) return
@@ -778,5 +784,6 @@ class EditorController(
     private companion object {
         const val MAX_WORLD = 100_000f
         const val MIN_HALF_HEIGHT = 1f
+        const val MIN_GRID_SPACING = 0.001f
     }
 }

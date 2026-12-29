@@ -86,6 +86,8 @@
     <string name="ink_join_round">圆角</string>
     <string name="ink_join_bevel">斜角</string>
     <string name="ink_fill">填充</string>
+    <string name="selection_hint">已选中 · 拖动移动</string>
+    <string name="zoom_max_hint">已达最大放大，点阵已到最细层级</string>
     <string name="mirror_none">无镜像</string>
     <string name="mirror_x">水平镜像</string>
     <string name="mirror_y">垂直镜像</string>
@@ -166,7 +168,7 @@
     <string name="tutorial_circle_title">从圆心绘制圆</string>
     <string name="tutorial_circle_body">先点选圆心，再点选确定半径的位置。再次点击该半径点，即可将线段变为圆。</string>
     <string name="tutorial_zoom_title">双指缩放</string>
-    <string name="tutorial_zoom_body">双指捏合可缩放画布，放大后点阵间距会自动缩小。</string>
+    <string name="tutorial_zoom_body">双指捏合可缩放画布。放大时点阵会继续细分，直到最大放大倍率下的最细层级。</string>
     <string name="tutorial_ink_title">用点阵绘制笔画</string>
     <string name="tutorial_ink_body">先选择笔画类型：直线、圆弧或曲线，再依次点选点阵顶点，最后点击“完成”结束。</string>
     <string name="tutorial_mirror_title">绘制时镜像图形</string>

@@ -90,6 +90,8 @@
     <string name="ink_join_round">Round</string>
     <string name="ink_join_bevel">Bevel</string>
     <string name="ink_fill">Fill</string>
+    <string name="selection_hint">Selected · drag to move</string>
+    <string name="zoom_max_hint">Maximum zoom reached · finest grid</string>
     <string name="mirror_none">No mirror</string>
     <string name="mirror_x">Mirror X</string>
     <string name="mirror_y">Mirror Y</string>
@@ -173,7 +175,7 @@
     <string name="tutorial_circle_title">Draw a circle from its center</string>
     <string name="tutorial_circle_body">Set the center, then tap a second point to define the radius. Tap that point again to turn the line into a circle.</string>
     <string name="tutorial_zoom_title">Zoom with a pinch</string>
-    <string name="tutorial_zoom_body">Pinch to zoom. The dot spacing narrows as you zoom in.</string>
+    <string name="tutorial_zoom_body">Pinch to zoom. The dot grid subdivides as you zoom in, down to the finest level at maximum zoom.</string>
     <string name="tutorial_ink_title">Draw a lattice stroke</string>
     <string name="tutorial_ink_body">Choose a stroke type—line, arc or curve—then tap lattice points and select Finish to complete the stroke.</string>
     <string name="tutorial_mirror_title">Mirror shapes while drawing</string>

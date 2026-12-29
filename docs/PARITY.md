@@ -29,7 +29,7 @@ implemented.
 | Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device width dialog test) |
 | Adaptive canvas reference marks | Lattice dots, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
 | Pan and pinch zoom, no fling inertia | Compose transform gestures over a Y-up world camera | Partial |
-| Adaptive dot grid and snap | Grid spacing derived from camera height; tap snapping uses rounded grid; hidden in camera mode | Done |
+| Adaptive dot grid and snap | Grid spacing derived from camera height and subdivides as the view zooms in; a border and notice mark the maximum-zoom limit; tap snapping uses the current grid; hidden in camera mode | Done (`EditorControllerTest`; device zoom-limit test) |
 | Read-only sample view | Own 10-shape sample (6 filled shapes + 4 point-defined stroke objects, 7 segments) with thinner 2–4 unit strokes, pan/zoom and fitted camera | Done (`DrawingRepositoryTest`, smoke test) |
 
 ## Capture, files and gallery
@@ -89,10 +89,10 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **62 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **63 tests**:
   `GmmCodecTest` (8), `GeoMathTest` (9), `ShapeBuilderTest` (8),
   `SvgExporterTest` (4), `InkRendererTest` (5), `InkRulesTest` (3), `PngExporterTest` (3), `DrawingRepositoryTest` (7),
-  `EditorControllerTest` (3), `PalettesTest` (4), `CanvasContrastTest` (2), `MainActivitySmokeTest` (6).
+  `EditorControllerTest` (4), `PalettesTest` (4), `CanvasContrastTest` (2), `MainActivitySmokeTest` (6).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
   geometry and containment, unified stroke path rules/mirroring/bounds/hit testing,
@@ -100,11 +100,12 @@ implemented.
   validity, repository persistence/trash/export, palette uniqueness/filtering/
   schemes, and Compose smoke flows including home empty state, sample, palette
   filter, About/licence/privacy, Trash and long-press camera mode.
-- `./gradlew :app:connectedDebugAndroidTest` compiles **8 device gesture
+- `./gradlew :app:connectedDebugAndroidTest` compiles **9 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
   long-press reorder, geometry mirror twin, width ±1/±5 dialog, plus newly
-  added selected-shape drag/duplicate and ink cap/join/fill controls). All
-  eight pass on a connected 1440×3200 Android 17 device. Keep the screen awake
+  added selected-shape drag/duplicate, ink cap/join/fill controls, and the
+  maximum-zoom grid notice). All
+  nine pass on a connected 1440×3200 Android 17 device. Keep the screen awake
   during the run; a screen timeout stops the activity and breaks the Compose
   test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show
@@ -123,7 +124,7 @@ implemented.
   Material icon symbols are used.
 - The new width range, hairline preview floor, stroke cap/join/fill controls
   and geometry/stroke drag/duplicate were verified by JVM unit tests and
-  compilation, and by the connected device gesture suite (8/8 passing).
+  compilation, and by the connected device gesture suite (9/9 passing).
 
 ## Not verified / known gaps
 

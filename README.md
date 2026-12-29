@@ -21,8 +21,12 @@ PNG.
   sliders with a tonal scale.
 - **Editing** — fill, color pick, erase, long-press selection, drag to move,
   duplicate, depth reorder and undo/redo for both geometry and strokes.
+  Selected shapes get a dashed outline, bounding box and a short hint so the
+  active shape is easy to spot.
 - **Canvas navigation** — pan and pinch zoom, adaptive lattice spacing and
-  reference marks that keep their contrast against the drawing surface.
+  reference marks that keep their contrast against the drawing surface. The
+  dot lattice keeps subdividing as you zoom in; at the maximum zoom a border
+  and a notice confirm that the finest grid has been reached.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,
   rename, duplicate, trash/restore, share and export as `.gmm`, SVG or PNG,
   and save a 2× viewport image to the gallery.

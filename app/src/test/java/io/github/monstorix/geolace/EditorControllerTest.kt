@@ -2,6 +2,7 @@ package io.github.monstorix.geolace
 
 import android.content.Context
 import android.os.Looper
+import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.data.DrawingRepository
@@ -114,6 +115,34 @@ class EditorControllerTest {
             assertEquals(original, controller.shapes.single())
             controller.undo()
             assertTrue("A no-op drag must not add an undo entry", controller.shapes.isEmpty())
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun gridSubdividesWhenZoomingInAndStopsAtZoomLimit() {
+        val controller = loadedController()
+        try {
+            val coarse = controller.gridSpacing()
+            assertEquals(15f, coarse, 0.001f)
+            val coarsePx = coarse * 2000f / (2f * controller.halfHeight)
+
+            controller.onTransform(Offset(500f, 1000f), Offset.Zero, 4f)
+            assertEquals(25f, controller.halfHeight, 0.01f)
+            val fine = controller.gridSpacing()
+            assertTrue("Grid should subdivide when zooming in", fine < coarse)
+            assertEquals(coarsePx, fine * 2000f / (2f * controller.halfHeight), 0.01f)
+
+            controller.onTransform(Offset(500f, 1000f), Offset.Zero, 10_000f)
+            assertEquals(1f, controller.halfHeight, 0.01f)
+            assertTrue(controller.maxZoomReached)
+            val finest = controller.gridSpacing()
+            assertTrue("Finest grid should stay positive", finest > 0f && finest < fine)
+
+            controller.onTransform(Offset(500f, 1000f), Offset.Zero, 2f)
+            assertEquals(1f, controller.halfHeight, 0.01f)
+            assertTrue(controller.maxZoomReached)
         } finally {
             controller.close()
         }

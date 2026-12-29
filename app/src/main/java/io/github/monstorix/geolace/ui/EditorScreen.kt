@@ -94,6 +94,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -365,6 +366,36 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             DrawingCanvas(controller, Modifier.fillMaxSize())
+            if (!controller.cameraMode && controller.maxZoomReached) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(6.dp)
+                        .border(
+                            width = 2.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                )
+            }
+            if (!controller.cameraMode &&
+                (controller.selectedIndex != null || controller.maxZoomReached)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (controller.selectedIndex != null) {
+                        CanvasHint(stringResource(R.string.selection_hint))
+                    }
+                    if (controller.maxZoomReached) {
+                        CanvasHint(stringResource(R.string.zoom_max_hint))
+                    }
+                }
+            }
             AnimatedVisibility(
                 visible = !controller.cameraMode,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -433,6 +464,22 @@ private fun EditorContent(controller: EditorController, onBack: () -> Unit) {
             dismissButton = {
                 TextButton(onClick = { showTitleDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
+        )
+    }
+}
+
+@Composable
+private fun CanvasHint(text: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 3.dp
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            style = MaterialTheme.typography.labelLarge
         )
     }
 }
@@ -514,6 +561,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
             val pxPerWorld = size.height.coerceAtLeast(1f) / (2f * safeHalf)
             val s = size.height / (2f * safeHalf)
             val gridSpacingWorld = controller.gridSpacing()
+            val selectionAccent = Color(0xFF1E88E5)
             val pointSizePx = round(1.6f * density) * 4f
             val gridDiameterPx = round(1.6f * density).coerceAtLeast(1f)
             fun surfaceColorAt(wx: Float, wy: Float): Color {
@@ -586,11 +634,71 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                             }
                         }
                         if (!cameraMode) selectedIndex?.let { index ->
-                            shapes.getOrNull(index)?.let { shape ->
+                            val entry = paintedShapes.getOrNull(index) ?: return@let
+                            val shape = entry.first
+                            val bounds = entry.second
+                            val path = ShapeRenderer.composePath(shape)
+                            val stroke = shape.stroke
+                            if (shape.shapeType == ShapeType.STROKE && stroke != null) {
+                                val style = stroke.style
+                                if (style.fill) {
+                                    drawPath(path, selectionAccent.copy(alpha = 0.18f))
+                                }
+                                val width = InkRules.previewThickness(style.thickness, pxPerWorld)
                                 drawPath(
-                                    ShapeRenderer.composePath(shape),
-                                    Color(0xFF1E88E5),
-                                    style = Stroke(width = 2f * upp)
+                                    path,
+                                    selectionAccent.copy(alpha = 0.24f),
+                                    style = Stroke(
+                                        width = width + 10f * upp,
+                                        cap = InkRenderer.composeCap(style.lineCap),
+                                        join = InkRenderer.composeJoin(style.lineJoin)
+                                    )
+                                )
+                                drawPath(
+                                    path,
+                                    selectionAccent,
+                                    style = Stroke(
+                                        width = 3f * upp,
+                                        pathEffect = PathEffect.dashPathEffect(
+                                            floatArrayOf(10f * upp, 6f * upp)
+                                        )
+                                    )
+                                )
+                            } else {
+                                drawPath(path, selectionAccent.copy(alpha = 0.18f))
+                                drawPath(
+                                    path,
+                                    Color(bgColor),
+                                    style = Stroke(width = 6f * upp)
+                                )
+                                drawPath(
+                                    path,
+                                    selectionAccent,
+                                    style = Stroke(
+                                        width = 3f * upp,
+                                        pathEffect = PathEffect.dashPathEffect(
+                                            floatArrayOf(10f * upp, 6f * upp)
+                                        )
+                                    )
+                                )
+                            }
+                            bounds?.let {
+                                val pad = 8f * upp
+                                val topLeft = Offset(it.minX - pad, it.minY - pad)
+                                val boxSize = Size(
+                                    (it.maxX - it.minX) + pad * 2f,
+                                    (it.maxY - it.minY) + pad * 2f
+                                )
+                                drawRect(
+                                    color = selectionAccent.copy(alpha = 0.75f),
+                                    topLeft = topLeft,
+                                    size = boxSize,
+                                    style = Stroke(
+                                        width = 2f * upp,
+                                        pathEffect = PathEffect.dashPathEffect(
+                                            floatArrayOf(6f * upp, 5f * upp)
+                                        )
+                                    )
                                 )
                             }
                         }

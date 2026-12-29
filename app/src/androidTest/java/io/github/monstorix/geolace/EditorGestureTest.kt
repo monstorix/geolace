@@ -184,6 +184,28 @@ class EditorGestureTest {
     }
 
     @Test
+    fun zoomLimitShowsFinestGridNotice() {
+        openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val dx = size.width * 0.35f
+        val dy = size.height * 0.15f
+        repeat(6) {
+            canvas().performTouchInput {
+                pinch(
+                    start0 = c + Offset(-dx * 0.5f, -dy),
+                    end0 = c + Offset(-dx * 2f, -dy * 2f),
+                    start1 = c + Offset(dx * 0.5f, dy),
+                    end1 = c + Offset(dx * 2f, dy * 2f),
+                    durationMillis = 250
+                )
+            }
+            rule.waitForIdle()
+        }
+        waitForText(s(R.string.zoom_max_hint))
+    }
+
+    @Test
     fun longPressShapeEntersReorderAndTapBackgroundExits() {
         val id = openNewDrawing()
         val size = canvasSize()
@@ -289,6 +311,7 @@ class EditorGestureTest {
         val centroid = (a + b + d) / 3f
         canvas().performTouchInput { longClick(centroid) }
         waitForDescription(s(R.string.action_to_back))
+        waitForText(s(R.string.selection_hint))
         canvas().performTouchInput {
             swipe(start = centroid, end = centroid + Offset(2 * step, 2 * step), durationMillis = 400)
         }
