@@ -116,6 +116,9 @@ class EditorController(
         private set
     var geometryMirrorStyle by mutableStateOf(0)
         private set
+    /** Shared by the geometry and point-stroke tools: closed shapes are filled or outlined. */
+    var fillClosedShapes by mutableStateOf(true)
+        private set
     private var viewWidth by mutableStateOf(0)
     private var viewHeight by mutableStateOf(0)
     private var arcDragging = false
@@ -220,7 +223,11 @@ class EditorController(
         scheduleSave()
     }
 
-    fun activeInkStyle(): InkStyle = inkStyle.copy(color = color)
+    fun activeInkStyle(): InkStyle = inkStyle.copy(color = color, fill = fillClosedShapes)
+
+    fun chooseClosedFill(filled: Boolean) {
+        fillClosedShapes = filled
+    }
 
     fun chooseInkType(type: InkSegmentType) {
         if (inkType == type) return
@@ -275,10 +282,6 @@ class EditorController(
         inkStyle = inkStyle.copy(lineJoin = entries[(inkStyle.lineJoin.ordinal + 1) % entries.size])
     }
 
-    fun toggleInkFill() {
-        inkStyle = inkStyle.copy(fill = !inkStyle.fill)
-    }
-
     fun hasInkSegments(): Boolean = shapes.any { it.shapeType == ShapeType.STROKE }
 
     /** Whether the current point-defined authoring state can be finished. */
@@ -288,10 +291,15 @@ class EditorController(
         else -> false
     }
 
+    /** The current ink points can be closed back to the first point. */
+    fun canCloseInkPending(): Boolean =
+        inkPending.size >= (if (inkType == InkSegmentType.LINE) 3 else 2) &&
+            InkRules.canCommit(inkType, inkPending)
+
     fun finishPending() {
         when (tool) {
             Tool.DRAW -> finishPolygon()
-            Tool.INK -> finishInkPath()
+            Tool.INK -> finishInkPath(closed = false)
             else -> Unit
         }
     }
@@ -313,7 +321,9 @@ class EditorController(
                 color = color,
                 shapeType = ShapeType.POLYGON,
                 vertexFormat = 0,
-                mirrorStyle = geometryMirrorStyle
+                mirrorStyle = geometryMirrorStyle,
+                fill = fillClosedShapes,
+                outlineThickness = InkRules.clampThickness(inkStyle.thickness)
             )
             builder.clear()
             syncBuilder()
@@ -321,9 +331,9 @@ class EditorController(
         }
     }
 
-    private fun finishInkPath() {
+    private fun finishInkPath(closed: Boolean) {
         val style = activeInkStyle()
-        val path = InkRules.makePath(inkType, inkPending, style) ?: return
+        val path = InkRules.makePath(inkType, inkPending, style, closed = closed) ?: return
         val shape = GeoShape(
             points = emptyList(),
             segmentFlag = 0,
@@ -366,6 +376,10 @@ class EditorController(
             inkPending = inkPending.dropLast(1)
             return
         }
+        if (canCloseInkPending() && InkRules.samePoint(inkPending.first(), point)) {
+            finishInkPath(closed = true)
+            return
+        }
         if (inkType == InkSegmentType.BEZIER && inkPending.size >= 9) return
         if (inkPending.size >= 64) return
         inkPending = inkPending + point
@@ -385,7 +399,11 @@ class EditorController(
                 if (abs(sx) >= MAX_WORLD || abs(sy) >= MAX_WORLD) return
                 builder.addPoint(sx, sy)
                 if (builder.closed) {
-                    val shape = builder.buildShape(color)?.copy(mirrorStyle = geometryMirrorStyle)
+                    val shape = builder.buildShape(color)?.copy(
+                        mirrorStyle = geometryMirrorStyle,
+                        fill = fillClosedShapes,
+                        outlineThickness = InkRules.clampThickness(inkStyle.thickness)
+                    )
                     builder.clear()
                     syncBuilder()
                     if (shape != null) addShape(shape)
@@ -489,7 +507,11 @@ class EditorController(
             syncBuilder()
             return false
         }
-        val shape = builder.buildArcShape(color)?.copy(mirrorStyle = geometryMirrorStyle)
+        val shape = builder.buildArcShape(color)?.copy(
+            mirrorStyle = geometryMirrorStyle,
+            fill = fillClosedShapes,
+            outlineThickness = InkRules.clampThickness(inkStyle.thickness)
+        )
         builder.clear()
         syncBuilder()
         if (shape != null) addShape(shape)
@@ -526,7 +548,7 @@ class EditorController(
         if (shape.shapeType == ShapeType.STROKE) {
             shape.stroke?.let { StrokeMath.hitTest(it, wx, wy, tolerance) } ?: false
         } else {
-            GeoMath.shapeContains(shape, wx, wy)
+            GeoMath.shapeContains(shape, wx, wy, tolerance)
         }
 
     private fun findShapeAt(wx: Float, wy: Float): Int? {

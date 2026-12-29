@@ -39,19 +39,56 @@ object InkRules {
         else -> pending.size >= type.minVertices && pending.all(::isFinite)
     }
 
-    /** Build a one-segment path; returns null when pending points do not form a valid segment. */
-    fun makePath(type: InkSegmentType, pending: List<InkPoint>, style: InkStyle): InkPath? {
+    /**
+     * Build a one-segment path; returns null when pending points do not form a valid segment.
+     * Open paths never carry a fill; a closed path preserves the caller's fill choice so
+     * closed outlines and closed filled regions use the same point tool.
+     */
+    fun makePath(
+        type: InkSegmentType,
+        pending: List<InkPoint>,
+        style: InkStyle,
+        closed: Boolean = false
+    ): InkPath? {
         if (!canCommit(type, pending)) return null
         if (type == InkSegmentType.CLOSE) return null
         val segment = InkSegment(type, pending.toList())
         if (!isValidSegment(segment)) return null
-        return InkPath(listOf(segment), style)
+        val segments = if (closed) {
+            listOf(segment, InkSegment(InkSegmentType.CLOSE, emptyList()))
+        } else {
+            listOf(segment)
+        }
+        return InkPath(segments, style.copy(fill = closed && style.fill))
     }
 
     /** Build a multi-segment path (used by samples and migration). */
     fun makePath(segments: List<InkSegment>, style: InkStyle): InkPath? {
         val path = InkPath(segments.toList(), style)
-        return if (isValidPath(path)) path else null
+        return if (isValidPath(path)) normalizeClosedFill(path) else null
+    }
+
+    /** A path is closed when it contains a CLOSE segment. */
+    fun isClosed(path: InkPath): Boolean =
+        path.segments.any { it.type == InkSegmentType.CLOSE }
+
+    /** A closed path is filled only when its style asks for fill. */
+    fun isFilled(path: InkPath): Boolean = path.style.fill && isClosed(path)
+
+    /**
+     * Legacy repair: older v5 files could carry `fill: true` on an open path. Add the
+     * missing CLOSE segment during migration so those drawings keep their previous
+     * filled appearance. Closed paths keep their explicit fill flag, which allows both
+     * filled regions and closed wireframes.
+     */
+    fun normalizeClosedFill(path: InkPath): InkPath {
+        val closed = isClosed(path)
+        val segments = if (path.style.fill && !closed) {
+            path.segments + InkSegment(InkSegmentType.CLOSE, emptyList())
+        } else {
+            path.segments
+        }
+        return InkPath(segments, path.style)
     }
 
     /** Mirror across the world origin axes; bits: 1 = X, 2 = Y. */

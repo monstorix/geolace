@@ -94,14 +94,15 @@ class SvgExporterTest {
             lineCap = InkLineCap.SQUARE,
             lineJoin = InkLineJoin.BEVEL,
             color = 0xFF112233.toInt(),
-            fill = true
+            fill = false
         )
         val stroke = InkPath(
             segments = listOf(
                 InkSegment(
                     InkSegmentType.LINE,
                     listOf(InkPoint(0f, 0f), InkPoint(30f, 0f))
-                )
+                ),
+                InkSegment(InkSegmentType.CLOSE, emptyList())
             ),
             style = style
         )
@@ -114,6 +115,49 @@ class SvgExporterTest {
         assertTrue(svg.contains("stroke-width=\"500\""))
         assertTrue(svg.contains("stroke-linecap=\"square\""))
         assertTrue(svg.contains("stroke-linejoin=\"bevel\""))
+        assertTrue(svg.contains("fill=\"none\""))
+    }
+
+    @Test
+    fun exportsFilledClosedStrokeAndUnfilledGeometry() {
+        val style = InkStyle(
+            thickness = 500f,
+            lineCap = InkLineCap.SQUARE,
+            lineJoin = InkLineJoin.BEVEL,
+            color = 0xFF112233.toInt(),
+            fill = true
+        )
+        val stroke = InkPath(
+            segments = listOf(
+                InkSegment(
+                    InkSegmentType.LINE,
+                    listOf(InkPoint(0f, 0f), InkPoint(30f, 0f))
+                ),
+                InkSegment(InkSegmentType.CLOSE, emptyList())
+            ),
+            style = style
+        )
+        val filled = GeoShape(
+            color = style.color,
+            shapeType = ShapeType.STROKE,
+            stroke = stroke
+        )
+        val outline = GeoShape(
+            points = listOf(0f, 0f, 20f, 0f, 20f, 20f),
+            shapeType = ShapeType.POLYGON,
+            color = 0xFF336699.toInt(),
+            fill = false,
+            outlineThickness = 40f
+        )
+        val svg = SvgExporter.export(listOf(filled, outline), 0xFFFFFFFF.toInt())
         assertTrue(svg.contains("fill=\"#112233\""))
+        assertTrue(svg.contains("<polygon"))
+        assertTrue(svg.contains("fill=\"none\""))
+        assertTrue(svg.contains("stroke=\"#336699\""))
+        assertTrue(svg.contains("stroke-width=\"40\""))
+        assertTrue(svg.contains("stroke-linecap=\"round\""))
+        assertTrue(svg.contains("stroke-linejoin=\"round\""))
+        DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(InputSource(StringReader(svg)))
     }
 }

@@ -7,6 +7,7 @@ import android.graphics.Path as AndroidPath
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path as ComposePath
 import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.ShapeType
 import kotlin.math.roundToInt
@@ -135,7 +136,19 @@ object ShapeRenderer {
                 continue
             }
             paint.color = shape.color
-            canvas.drawPath(androidPath(shape), paint)
+            if (shape.fill) {
+                paint.style = Paint.Style.FILL
+                canvas.drawPath(androidPath(shape), paint)
+            } else {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = maxOf(
+                    InkRules.clampThickness(shape.outlineThickness),
+                    minimumStrokeWorld
+                )
+                paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeJoin = Paint.Join.ROUND
+                canvas.drawPath(androidPath(shape), paint)
+            }
         }
         canvas.restore()
         return bitmap

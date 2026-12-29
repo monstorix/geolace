@@ -49,6 +49,8 @@ import io.github.monstorix.geolace.data.SampleDrawing
 import io.github.monstorix.geolace.R
 import io.github.monstorix.geolace.geometry.GeoMath
 import io.github.monstorix.geolace.geometry.InkRules
+import io.github.monstorix.geolace.model.InkLineCap
+import io.github.monstorix.geolace.model.InkLineJoin
 import io.github.monstorix.geolace.model.DrawingFile
 import io.github.monstorix.geolace.model.ShapeType
 import io.github.monstorix.geolace.render.InkRenderer
@@ -170,7 +172,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
                                 if (shape.shapeType == ShapeType.STROKE && stroke != null) {
                                     val style = stroke.style
                                     val color = Color(style.color)
-                                    if (style.fill) drawPath(path, color)
+                                    if (InkRules.isFilled(stroke)) drawPath(path, color)
                                     drawPath(
                                         path,
                                         color,
@@ -181,7 +183,23 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
                                         )
                                     )
                                 } else {
-                                    drawPath(path, Color(shape.color))
+                                    val color = Color(shape.color)
+                                    if (shape.fill) {
+                                        drawPath(path, color)
+                                    } else {
+                                        drawPath(
+                                            path,
+                                            color,
+                                            style = Stroke(
+                                                width = InkRules.previewThickness(
+                                                    shape.outlineThickness,
+                                                    s
+                                                ),
+                                                cap = InkRenderer.composeCap(InkLineCap.ROUND),
+                                                join = InkRenderer.composeJoin(InkLineJoin.ROUND)
+                                            )
+                                        )
+                                    }
                                 }
                             }
                         }

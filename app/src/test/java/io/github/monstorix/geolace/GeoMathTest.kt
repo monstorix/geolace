@@ -211,4 +211,35 @@ class GeoMathTest {
         assertTrue(GeoMath.shapeContains(both, -3f, -4f))
         assertFalse(GeoMath.shapeContains(both, 3f, -4f))
     }
+
+    @Test
+    fun wireframeGeometryHitsOutlineOnlyAndPadsBounds() {
+        val polygon = GeoShape(
+            points = listOf(0f, 0f, 10f, 0f, 10f, 10f, 0f, 10f),
+            shapeType = ShapeType.POLYGON,
+            fill = false,
+            outlineThickness = 4f
+        )
+        assertFalse(GeoMath.shapeContains(polygon, 5f, 5f))
+        assertTrue(GeoMath.shapeContains(polygon, 1f, 5f))
+        assertFalse(GeoMath.shapeContains(polygon, 3f, 5f))
+        assertTrue(GeoMath.shapeContains(polygon, 3f, 5f, tolerance = 2f))
+        val bounds = GeoMath.bounds(listOf(polygon))!!
+        assertEquals(-2f, bounds.minX, 0.001f)
+        assertEquals(12f, bounds.maxX, 0.001f)
+        assertEquals(-2f, bounds.minY, 0.001f)
+        assertEquals(12f, bounds.maxY, 0.001f)
+
+        val circle = GeoShape(
+            points = listOf(0f, 0f, 10f, 0f),
+            shapeType = ShapeType.CIRCLE,
+            vertexFormat = 1,
+            fill = false,
+            outlineThickness = 2f
+        )
+        assertFalse(GeoMath.shapeContains(circle, 0f, 0f))
+        assertTrue(GeoMath.shapeContains(circle, 9f, 0f))
+        assertFalse(GeoMath.shapeContains(circle, 8.5f, 0f))
+        assertTrue(GeoMath.shapeContains(circle, 8.5f, 0f, tolerance = 0.5f))
+    }
 }

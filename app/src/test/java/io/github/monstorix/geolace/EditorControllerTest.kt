@@ -10,9 +10,12 @@ import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.model.DrawingFile
 import io.github.monstorix.geolace.model.InkLineCap
 import io.github.monstorix.geolace.model.InkLineJoin
+import io.github.monstorix.geolace.model.InkSegmentType
+import io.github.monstorix.geolace.model.ShapeType
 import io.github.monstorix.geolace.ui.EditorController
 import io.github.monstorix.geolace.ui.Tool
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,7 +79,7 @@ class EditorControllerTest {
     }
 
     @Test
-    fun inkStyleExposesCapJoinFillAndScalableThickness() {
+    fun inkStyleExposesCapJoinAndScalableThickness() {
         val controller = loadedController()
         try {
             controller.chooseInkThickness(15f)
@@ -87,9 +90,7 @@ class EditorControllerTest {
             assertEquals(InkLineCap.SQUARE, controller.inkStyle.lineCap)
             controller.cycleInkLineJoin()
             assertEquals(InkLineJoin.BEVEL, controller.inkStyle.lineJoin)
-            assertTrue(controller.inkStyle.fill == false)
-            controller.toggleInkFill()
-            assertTrue(controller.inkStyle.fill)
+            assertFalse(controller.inkStyle.fill)
 
             controller.chooseInkThickness(500f)
             assertEquals(500f, controller.inkStyle.thickness, 0.01f)
@@ -97,6 +98,70 @@ class EditorControllerTest {
             assertEquals(505f, controller.inkStyle.thickness, 0.01f)
             controller.chooseInkThickness(1_000_000f)
             assertEquals(InkRules.MAX_INK_THICKNESS, controller.inkStyle.thickness, 0.01f)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun inkClosesAndFillsOnlyWhenTappingFirstPoint() {
+        val controller = loadedController()
+        try {
+            controller.chooseTool(Tool.INK)
+            controller.onTapScreen(200f, 700f)
+            controller.onTapScreen(800f, 700f)
+            controller.onTapScreen(800f, 1300f)
+            assertTrue(controller.canCloseInkPending())
+            controller.onTapScreen(200f, 700f)
+
+            assertEquals(1, controller.shapes.size)
+            val closed = controller.shapes.single()
+            assertEquals(ShapeType.STROKE, closed.shapeType)
+            val path = closed.stroke!!
+            assertTrue(path.segments.any { it.type == InkSegmentType.CLOSE })
+            assertTrue(path.style.fill)
+            assertTrue(controller.inkPending.isEmpty())
+
+            controller.onTapScreen(200f, 1300f)
+            controller.onTapScreen(800f, 1300f)
+            controller.finishPending()
+            val open = controller.shapes.last()
+            assertEquals(ShapeType.STROKE, open.shapeType)
+            assertFalse(open.stroke!!.segments.any { it.type == InkSegmentType.CLOSE })
+            assertFalse(open.stroke!!.style.fill)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun outlineModeAppliesToGeometryAndClosedStrokes() {
+        val controller = loadedController()
+        try {
+            controller.chooseClosedFill(false)
+            controller.chooseInkThickness(40f)
+            controller.drawTriangle()
+            val geometry = controller.shapes.single()
+            assertFalse(geometry.fill)
+            assertEquals(40f, geometry.outlineThickness, 0.01f)
+
+            controller.chooseTool(Tool.INK)
+            controller.onTapScreen(200f, 700f)
+            controller.onTapScreen(800f, 700f)
+            controller.onTapScreen(800f, 1300f)
+            controller.onTapScreen(200f, 700f)
+            val stroke = controller.shapes.last().stroke!!
+            assertTrue(stroke.segments.any { it.type == InkSegmentType.CLOSE })
+            assertFalse(stroke.style.fill)
+
+            controller.chooseClosedFill(true)
+            controller.chooseTool(Tool.DRAW)
+            controller.onTapScreen(200f, 1500f)
+            controller.onTapScreen(800f, 1500f)
+            controller.onTapScreen(500f, 1800f)
+            controller.onTapScreen(200f, 1500f)
+            val filled = controller.shapes.last()
+            assertTrue(filled.fill)
         } finally {
             controller.close()
         }

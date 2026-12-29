@@ -81,7 +81,7 @@ object InkRenderer {
         if (path.segments.isEmpty()) return
         val androidPath = androidPath(path)
         val style = path.style
-        if (style.fill) {
+        if (InkRules.isFilled(path)) {
             val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.style = Paint.Style.FILL
                 color = style.color

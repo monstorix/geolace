@@ -37,7 +37,11 @@ data class GeoShape(
     val vertexFormat: Int = 0,
     val stroke: InkPath? = null,
     /** For filled geometry: 0 none, 1 mirror X, 2 mirror Y, 3 mirror both axes. */
-    val mirrorStyle: Int = 0
+    val mirrorStyle: Int = 0,
+    /** Point-built geometry is filled by default; false draws its outline only. */
+    val fill: Boolean = true,
+    /** Outline width for unfilled geometry, shared with the point-stroke width control. */
+    val outlineThickness: Float = DEFAULT_INK_THICKNESS
 )
 
 data class PalettePrefs(

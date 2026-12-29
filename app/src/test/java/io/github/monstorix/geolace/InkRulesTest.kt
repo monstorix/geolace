@@ -1,6 +1,7 @@
 package io.github.monstorix.geolace
 
 import io.github.monstorix.geolace.geometry.InkRules
+import io.github.monstorix.geolace.model.InkPath
 import io.github.monstorix.geolace.model.InkPoint
 import io.github.monstorix.geolace.model.InkSegment
 import io.github.monstorix.geolace.model.InkSegmentType
@@ -112,5 +113,51 @@ class InkRulesTest {
         assertEquals(12f, InkRules.previewThickness(2f, 0.1f), 0.001f)
         assertEquals(2f, InkRules.previewThickness(2f, 0f), 0.001f)
         assertTrue(InkRules.samePoint(InkPoint(1f, 2f), InkPoint(1.0005f, 2f)))
+    }
+
+    @Test
+    fun closedPathFillIsExplicitAndOpenPathsNeverFill() {
+        val points = listOf(
+            InkPoint(0f, 0f), InkPoint(15f, 0f), InkPoint(15f, 15f)
+        )
+        val open = InkRules.makePath(
+            InkSegmentType.LINE,
+            points,
+            InkStyle(fill = true)
+        )!!
+        assertFalse(open.style.fill)
+        assertFalse(InkRules.isClosed(open))
+        assertFalse(InkRules.isFilled(open))
+
+        val outline = InkRules.makePath(
+            InkSegmentType.LINE,
+            points,
+            InkStyle(fill = false),
+            closed = true
+        )!!
+        assertTrue(InkRules.isClosed(outline))
+        assertFalse(outline.style.fill)
+        assertFalse(InkRules.isFilled(outline))
+
+        val filled = InkRules.makePath(
+            InkSegmentType.LINE,
+            points,
+            InkStyle(fill = true),
+            closed = true
+        )!!
+        assertTrue(InkRules.isClosed(filled))
+        assertTrue(filled.style.fill)
+        assertTrue(InkRules.isFilled(filled))
+
+        val legacyOpenFilled = InkPath(
+            listOf(InkSegment(InkSegmentType.LINE, points)),
+            InkStyle(fill = true)
+        )
+        val normalizedLegacy = InkRules.normalizeClosedFill(legacyOpenFilled)
+        assertTrue(InkRules.isClosed(normalizedLegacy))
+        assertTrue(InkRules.isFilled(normalizedLegacy))
+
+        val normalizedOutline = InkRules.normalizeClosedFill(outline)
+        assertEquals(outline, normalizedOutline)
     }
 }

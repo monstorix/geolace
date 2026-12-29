@@ -39,9 +39,11 @@ object SvgExporter {
         for (shape in visible) {
             if (shape.shapeType == ShapeType.STROKE) {
                 val stroke = shape.stroke ?: continue
-                val d = InkRenderer.svgPathData(stroke).trim()
+                val closedStroke = InkRules.normalizeClosedFill(stroke)
+                val d = InkRenderer.svgPathData(closedStroke).trim()
                 if (d.isEmpty()) continue
-                val strokeFill = if (stroke.style.fill) hex(stroke.style.color) else "none"
+                val strokeFill =
+                    if (InkRules.isFilled(closedStroke)) hex(stroke.style.color) else "none"
                 val width = InkRules.clampThickness(stroke.style.thickness)
                 sb.append("    <path d=\"").append(d).append("\" fill=\"").append(strokeFill)
                     .append("\" stroke=\"").append(hex(stroke.style.color))
@@ -51,13 +53,20 @@ object SvgExporter {
                 continue
             }
             val fill = hex(shape.color)
+            val outlineAttributes = if (shape.fill) {
+                " fill=\"$fill\""
+            } else {
+                " fill=\"none\" stroke=\"$fill\" stroke-width=\"" +
+                    fmt(InkRules.clampThickness(shape.outlineThickness)) +
+                    "\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+            }
             for (variant in GeoMath.variants(shape)) {
                 when (variant.shapeType) {
                     ShapeType.CIRCLE -> {
                         val c = GeoMath.circle(variant) ?: continue
                         sb.append("    <circle cx=\"").append(fmt(c.first)).append("\" cy=\"")
                             .append(fmt(c.second)).append("\" r=\"").append(fmt(c.third))
-                            .append("\" fill=\"").append(fill).append("\"/>\n")
+                            .append("\"").append(outlineAttributes).append("/>\n")
                     }
                     ShapeType.ARC -> {
                         val spec = GeoMath.arcSpec(variant) ?: continue
@@ -69,8 +78,8 @@ object SvgExporter {
                         sb.append("    <path d=\"M ").append(fmt(ax)).append(" ").append(fmt(ay))
                             .append(" A ").append(fmt(spec.radius)).append(" ").append(fmt(spec.radius))
                             .append(" 0 0 ").append(sweepFlag).append(" ").append(fmt(bx)).append(" ")
-                            .append(fmt(by)).append(" Z\" fill=\"").append(fill)
-                            .append("\"/>\n")
+                            .append(fmt(by)).append(" Z\"").append(outlineAttributes)
+                            .append("/>\n")
                     }
                     else -> {
                         if (variant.points.size < 6) continue
@@ -81,7 +90,7 @@ object SvgExporter {
                             sb.append(fmt(variant.points[i])).append(',').append(fmt(variant.points[i + 1]))
                             i += 2
                         }
-                        sb.append("\" fill=\"").append(fill).append("\"/>\n")
+                        sb.append("\"").append(outlineAttributes).append("/>\n")
                     }
                 }
             }

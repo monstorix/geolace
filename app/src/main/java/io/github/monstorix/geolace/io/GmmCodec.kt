@@ -126,7 +126,11 @@ object GmmCodec {
                 addProperty("shapeType", shape.shapeType)
                 addProperty("vertexFormat", if (stroke != null) 0 else shape.vertexFormat)
                 if (stroke != null) add("stroke", encodeStroke(stroke))
-                else addProperty("mirrorStyle", shape.mirrorStyle.coerceIn(0, 3))
+                else {
+                    addProperty("mirrorStyle", shape.mirrorStyle.coerceIn(0, 3))
+                    addProperty("fill", shape.fill)
+                    addProperty("outlineThickness", InkRules.clampThickness(shape.outlineThickness))
+                }
             })
         }
         root.add("shapeArray", JsonObject().apply { add("shapeArray", shapes) })
@@ -145,30 +149,33 @@ object GmmCodec {
         return gson.toJson(root)
     }
 
-    private fun encodeStroke(stroke: InkPath): JsonObject = JsonObject().apply {
-        add("segments", JsonArray().apply {
-            stroke.segments.forEach { segment ->
-                add(JsonObject().apply {
-                    addProperty("type", segment.type.key)
-                    add("vertices", JsonArray().apply {
-                        segment.vertices.forEach { point ->
-                            add(JsonArray().apply {
-                                add(point.x)
-                                add(point.y)
-                            })
-                        }
+    private fun encodeStroke(stroke: InkPath): JsonObject {
+        val normalized = InkRules.normalizeClosedFill(stroke)
+        return JsonObject().apply {
+            add("segments", JsonArray().apply {
+                normalized.segments.forEach { segment ->
+                    add(JsonObject().apply {
+                        addProperty("type", segment.type.key)
+                        add("vertices", JsonArray().apply {
+                            segment.vertices.forEach { point ->
+                                add(JsonArray().apply {
+                                    add(point.x)
+                                    add(point.y)
+                                })
+                            }
+                        })
                     })
-                })
-            }
-        })
-        add("style", JsonObject().apply {
-            addProperty("thickness", InkRules.clampThickness(stroke.style.thickness))
-            addProperty("lineCap", stroke.style.lineCap.key)
-            addProperty("lineJoin", stroke.style.lineJoin.key)
-            addProperty("color", stroke.style.color)
-            addProperty("fill", stroke.style.fill)
-            addProperty("mirrorStyle", stroke.style.mirrorStyle.coerceIn(0, 3))
-        })
+                }
+            })
+            add("style", JsonObject().apply {
+                addProperty("thickness", InkRules.clampThickness(normalized.style.thickness))
+                addProperty("lineCap", normalized.style.lineCap.key)
+                addProperty("lineJoin", normalized.style.lineJoin.key)
+                addProperty("color", normalized.style.color)
+                addProperty("fill", normalized.style.fill)
+                addProperty("mirrorStyle", normalized.style.mirrorStyle.coerceIn(0, 3))
+            })
+        }
     }
 
     /**
@@ -218,8 +225,8 @@ object GmmCodec {
                 fill = styleObj?.boolOr("fill", false) ?: false,
                 mirrorStyle = (styleObj?.intOr("mirrorStyle", 0) ?: 0).coerceIn(0, 3)
             )
-            val path = InkPath(segments, style)
-            if (InkRules.isValidPath(path)) {
+            val path = InkRules.makePath(segments, style)
+            if (path != null) {
                 result.add(
                     GeoShape(
                         points = emptyList(),
@@ -331,7 +338,11 @@ object GmmCodec {
             deleted = false,
             shapeType = type,
             vertexFormat = vertexFormat,
-            mirrorStyle = obj.intOr("mirrorStyle", 0).coerceIn(0, 3)
+            mirrorStyle = obj.intOr("mirrorStyle", 0).coerceIn(0, 3),
+            fill = obj.boolOr("fill", true),
+            outlineThickness = InkRules.clampThickness(
+                obj.floatOr("outlineThickness", DEFAULT_INK_THICKNESS)
+            )
         )
     }
 
@@ -360,8 +371,7 @@ object GmmCodec {
             fill = styleObj?.boolOr("fill", false) ?: false,
             mirrorStyle = (styleObj?.intOr("mirrorStyle", 0) ?: 0).coerceIn(0, 3)
         )
-        val path = InkPath(segments, style)
-        return if (InkRules.isValidPath(path)) path else null
+        return InkRules.makePath(segments, style)
     }
 
     /** Rebuilds user-facing points from the tessellated vertex buffer of version-2 files. */

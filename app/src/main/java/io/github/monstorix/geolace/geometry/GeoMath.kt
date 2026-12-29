@@ -139,12 +139,67 @@ object GeoMath {
         return listOf(shape, mirrorShape(shape, style))
     }
 
-    fun shapeContains(shape: GeoShape, x: Float, y: Float): Boolean {
+    fun shapeContains(shape: GeoShape, x: Float, y: Float, tolerance: Float = 0f): Boolean {
         if (shape.deleted) return false
         if (shape.shapeType == ShapeType.STROKE) {
-            return shape.stroke?.let { StrokeMath.hitTest(it, x, y) } ?: false
+            return shape.stroke?.let { StrokeMath.hitTest(it, x, y, tolerance) } ?: false
         }
-        return variants(shape).any { containsSingle(it, x, y) }
+        return if (shape.fill) {
+            variants(shape).any { containsSingle(it, x, y) }
+        } else {
+            variants(shape).any { containsOutline(it, x, y, tolerance) }
+        }
+    }
+
+    private fun containsOutline(shape: GeoShape, x: Float, y: Float, tolerance: Float): Boolean {
+        val halfWidth = InkRules.clampThickness(shape.outlineThickness) / 2f + tolerance
+        return when (shape.shapeType) {
+            ShapeType.CIRCLE -> {
+                val c = circle(shape) ?: return false
+                val distance = hypot(
+                    (x - c.first).toDouble(),
+                    (y - c.second).toDouble()
+                ).toFloat()
+                abs(distance - c.third) <= halfWidth
+            }
+            ShapeType.ARC -> {
+                val spec = arcSpec(shape) ?: return false
+                val points = arcPoints(spec, 48)
+                outlineContains(points, x, y, halfWidth)
+            }
+            else -> outlineContains(points(shape), x, y, halfWidth)
+        }
+    }
+
+    private fun outlineContains(
+        points: List<Pair<Float, Float>>,
+        x: Float,
+        y: Float,
+        halfWidth: Float
+    ): Boolean {
+        if (points.size < 2) return false
+        var previous = points.last()
+        for (point in points) {
+            if (distanceToSegment(x, y, previous, point) <= halfWidth) return true
+            previous = point
+        }
+        return false
+    }
+
+    private fun distanceToSegment(
+        x: Float,
+        y: Float,
+        a: Pair<Float, Float>,
+        b: Pair<Float, Float>
+    ): Float {
+        val dx = b.first - a.first
+        val dy = b.second - a.second
+        val lengthSq = dx * dx + dy * dy
+        if (lengthSq < 1e-9f) return hypot((x - a.first).toDouble(), (y - a.second).toDouble()).toFloat()
+        val t = (((x - a.first) * dx + (y - a.second) * dy) / lengthSq).coerceIn(0f, 1f)
+        val px = a.first + t * dx
+        val py = a.second + t * dy
+        return hypot((x - px).toDouble(), (y - py).toDouble()).toFloat()
     }
 
     private fun containsSingle(shape: GeoShape, x: Float, y: Float): Boolean {
@@ -201,6 +256,7 @@ object GeoMath {
             if (py > maxY) maxY = py
         }
         var any = false
+        var outlinePad = 0f
         for (shape in shapes) {
             if (!includeDeleted && shape.deleted) continue
             if (shape.shapeType == ShapeType.STROKE) {
@@ -211,6 +267,9 @@ object GeoMath {
                 continue
             }
             if (shape.points.isEmpty()) continue
+            if (!shape.fill) {
+                outlinePad = max(outlinePad, InkRules.clampThickness(shape.outlineThickness) / 2f)
+            }
             any = true
             for (variant in variants(shape)) {
                 when (variant.shapeType) {
@@ -228,7 +287,7 @@ object GeoMath {
             }
         }
         if (!any) return null
-        return Bounds(minX, minY, maxX, maxY)
+        return Bounds(minX - outlinePad, minY - outlinePad, maxX + outlinePad, maxY + outlinePad)
     }
 
     fun union(first: Bounds?, second: Bounds?): Bounds? {

@@ -17,8 +17,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.geometry.GeoMath
 import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.ShapeType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -330,7 +332,7 @@ class EditorGestureTest {
     }
 
     @Test
-    fun inkControlsExposeCapJoinAndFill() {
+    fun inkControlsExposeCapAndJoin() {
         openNewDrawing()
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
         waitForText(s(R.string.stroke_thickness, 15))
@@ -340,8 +342,77 @@ class EditorGestureTest {
 
         rule.onNodeWithText(s(R.string.ink_join_label, s(R.string.ink_join_round))).performClick()
         waitForText(s(R.string.ink_join_label, s(R.string.ink_join_bevel)))
+    }
 
-        rule.onNodeWithText(s(R.string.ink_fill)).performClick()
+    @Test
+    fun inkStrokeClosesAndFillsWhenTappingFirstPoint() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a = c + Offset(-2 * s, -s)
+        val b = c + Offset(2 * s, -s)
+        val d = c + Offset(0f, s)
+        rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
+        waitForText(s(R.string.stroke_thickness, 15))
+        canvas().performTouchInput { click(a) }
         rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        waitForText(s(R.string.ink_close_fill_hint))
+        canvas().performTouchInput { click(a) }
+
+        val shape = waitForShape(id) { it.isNotEmpty() }.single()
+        assertEquals(ShapeType.STROKE, shape.shapeType)
+        assertTrue(shape.stroke!!.segments.any { it.type == InkSegmentType.CLOSE })
+        assertTrue(shape.stroke!!.style.fill)
+    }
+
+    @Test
+    fun fillModeChipAppliesToGeometryAndClosedStrokes() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+
+        rule.onNodeWithText(
+            s(R.string.fill_mode_label, s(R.string.fill_mode_filled))
+        ).performClick()
+        waitForText(s(R.string.fill_mode_label, s(R.string.fill_mode_outline)))
+
+        val a = c + Offset(-2 * s, -2 * s)
+        val b = c + Offset(2 * s, -2 * s)
+        val d = c + Offset(0f, 2 * s)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+        val geometry = waitForShape(id) { it.isNotEmpty() }.single()
+        assertFalse(geometry.fill)
+        assertEquals(15f, geometry.outlineThickness, 0.01f)
+
+        rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
+        waitForText(s(R.string.ink_join_label, s(R.string.ink_join_round)))
+        val p1 = c + Offset(-2 * s, -3 * s)
+        val p2 = c + Offset(2 * s, -3 * s)
+        val p3 = c + Offset(0f, -2 * s)
+        canvas().performTouchInput { click(p1) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(p2) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(p3) }
+        rule.waitForIdle()
+        waitForText(s(R.string.ink_close_outline_hint))
+        canvas().performTouchInput { click(p1) }
+
+        val shapes = waitForShape(id) { it.size == 2 }
+        val stroke = shapes.last().stroke!!
+        assertTrue(stroke.segments.any { it.type == InkSegmentType.CLOSE })
+        assertFalse(stroke.style.fill)
     }
 }

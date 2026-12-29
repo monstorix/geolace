@@ -2,11 +2,18 @@ package io.github.monstorix.geolace
 
 import io.github.monstorix.geolace.io.GmmCodec
 import io.github.monstorix.geolace.io.GmmFormatException
+import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.InkLineCap
 import io.github.monstorix.geolace.model.InkLineJoin
+import io.github.monstorix.geolace.model.InkPath
+import io.github.monstorix.geolace.model.InkPoint
+import io.github.monstorix.geolace.model.InkSegment
 import io.github.monstorix.geolace.model.InkSegmentType
+import io.github.monstorix.geolace.model.InkStyle
 import io.github.monstorix.geolace.model.ShapeType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -85,6 +92,8 @@ class GmmCodecTest {
             assertEquals(a.segmentFlag, b.segmentFlag)
             assertEquals(a.color, b.color)
             assertEquals(a.mirrorStyle, b.mirrorStyle)
+            assertEquals(a.fill, b.fill)
+            assertEquals(a.outlineThickness, b.outlineThickness, 0.001f)
             assertEquals(a.points.size, b.points.size)
             a.points.zip(b.points).forEach { (x, y) -> assertEquals(x, y, 0.001f) }
             val sa = a.stroke
@@ -252,5 +261,44 @@ class GmmCodecTest {
         assertEquals(2, decoded.shapes.single().mirrorStyle)
         assertEquals(mirrored.points, decoded.shapes.single().points)
         assertTrue(source.shapes.filter { it.shapeType != ShapeType.STROKE }.all { it.mirrorStyle == 0 })
+    }
+
+    @Test
+    fun geometryFillOutlineAndClosedStrokeFillRoundTrip() {
+        val source = GmmCodec.decode(sampleText())
+        val base = source.shapes.first { it.shapeType == ShapeType.POLYGON }
+        val wireframe = base.copy(fill = false, outlineThickness = 40f)
+        val stroke = GeoShape(
+            color = 0xFF112233.toInt(),
+            shapeType = ShapeType.STROKE,
+            stroke = InkPath(
+                segments = listOf(
+                    InkSegment(
+                        InkSegmentType.LINE,
+                        listOf(InkPoint(0f, 0f), InkPoint(30f, 0f))
+                    ),
+                    InkSegment(InkSegmentType.CLOSE, emptyList())
+                ),
+                style = InkStyle(fill = false, thickness = 8f)
+            )
+        )
+        val encoded = GmmCodec.encode(
+            DrawingFile(shapes = listOf(wireframe, stroke), bgColor = -1)
+        )
+        val decoded = GmmCodec.decode(encoded)
+        val decodedWireframe = decoded.shapes[0]
+        assertFalse(decodedWireframe.fill)
+        assertEquals(40f, decodedWireframe.outlineThickness, 0.001f)
+        val decodedStroke = decoded.shapes[1].stroke!!
+        assertTrue(decodedStroke.segments.any { it.type == InkSegmentType.CLOSE })
+        assertFalse(decodedStroke.style.fill)
+
+        val legacy = GmmCodec.decode(
+            """{"shapeArray":{"shapeArray":[
+                {"points":[0,0,10,0,0,10],"color":-1,"shapeType":0}
+            ]}}"""
+        ).shapes.single()
+        assertTrue(legacy.fill)
+        assertEquals(15f, legacy.outlineThickness, 0.001f)
     }
 }

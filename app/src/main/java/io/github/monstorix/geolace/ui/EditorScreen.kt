@@ -110,6 +110,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -592,7 +593,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                             val stroke = shape.stroke
                             if (shape.shapeType == ShapeType.STROKE && stroke != null) {
                                 val style = stroke.style
-                                if (style.fill) drawPath(path, Color(style.color))
+                                if (InkRules.isFilled(stroke)) drawPath(path, Color(style.color))
                                 drawPath(
                                     path,
                                     Color(style.color),
@@ -603,7 +604,23 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     )
                                 )
                             } else {
-                                drawPath(path, Color(shape.color))
+                                val shapeColor = Color(shape.color)
+                                if (shape.fill) {
+                                    drawPath(path, shapeColor)
+                                } else {
+                                    drawPath(
+                                        path,
+                                        shapeColor,
+                                        style = Stroke(
+                                            width = InkRules.previewThickness(
+                                                shape.outlineThickness,
+                                                pxPerWorld
+                                            ),
+                                            cap = InkRenderer.composeCap(InkLineCap.ROUND),
+                                            join = InkRenderer.composeJoin(InkLineJoin.ROUND)
+                                        )
+                                    )
+                                }
                             }
                         }
                         if (!cameraMode && gridSpacingWorld > 0f) {
@@ -643,7 +660,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                             val stroke = shape.stroke
                             if (shape.shapeType == ShapeType.STROKE && stroke != null) {
                                 val style = stroke.style
-                                if (style.fill) {
+                                if (InkRules.isFilled(stroke)) {
                                     drawPath(path, selectionAccent.copy(alpha = 0.18f))
                                 }
                                 val width = InkRules.previewThickness(style.thickness, pxPerWorld)
@@ -667,7 +684,9 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     )
                                 )
                             } else {
-                                drawPath(path, selectionAccent.copy(alpha = 0.18f))
+                                if (shape.fill) {
+                                    drawPath(path, selectionAccent.copy(alpha = 0.18f))
+                                }
                                 drawPath(
                                     path,
                                     Color(bgColor),
@@ -779,6 +798,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         }
                         if (!cameraMode && tool == Tool.INK && inkPending.isNotEmpty()) {
                             val vertexColor = Color(inkStyle.color)
+                            val canClose = controller.canCloseInkPending()
                             if (inkType != InkSegmentType.CLOSE) {
                                 drawPath(
                                     InkRenderer.composePreview(
@@ -788,6 +808,28 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     ),
                                     vertexColor,
                                     style = Stroke(width = 2f * upp)
+                                )
+                            }
+                            if (canClose) {
+                                val firstPoint = inkPending.first()
+                                val lastPoint = inkPending.last()
+                                val closePath = Path().apply {
+                                    moveTo(lastPoint.x, lastPoint.y)
+                                    lineTo(firstPoint.x, firstPoint.y)
+                                }
+                                drawPath(
+                                    closePath,
+                                    CanvasContrast.adaptiveColor(
+                                        surfaceColorAt(firstPoint.x, firstPoint.y),
+                                        targetContrast = 3f,
+                                        minAlpha = 0.55f
+                                    ),
+                                    style = Stroke(
+                                        width = 1.6f * upp,
+                                        pathEffect = PathEffect.dashPathEffect(
+                                            floatArrayOf(8f * upp, 6f * upp)
+                                        )
+                                    )
                                 )
                             }
                             val pendingHalf = 3.5f * density * upp
@@ -806,6 +848,23 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     color = vertexColor,
                                     topLeft = Offset(point.x - pendingHalf, point.y - pendingHalf),
                                     size = Size(pendingHalf * 2f, pendingHalf * 2f)
+                                )
+                            }
+                            if (canClose) {
+                                val firstPoint = inkPending.first()
+                                val ringCenter = Offset(firstPoint.x, firstPoint.y)
+                                val ringRadius = pendingHalf * 2.35f
+                                drawCircle(
+                                    color = surfaceColorAt(firstPoint.x, firstPoint.y),
+                                    radius = ringRadius,
+                                    center = ringCenter,
+                                    style = Stroke(width = 3.2f * upp)
+                                )
+                                drawCircle(
+                                    color = selectionAccent,
+                                    radius = ringRadius,
+                                    center = ringCenter,
+                                    style = Stroke(width = 1.6f * upp)
                                 )
                             }
                         }
@@ -936,6 +995,7 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        FillModeChip(controller)
                         AssistChip(
                             onClick = { showThicknessDialog = true },
                             label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.roundToInt())) },
@@ -1000,22 +1060,22 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                             )
                         )
-                        FilterChip(
-                            selected = inkStyle.fill,
-                            onClick = { controller.toggleInkFill() },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(R.drawable.ic_fill),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.ink_fill)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                    }
+                    if (controller.canCloseInkPending()) {
+                        Text(
+                            text = stringResource(
+                                if (controller.fillClosedShapes) {
+                                    R.string.ink_close_fill_hint
+                                } else {
+                                    R.string.ink_close_outline_hint
+                                }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -1024,10 +1084,35 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    FillModeChip(controller)
+                    if (!controller.fillClosedShapes) {
+                        AssistChip(
+                            onClick = { showThicknessDialog = true },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.stroke_thickness,
+                                        controller.activeInkStyle().thickness.roundToInt()
+                                    )
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.ic_stroke),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                        )
+                    }
                     AssistChip(
                         onClick = { controller.cycleGeometryMirror() },
                         label = { Text(inkMirrorLabel(controller.geometryMirrorStyle)) },
@@ -1114,6 +1199,34 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
             onDismiss = { showThicknessDialog = false }
         )
     }
+}
+
+@Composable
+private fun FillModeChip(controller: EditorController) {
+    val filled = controller.fillClosedShapes
+    AssistChip(
+        onClick = { controller.chooseClosedFill(!filled) },
+        label = {
+            Text(
+                stringResource(
+                    R.string.fill_mode_label,
+                    stringResource(
+                        if (filled) R.string.fill_mode_filled else R.string.fill_mode_outline
+                    )
+                )
+            )
+        },
+        leadingIcon = {
+            Icon(
+                painterResource(if (filled) R.drawable.ic_filled else R.drawable.ic_outline),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        )
+    )
 }
 
 @Composable

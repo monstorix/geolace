@@ -230,7 +230,7 @@ object StrokeMath {
         for (contour in contours) {
             val points = contour.points
             if (points.isEmpty()) continue
-            if (path.style.fill && contour.closed && points.size >= 3 &&
+            if (InkRules.isFilled(path) && contour.closed && points.size >= 3 &&
                 pointInPolygon(points, x, y)
             ) {
                 return true
