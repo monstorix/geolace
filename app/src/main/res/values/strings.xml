@@ -68,6 +68,7 @@
     <string name="tool_pick">Pick</string>
     <string name="tool_erase">Erase</string>
     <string name="stroke_thickness">Width %1$d</string>
+    <string name="thickness_chip_value">%1$d</string>
     <string name="thickness_title">Line width</string>
     <string name="thickness_hint">Use −1/−5 and +1/+5 for steps, or drag the slider to choose a width that fits the current view. Line width is stored in drawing units and scales with the canvas.</string>
     <string name="thickness_pixels">On screen: about %1$.1f px</string>
@@ -90,7 +91,11 @@
     <string name="ink_join_miter">Miter</string>
     <string name="ink_join_round">Round</string>
     <string name="ink_join_bevel">Bevel</string>
-    <string name="fill_mode_label">Closed: %1$s</string>
+    <string name="ink_style_title">Line style</string>
+    <string name="ink_style_chip">Style</string>
+    <string name="ink_cap_section">Line cap</string>
+    <string name="ink_join_section">Line join</string>
+    <string name="fill_mode_label">%1$s</string>
     <string name="fill_mode_filled">Filled</string>
     <string name="fill_mode_outline">Outline</string>
     <string name="ink_close_fill_hint">Tap the first point again to close and fill</string>
@@ -100,10 +105,10 @@
     <string name="selection_point_hint">Selected · drag to move · tap a point to edit</string>
     <string name="point_selected_hint">Point selected · drag to move</string>
     <string name="zoom_max_hint">Maximum zoom reached · finest grid</string>
-    <string name="mirror_none">No mirror</string>
-    <string name="mirror_x">Mirror X</string>
-    <string name="mirror_y">Mirror Y</string>
-    <string name="mirror_both">Mirror X &amp; Y</string>
+    <string name="mirror_none">None</string>
+    <string name="mirror_x">X</string>
+    <string name="mirror_y">Y</string>
+    <string name="mirror_both">X+Y</string>
     <string name="action_finish">Finish</string>
     <string name="action_clear_points">Clear points</string>
     <string name="action_to_back">To back</string>

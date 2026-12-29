@@ -14,8 +14,9 @@ PNG.
   same grid; line width stored in drawing units and scales with zoom, with
   ±1/±5 steps, an expanding logarithmic slider and a live pixel readout;
   cap, join, X/Y mirroring and a shared Filled/Outline switch with the
-  geometry tools. Closed strokes can be filled or left as outlines; open
-  strokes stay unfilled.
+  geometry tools. Cap and join choices live in a compact line-style dialog,
+  keeping the main option row to a single line on phones. Closed strokes can
+  be filled or left as outlines; open strokes stay unfilled.
 - **Shape mirroring** — polygons, circles and arcs can be mirrored across the
   center lines together with their reflected copies.
 - **Color selection** — 104 colors across 13 families, with final shades
@@ -29,8 +30,10 @@ PNG.
   duplicate, depth reorder and undo/redo for both geometry and strokes.
   Multiple objects can be selected to copy, cut, paste, duplicate, delete or
   recolor as one batch; a single selected object exposes its defining points
-  for dragging or deletion. Selected shapes get a dashed outline, bounding
-  box and a short hint so the active shape is easy to spot.
+  for dragging or deletion. Secondary selection actions (cut, depth order and
+  vertex deletion) sit in a More menu so the primary action row stays at five
+  buttons even in one-handed mode. Selected shapes get a dashed outline,
+  bounding box and a short hint so the active shape is easy to spot.
 - **Canvas navigation** — pan and pinch zoom, adaptive lattice spacing and
   reference marks that keep their contrast against the drawing surface. The
   dot lattice keeps subdividing as you zoom in; at the maximum zoom a border

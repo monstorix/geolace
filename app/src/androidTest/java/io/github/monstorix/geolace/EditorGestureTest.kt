@@ -2,6 +2,7 @@ package io.github.monstorix.geolace
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -234,12 +235,19 @@ class EditorGestureTest {
 
         val centroid = (a + b + d) / 3f
         canvas().performTouchInput { longClick(centroid) }
-        waitForDescription(s(R.string.action_to_back))
+        waitForDescription(s(R.string.action_more))
+        rule.onNodeWithContentDescription(s(R.string.action_more)).performClick()
+        waitForText(s(R.string.action_to_back))
+        waitForText(s(R.string.action_cut))
+        rule.onNodeWithText(s(R.string.action_to_back)).performClick()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.action_to_back)).fetchSemanticsNodes().isEmpty()
+        }
 
         val empty = c + Offset(0f, -4 * s)
         canvas().performTouchInput { click(empty) }
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithContentDescription(s(R.string.action_to_back)).fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithContentDescription(s(R.string.action_more)).fetchSemanticsNodes().isEmpty()
         }
         waitForDescription(s(R.string.tool_draw))
     }
@@ -277,8 +285,8 @@ class EditorGestureTest {
     fun thicknessDialogAllowsSingleAndFiveStepAdjustment() {
         openNewDrawing()
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
-        waitForText(s(R.string.stroke_thickness, 15))
-        rule.onNodeWithText(s(R.string.stroke_thickness, 15)).performClick()
+        waitForText(s(R.string.thickness_chip_value, 15))
+        rule.onNodeWithText(s(R.string.thickness_chip_value, 15)).performClick()
         waitForText(s(R.string.thickness_title))
 
         rule.onNodeWithContentDescription(s(R.string.thickness_increase_five)).performClick()
@@ -319,7 +327,7 @@ class EditorGestureTest {
 
         val centroid = (a + b + d) / 3f
         canvas().performTouchInput { longClick(centroid) }
-        waitForDescription(s(R.string.action_to_back))
+        waitForDescription(s(R.string.action_more))
         waitForText(s(R.string.selection_point_hint))
         canvas().performTouchInput {
             swipe(start = centroid, end = centroid + Offset(2 * step, 2 * step), durationMillis = 400)
@@ -342,13 +350,25 @@ class EditorGestureTest {
     fun inkControlsExposeCapAndJoin() {
         openNewDrawing()
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
-        waitForText(s(R.string.stroke_thickness, 15))
+        waitForText(s(R.string.thickness_chip_value, 15))
 
-        rule.onNodeWithText(s(R.string.ink_cap_label, s(R.string.ink_cap_round))).performClick()
-        waitForText(s(R.string.ink_cap_label, s(R.string.ink_cap_square)))
+        rule.onNodeWithText(s(R.string.ink_style_chip)).performClick()
+        waitForText(s(R.string.ink_style_title))
 
-        rule.onNodeWithText(s(R.string.ink_join_label, s(R.string.ink_join_round))).performClick()
-        waitForText(s(R.string.ink_join_label, s(R.string.ink_join_bevel)))
+        val squareCap = rule.onNodeWithContentDescription(
+            s(R.string.ink_cap_label, s(R.string.ink_cap_square))
+        )
+        squareCap.performClick()
+        squareCap.assertIsSelected()
+        val bevelJoin = rule.onNodeWithContentDescription(
+            s(R.string.ink_join_label, s(R.string.ink_join_bevel))
+        )
+        bevelJoin.performClick()
+        bevelJoin.assertIsSelected()
+        rule.onNodeWithText(s(R.string.action_close)).performClick()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.action_close)).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     @Test
@@ -361,7 +381,7 @@ class EditorGestureTest {
         val b = c + Offset(2 * s, -s)
         val d = c + Offset(0f, s)
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
-        waitForText(s(R.string.stroke_thickness, 15))
+        waitForText(s(R.string.thickness_chip_value, 15))
         canvas().performTouchInput { click(a) }
         rule.waitForIdle()
         canvas().performTouchInput { click(b) }
@@ -404,7 +424,7 @@ class EditorGestureTest {
         assertEquals(15f, geometry.outlineThickness, 0.01f)
 
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
-        waitForText(s(R.string.ink_join_label, s(R.string.ink_join_round)))
+        waitForText(s(R.string.ink_line))
         val p1 = c + Offset(-2 * s, -3 * s)
         val p2 = c + Offset(2 * s, -3 * s)
         val p3 = c + Offset(0f, -2 * s)
@@ -501,7 +521,9 @@ class EditorGestureTest {
             shape.points[0] < original.points[0] - gridWorld * 0.5f
         }
         waitForText(s(R.string.point_selected_hint))
-        rule.onNodeWithContentDescription(s(R.string.action_delete_point)).performClick()
+        rule.onNodeWithContentDescription(s(R.string.action_more)).performClick()
+        waitForText(s(R.string.action_delete_point))
+        rule.onNodeWithText(s(R.string.action_delete_point)).performClick()
         waitForShape(id) { shapes ->
             shapes.singleOrNull()?.points?.size == 6
         }

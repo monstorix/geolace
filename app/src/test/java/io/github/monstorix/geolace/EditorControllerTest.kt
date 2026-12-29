@@ -91,6 +91,10 @@ class EditorControllerTest {
             assertEquals(InkLineCap.SQUARE, controller.inkStyle.lineCap)
             controller.cycleInkLineJoin()
             assertEquals(InkLineJoin.BEVEL, controller.inkStyle.lineJoin)
+            controller.chooseInkLineCap(InkLineCap.BUTT)
+            assertEquals(InkLineCap.BUTT, controller.inkStyle.lineCap)
+            controller.chooseInkLineJoin(InkLineJoin.MITER)
+            assertEquals(InkLineJoin.MITER, controller.inkStyle.lineJoin)
             assertFalse(controller.inkStyle.fill)
 
             controller.chooseInkThickness(500f)

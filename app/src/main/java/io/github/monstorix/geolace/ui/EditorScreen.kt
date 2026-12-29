@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -964,8 +966,11 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun EditorControls(controller: EditorController, modifier: Modifier = Modifier) {
     var showThicknessDialog by remember { mutableStateOf(false) }
+    var showStyleDialog by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(28.dp),
@@ -1047,8 +1052,7 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                 ) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1076,17 +1080,16 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             )
                         }
                     }
-                    Row(
+                    FlowRow(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         FillModeChip(controller)
                         AssistChip(
                             onClick = { showThicknessDialog = true },
-                            label = { Text(stringResource(R.string.stroke_thickness, inkStyle.thickness.roundToInt())) },
+                            label = { Text(stringResource(R.string.thickness_chip_value, inkStyle.thickness.roundToInt())) },
                             leadingIcon = {
                                 Icon(
                                     painterResource(R.drawable.ic_stroke),
@@ -1112,31 +1115,9 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                             )
                         )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
                         AssistChip(
-                            onClick = { controller.cycleInkLineCap() },
-                            label = { Text(stringResource(R.string.ink_cap_label, inkCapLabel(inkStyle.lineCap))) },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(R.drawable.ic_cap),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        )
-                        AssistChip(
-                            onClick = { controller.cycleInkLineJoin() },
-                            label = { Text(stringResource(R.string.ink_join_label, inkJoinLabel(inkStyle.lineJoin))) },
+                            onClick = { showStyleDialog = true },
+                            label = { Text(stringResource(R.string.ink_style_chip)) },
                             leadingIcon = {
                                 Icon(
                                     painterResource(R.drawable.ic_join),
@@ -1169,13 +1150,12 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                 }
             }
             if (controller.tool == Tool.DRAW) {
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     FillModeChip(controller)
                     if (!controller.fillClosedShapes) {
@@ -1184,7 +1164,7 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             label = {
                                 Text(
                                     stringResource(
-                                        R.string.stroke_thickness,
+                                        R.string.thickness_chip_value,
                                         controller.activeInkStyle().thickness.roundToInt()
                                     )
                                 )
@@ -1224,7 +1204,6 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
@@ -1243,47 +1222,20 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     }
                     if (hasSelection) {
-                        if (controller.selectedIndices.size == 1 &&
-                            controller.selectedVertex != null
-                        ) {
-                            ActionIconButton(
-                                iconRes = R.drawable.ic_clear,
-                                description = stringResource(R.string.action_delete_point),
-                                onClick = { controller.deleteSelectedPoint() }
-                            )
-                        }
                         ActionIconButton(
                             iconRes = R.drawable.ic_copy,
                             description = stringResource(R.string.action_copy),
                             onClick = { controller.copySelected() }
                         )
+                    }
+                    if (hasClipboard) {
                         ActionIconButton(
-                            iconRes = R.drawable.ic_cut,
-                            description = stringResource(R.string.action_cut),
-                            onClick = { controller.cutSelected() }
+                            iconRes = R.drawable.ic_paste,
+                            description = stringResource(R.string.action_paste),
+                            onClick = { controller.pasteClipboard() }
                         )
-                        if (controller.selectedIndices.size == 1) {
-                            ActionIconButton(
-                                iconRes = R.drawable.send_to_back,
-                                description = stringResource(R.string.action_to_back),
-                                onClick = { controller.sendToBack() }
-                            )
-                            ActionIconButton(
-                                iconRes = R.drawable.send_backward,
-                                description = stringResource(R.string.action_backward),
-                                onClick = { controller.sendBackward() }
-                            )
-                            ActionIconButton(
-                                iconRes = R.drawable.bring_forward,
-                                description = stringResource(R.string.action_forward),
-                                onClick = { controller.bringForward() }
-                            )
-                            ActionIconButton(
-                                iconRes = R.drawable.bring_to_front,
-                                description = stringResource(R.string.action_to_front),
-                                onClick = { controller.bringToFront() }
-                            )
-                        }
+                    }
+                    if (hasSelection) {
                         ActionIconButton(
                             iconRes = R.drawable.ic_duplicate,
                             description = stringResource(R.string.action_duplicate),
@@ -1294,13 +1246,102 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             description = stringResource(R.string.action_delete),
                             onClick = { controller.deleteSelected() }
                         )
-                    }
-                    if (hasClipboard) {
-                        ActionIconButton(
-                            iconRes = R.drawable.ic_paste,
-                            description = stringResource(R.string.action_paste),
-                            onClick = { controller.pasteClipboard() }
-                        )
+                        Box {
+                            ActionIconButton(
+                                iconRes = R.drawable.ic_more,
+                                description = stringResource(R.string.action_more),
+                                onClick = { showMoreMenu = true }
+                            )
+                            DropdownMenu(
+                                expanded = showMoreMenu,
+                                onDismissRequest = { showMoreMenu = false }
+                            ) {
+                                if (controller.selectedIndices.size == 1 &&
+                                    controller.selectedVertex != null
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_delete_point)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                painterResource(R.drawable.ic_clear),
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            controller.deleteSelectedPoint()
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_cut)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.ic_cut),
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        controller.cutSelected()
+                                    }
+                                )
+                                if (controller.selectedIndices.size == 1) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_to_back)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                painterResource(R.drawable.send_to_back),
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            controller.sendToBack()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_backward)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                painterResource(R.drawable.send_backward),
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            controller.sendBackward()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_forward)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                painterResource(R.drawable.bring_forward),
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            controller.bringForward()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_to_front)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                painterResource(R.drawable.bring_to_front),
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            controller.bringToFront()
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1314,6 +1355,15 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
             onThicknessChange = { controller.chooseInkThickness(it) },
             onThicknessStep = { controller.stepInkThickness(it) },
             onDismiss = { showThicknessDialog = false }
+        )
+    }
+    if (showStyleDialog) {
+        InkStyleDialog(
+            lineCap = controller.activeInkStyle().lineCap,
+            lineJoin = controller.activeInkStyle().lineJoin,
+            onCap = { controller.chooseInkLineCap(it) },
+            onJoin = { controller.chooseInkLineJoin(it) },
+            onDismiss = { showStyleDialog = false }
         )
     }
 }
@@ -1343,6 +1393,71 @@ private fun FillModeChip(controller: EditorController) {
         colors = AssistChipDefaults.assistChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
         )
+    )
+}
+
+@Composable
+private fun InkStyleDialog(
+    lineCap: InkLineCap,
+    lineJoin: InkLineJoin,
+    onCap: (InkLineCap) -> Unit,
+    onJoin: (InkLineJoin) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ink_style_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.ink_cap_section),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InkLineCap.entries.forEach { cap ->
+                        val label = inkCapLabel(cap)
+                        val description = stringResource(R.string.ink_cap_label, label)
+                        FilterChip(
+                            selected = lineCap == cap,
+                            onClick = { onCap(cap) },
+                            label = { Text(label) },
+                            modifier = Modifier.semantics {
+                                contentDescription = description
+                            }
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.ink_join_section),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InkLineJoin.entries.forEach { join ->
+                        val label = inkJoinLabel(join)
+                        val description = stringResource(R.string.ink_join_label, label)
+                        FilterChip(
+                            selected = lineJoin == join,
+                            onClick = { onJoin(join) },
+                            label = { Text(label) },
+                            modifier = Modifier.semantics {
+                                contentDescription = description
+                            }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        }
     )
 }
 

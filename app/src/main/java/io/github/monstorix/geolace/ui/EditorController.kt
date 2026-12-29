@@ -303,6 +303,14 @@ class EditorController(
         inkStyle = inkStyle.copy(lineJoin = entries[(inkStyle.lineJoin.ordinal + 1) % entries.size])
     }
 
+    fun chooseInkLineCap(cap: InkLineCap) {
+        inkStyle = inkStyle.copy(lineCap = cap)
+    }
+
+    fun chooseInkLineJoin(join: InkLineJoin) {
+        inkStyle = inkStyle.copy(lineJoin = join)
+    }
+
     fun hasInkSegments(): Boolean = shapes.any { it.shapeType == ShapeType.STROKE }
 
     /** Whether the current point-defined authoring state can be finished. */

@@ -29,6 +29,7 @@ implemented.
 | Unified lattice strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive lattice snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/color and mirror 0–3; shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
 | Geometry mirror | Filled polygons, circles and arcs carry `mirrorStyle` 0–3; draw/export/hit-test/bounds include the reflected copy; arc sweep flips under a single-axis mirror; v5 codec round-trips the field with legacy default 0 | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, device gesture test) |
 | Shared filled/outline mode | Geometry shapes carry `fill` (legacy default true) and `outlineThickness`; the Draw and Ink tools share one closed-style switch. Outline geometry renders and exports as an outline with round caps/joins; selection hit-tests and bounds account for the stroke width | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, `EditorControllerTest`; device gesture test) |
+| Compact tool options and selection actions | Draw and Ink options sit in `FlowRow` rows; stroke cap/join are grouped into a line-style dialog (`ic_line`/`ink_style_chip`) that still exposes every option in one tap after opening; selection keeps Copy, Paste, Duplicate, Delete and More visible, while Cut, depth order and vertex deletion live under More. The compact panel was checked in centered and one-handed layouts | Done (device gesture tests; manual centered/one-handed check) |
 | Stroke caps, joins and closed-stroke fill | Butt/round/square caps and miter/round/bevel joins; tapping the first point again closes the path, and the shared Filled/Outline switch decides whether the closed stroke is filled or an outline. Finish leaves it open and unfilled. Legacy `fill: true` open strokes are normalized on read/write; closed outlines are preserved; style persists in `.gmm` and renders in editor, PNG and SVG | Done (`EditorControllerTest`, `InkRulesTest`, `SvgExporterTest`, `InkRendererTest`; device gesture test) |
 | Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device width dialog test) |
 | Adaptive canvas reference marks | Lattice dots, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
@@ -112,7 +113,8 @@ implemented.
 - `./gradlew :app:connectedDebugAndroidTest` compiles **13 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
   long-press reorder, geometry mirror twin, width ±1/±5 dialog, plus newly
-  added selected-shape drag/duplicate, ink cap/join controls, ink
+  added selected-shape drag/duplicate, ink line-style dialog cap/join
+  controls, ink
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
   recolor, vertex drag/delete, and the maximum-zoom grid notice).
   All thirteen pass on a connected 1440×3200 Android 17 device. Keep the screen awake
@@ -140,6 +142,11 @@ implemented.
   fused palette schemes (tonal scale, complementary with neutrals, final
   swatch selection), multi-select hint, batch recolor, copy/paste, and
   polygon vertex handle drag/delete.
+- Manual device pass after the compact toolbar update: INK and DRAW options
+  fit in one option row in centered mode; the line-style dialog selects cap
+  and join; single selection shows Copy/Duplicate/Delete/More and the More
+  menu exposes Cut and depth order; copying adds Paste and the five-button row
+  still fits in one-handed left mode.
 
 ## Not verified / known gaps
 
