@@ -37,7 +37,7 @@ class GmmFormatException(message: String) : Exception(message)
  * and stores point-defined strokes as [ShapeType.STROKE] objects in the same shape list.
  * Readers accept every earlier geometry layout (missing `points` are recovered from
  * tessellated `vertices`), convert version 4 board/layer ink into world-space stroke
- * objects, and ignore the removed version 3 freehand ink object. Writers always emit
+ * objects. Writers always emit
  * version 5, normalise the camera to fine world units (scale=1, maxZoom=100000) and also
  * emit the short palette keys.
  */

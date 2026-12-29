@@ -23,6 +23,7 @@
     <string name="cd_tutorials">Open tutorials</string>
     <string name="cd_sample_drawing">Open the sample drawing</string>
     <string name="cd_about">About Geolace</string>
+    <string name="cd_settings">Settings</string>
     <string name="new_drawing">New drawing</string>
     <string name="your_drawings">Your drawings</string>
     <string name="empty_home_title">Start with a blank canvas</string>
@@ -95,6 +96,9 @@
     <string name="ink_close_fill_hint">Tap the first point again to close and fill</string>
     <string name="ink_close_outline_hint">Tap the first point again to close the path</string>
     <string name="selection_hint">Selected · drag to move</string>
+    <string name="selection_multi_hint">%1$d selected · drag to move</string>
+    <string name="selection_point_hint">Selected · drag to move · tap a point to edit</string>
+    <string name="point_selected_hint">Point selected · drag to move</string>
     <string name="zoom_max_hint">Maximum zoom reached · finest grid</string>
     <string name="mirror_none">No mirror</string>
     <string name="mirror_x">Mirror X</string>
@@ -106,6 +110,10 @@
     <string name="action_backward">Backward</string>
     <string name="action_forward">Forward</string>
     <string name="action_to_front">To front</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_cut">Cut</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_delete_point">Delete point</string>
     <string name="palette_colors">Colors</string>
     <string name="palette_current_color">Current color</string>
     <string name="palette_palette">Palette</string>
@@ -120,6 +128,21 @@
     <string name="palette_brightness">Brightness</string>
     <string name="palette_tones">Tonal scale</string>
     <string name="palette_selected_color">Selected color</string>
+    <string name="palette_scheme_label">Color scheme</string>
+    <string name="palette_scheme_tones">Tonal scale</string>
+    <string name="palette_scheme_open_hues">Open hues</string>
+    <string name="palette_scheme_analogous">Analogous</string>
+    <string name="palette_scheme_monochrome">Monochrome</string>
+    <string name="palette_scheme_complement">Complement</string>
+    <string name="palette_scheme_split_complement">Split complement</string>
+    <string name="palette_scheme_rectangle">Rectangle</string>
+    <string name="palette_scheme_triad">Triad</string>
+    <string name="palette_scheme_square">Square</string>
+    <string name="palette_include_neutrals">Include neutrals</string>
+    <string name="palette_final_colors_hint">The scheme changes the swatches below. Tap a swatch to use its color.</string>
+    <string name="palette_selection_hint">%1$d selected · choosing a color recolors them</string>
+    <string name="palette_selection_custom_hint">%1$d selected · adjust the color, then tap Apply to selection</string>
+    <string name="palette_apply_to_selection">Apply to selection</string>
     <string name="error_write_file">Unable to write the file</string>
     <string name="drawing_file_fallback">drawing</string>
 
@@ -223,4 +246,32 @@
     <string name="delete_drawing_body">\"%1$s\" will be deleted permanently. This action cannot be undone.</string>
     <string name="empty_trash_title">Empty trash?</string>
     <string name="empty_trash_body">Permanently delete all items in the trash? This action cannot be undone.</string>
+
+    <!-- Settings and welcome -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_drawing">Drawing defaults</string>
+    <string name="settings_default_width">Default stroke width</string>
+    <string name="settings_default_width_value">%1$d</string>
+    <string name="settings_default_closed">Closed paths</string>
+    <string name="settings_default_closed_desc">Applies to new geometry and closed point strokes.</string>
+    <string name="settings_one_handed">One-handed toolbar</string>
+    <string name="settings_one_handed_off">Center</string>
+    <string name="settings_one_handed_left">Left</string>
+    <string name="settings_one_handed_right">Right</string>
+    <string name="settings_one_handed_desc">Places the editor toolbar toward the left or right side for thumb reach.</string>
+    <string name="settings_about">About Geolace</string>
+    <string name="settings_show_welcome">Show welcome again</string>
+    <string name="welcome_title">Welcome to Geolace</string>
+    <string name="welcome_body">Draw with points, arcs and polygons on a dot grid that scales with your view. Add point-snapped strokes, mirror while drawing, and set any line width from a hairline to bold.</string>
+    <string name="welcome_feature_grid">A dot grid that zooms and snaps</string>
+    <string name="welcome_feature_ink">Point-snapped strokes with width, caps and joins</string>
+    <string name="welcome_feature_selection">Select, move, copy and edit points</string>
+    <string name="welcome_feature_export">Automatic saving, SVG/PNG export and sharing</string>
+    <string name="welcome_start">Start drawing</string>
+    <string name="welcome_credit">Inspired by Geomme and Dotgrid</string>
 </resources>

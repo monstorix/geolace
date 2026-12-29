@@ -48,4 +48,17 @@ class PalettesTest {
         }
         assertEquals(2, Palettes.tonalScale(20f, 0.5f, steps = 1).size)
     }
+
+    @Test
+    fun fusedPaletteDefaultsToTonesAndKeepsLegacySchemes() {
+        assertEquals(Palettes.TONES_SCHEME, Palettes.DEFAULT_SCHEME)
+        assertEquals(Palettes.groups[0].toList(), Palettes.schemeColors(Palettes.TONES_SCHEME, 0, true))
+        val legacy = Palettes.schemeColors(0, 0, true)
+        assertTrue(legacy.isNotEmpty())
+        assertTrue(legacy.any { it !in Palettes.groups[0].toList() })
+        assertEquals(
+            Palettes.groups.last().toList(),
+            Palettes.schemeColors(0, Palettes.groups.lastIndex, true)
+        )
+    }
 }

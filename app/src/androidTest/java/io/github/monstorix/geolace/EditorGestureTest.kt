@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
@@ -16,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.geometry.Palettes
 import io.github.monstorix.geolace.model.DrawingFile
 import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.ShapeType
@@ -26,6 +28,7 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.log2
 import kotlin.math.pow
@@ -62,6 +65,10 @@ class EditorGestureTest {
     }
 
     private fun openNewDrawing(): String {
+        val welcome = s(R.string.welcome_start)
+        if (rule.onAllNodesWithText(welcome).fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText(welcome).performScrollTo().performClick()
+        }
         waitForDescription(s(R.string.cd_import))
         val before = freshList().map { it.id }.toSet()
         rule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
@@ -313,7 +320,7 @@ class EditorGestureTest {
         val centroid = (a + b + d) / 3f
         canvas().performTouchInput { longClick(centroid) }
         waitForDescription(s(R.string.action_to_back))
-        waitForText(s(R.string.selection_hint))
+        waitForText(s(R.string.selection_point_hint))
         canvas().performTouchInput {
             swipe(start = centroid, end = centroid + Offset(2 * step, 2 * step), durationMillis = 400)
         }
@@ -414,5 +421,89 @@ class EditorGestureTest {
         val stroke = shapes.last().stroke!!
         assertTrue(stroke.segments.any { it.type == InkSegmentType.CLOSE })
         assertFalse(stroke.style.fill)
+    }
+
+    @Test
+    fun multiSelectCopiesPastesAndBatchRecolors() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val a1 = c + Offset(-3 * s, -2 * s)
+        val b1 = c + Offset(-s, -2 * s)
+        val d1 = c + Offset(-2 * s, 0f)
+        listOf(a1, b1, d1, a1).forEach { point ->
+            canvas().performTouchInput { click(point) }
+            rule.waitForIdle()
+        }
+        val a2 = c + Offset(s, -2 * s)
+        val b2 = c + Offset(3 * s, -2 * s)
+        val d2 = c + Offset(2 * s, 0f)
+        listOf(a2, b2, d2, a2).forEach { point ->
+            canvas().performTouchInput { click(point) }
+            rule.waitForIdle()
+        }
+        waitForShape(id) { it.size == 2 }
+
+        canvas().performTouchInput { longClick((a1 + b1 + d1) / 3f) }
+        waitForText(s(R.string.selection_point_hint))
+        canvas().performTouchInput { click((a2 + b2 + d2) / 3f) }
+        waitForText(s(R.string.selection_multi_hint, 2))
+
+        rule.onNodeWithContentDescription(s(R.string.action_copy)).performClick()
+        waitForDescription(s(R.string.action_paste))
+        rule.onNodeWithContentDescription(s(R.string.action_paste)).performClick()
+        waitForShape(id) { it.size == 4 }
+
+        rule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
+        waitForText(s(R.string.palette_standard))
+        val firstFamily = ApplicationProvider.getApplicationContext<android.content.Context>()
+            .resources.getStringArray(R.array.palette_group_names)[0]
+        rule.onNodeWithText(firstFamily).performClick()
+        val color = Palettes.groups[0][0]
+        val hex = String.format(Locale.US, "#%06X", color and 0xFFFFFF)
+        rule.onNodeWithContentDescription(hex).performClick()
+        waitForShape(id) { shapes ->
+            shapes.size == 4 && shapes.drop(2).all { it.color == color }
+        }
+    }
+
+    @Test
+    fun selectedPolygonVertexCanBeDraggedAndDeleted() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val s = spacingPx(size)
+        val density = rule.density.density
+        val dpHeight = size.height / density
+        val target = 192f * 100f / dpHeight
+        var gridWorld = 15f
+        while (gridWorld * 2f <= target) gridWorld *= 2f
+
+        val a = c + Offset(-2 * s, -2 * s)
+        val b = c + Offset(2 * s, -2 * s)
+        val d = c + Offset(2 * s, 2 * s)
+        val e = c + Offset(-2 * s, 2 * s)
+        listOf(a, b, d, e, a).forEach { point ->
+            canvas().performTouchInput { click(point) }
+            rule.waitForIdle()
+        }
+        val original = waitForShape(id) { it.isNotEmpty() }.single()
+        assertEquals(8, original.points.size)
+
+        canvas().performTouchInput { longClick(c) }
+        waitForText(s(R.string.selection_point_hint))
+        canvas().performTouchInput {
+            swipe(start = a, end = a + Offset(-s, 0f), durationMillis = 400)
+        }
+        waitForShape(id) { shapes ->
+            val shape = shapes.singleOrNull() ?: return@waitForShape false
+            shape.points[0] < original.points[0] - gridWorld * 0.5f
+        }
+        waitForText(s(R.string.point_selected_hint))
+        rule.onNodeWithContentDescription(s(R.string.action_delete_point)).performClick()
+        waitForShape(id) { shapes ->
+            shapes.singleOrNull()?.points?.size == 6
+        }
     }
 }

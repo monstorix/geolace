@@ -15,13 +15,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
+import io.github.monstorix.geolace.data.SettingsStore
 import io.github.monstorix.geolace.ui.GeolaceApp
 import io.github.monstorix.geolace.ui.GeolaceTheme
 
 class MainActivity : ComponentActivity() {
     private var pendingUri by mutableStateOf<Uri?>(null)
     private lateinit var repository: DrawingRepository
+    private lateinit var settingsStore: SettingsStore
+    private var settings by mutableStateOf(AppSettings())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,12 +36,19 @@ class MainActivity : ComponentActivity() {
             window.decorView.setForceDarkAllowed(false)
         }
         repository = DrawingRepository(applicationContext)
+        settingsStore = SettingsStore(applicationContext)
+        settings = settingsStore.load()
         pendingUri = intent?.data
         setContent {
-            GeolaceTheme {
+            GeolaceTheme(themeMode = settings.themeMode) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     GeolaceApp(
                         repository = repository,
+                        settings = settings,
+                        onSettingsChange = { updated ->
+                            settings = updated
+                            settingsStore.save(updated)
+                        },
                         incomingUri = pendingUri,
                         onIncomingConsumed = { pendingUri = null }
                     )

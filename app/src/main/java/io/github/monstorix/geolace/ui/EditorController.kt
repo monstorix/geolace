@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import io.github.monstorix.geolace.R
+import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.geometry.GeoMath
 import io.github.monstorix.geolace.geometry.InkRules
@@ -46,7 +47,7 @@ enum class Tool { DRAW, INK, FILL, PICK, ERASE, SELECT }
 private data class EditorSnapshot(
     val shapes: List<GeoShape>,
     val bgColor: Int,
-    val selectedIndex: Int?
+    val selectedIndices: Set<Int>
 )
 
 /**
@@ -59,7 +60,8 @@ private data class EditorSnapshot(
  */
 class EditorController(
     private val repository: DrawingRepository,
-    val id: String
+    val id: String,
+    settings: AppSettings = AppSettings()
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val saveMutex = Mutex()
@@ -92,7 +94,14 @@ class EditorController(
         private set
     var previewStep by mutableStateOf(0)
         private set
-    var selectedIndex by mutableStateOf<Int?>(null)
+    var selectedIndices by mutableStateOf<Set<Int>>(emptySet())
+        private set
+    /** Compatibility accessor for single-selection call sites and tests. */
+    val selectedIndex: Int? get() = selectedIndices.singleOrNull()
+    var selectedVertex by mutableStateOf<Int?>(null)
+        private set
+    private var clipboardShapes: List<GeoShape> = emptyList()
+    var hasClipboard by mutableStateOf(false)
         private set
     var cameraMode by mutableStateOf(false)
         private set
@@ -112,19 +121,20 @@ class EditorController(
         private set
     var inkPending by mutableStateOf<List<InkPoint>>(emptyList())
         private set
-    var inkStyle by mutableStateOf(InkStyle())
+    var inkStyle by mutableStateOf(InkStyle(thickness = InkRules.clampThickness(settings.defaultInkThickness)))
         private set
     var geometryMirrorStyle by mutableStateOf(0)
         private set
     /** Shared by the geometry and point-stroke tools: closed shapes are filled or outlined. */
-    var fillClosedShapes by mutableStateOf(true)
+    var fillClosedShapes by mutableStateOf(settings.defaultClosedFilled)
         private set
     private var viewWidth by mutableStateOf(0)
     private var viewHeight by mutableStateOf(0)
     private var arcDragging = false
     private var arcDownX = 0f
     private var arcDownY = 0f
-    private var dragShapeIndex: Int? = null
+    private var dragIndices: Set<Int> = emptySet()
+    private var dragVertexIndex: Int? = null
     private var dragLastWorldX = 0f
     private var dragLastWorldY = 0f
     private var dragUndoSaved = false
@@ -204,12 +214,16 @@ class EditorController(
         if (newTool == Tool.SELECT) return
         tool = if (tool == newTool && newTool != Tool.DRAW) Tool.DRAW else newTool
         cancelPending()
-        selectedIndex = null
+        selectedIndices = emptySet()
+        selectedVertex = null
     }
 
-    fun chooseColor(newColor: Int) {
+    fun chooseColor(newColor: Int, applyToSelection: Boolean = true) {
         color = newColor
         recentColors = (listOf(newColor) + recentColors.filter { it != newColor }).take(8)
+        if (applyToSelection && selectedIndices.isNotEmpty()) {
+            applyColorToSelection(newColor)
+        }
         scheduleSave()
     }
 
@@ -221,6 +235,13 @@ class EditorController(
     fun applyColorFilter(filter: List<Boolean>) {
         colorFilter = filter
         scheduleSave()
+    }
+
+    /** Applies the currently chosen color to the selection (used by the custom color tab). */
+    fun applyCurrentColorToSelection(): Boolean {
+        val changed = applyColorToSelection(color)
+        if (changed) scheduleSave()
+        return changed
     }
 
     fun activeInkStyle(): InkStyle = inkStyle.copy(color = color, fill = fillClosedShapes)
@@ -351,7 +372,8 @@ class EditorController(
         if (cameraMode) return
         cancelPending()
         if (tool == Tool.SELECT) {
-            selectedIndex = null
+            selectedIndices = emptySet()
+            selectedVertex = null
             tool = Tool.DRAW
             return
         }
@@ -359,10 +381,12 @@ class EditorController(
         val hit = findShapeAt(wx, wy)
         if (hit != null) {
             tool = Tool.SELECT
-            selectedIndex = hit
+            selectedIndices = setOf(hit)
+            selectedVertex = null
         } else {
             cameraMode = true
-            selectedIndex = null
+            selectedIndices = emptySet()
+            selectedVertex = null
         }
     }
 
@@ -415,11 +439,13 @@ class EditorController(
             Tool.FILL -> {
                 val hit = findShapeAt(wx, wy)
                 if (hit != null) {
-                    if (shapes[hit].color != color) {
+                    if (selectedIndices.isNotEmpty() && hit in selectedIndices) {
+                        applyColorToSelection(color)
+                    } else if (shapes[hit].color != color) {
                         pushUndo()
                         shapes = shapes.toMutableList().also { it[hit] = recolor(shapes[hit], color) }
-                        scheduleSave()
                     }
+                    scheduleSave()
                 } else if (bgColor != color) {
                     pushUndo()
                     bgColor = color
@@ -428,27 +454,59 @@ class EditorController(
             }
             Tool.PICK -> {
                 val hit = findShapeAt(wx, wy)
-                chooseColor(if (hit != null) shapes[hit].color else bgColor)
+                chooseColor(if (hit != null) shapes[hit].color else bgColor, applyToSelection = false)
             }
             Tool.ERASE -> {
                 val hit = findShapeAt(wx, wy)
                 if (hit != null) {
                     pushUndo()
                     shapes = shapes.toMutableList().also { it.removeAt(hit) }
-                    selectedIndex = null
+                    selectedIndices = emptySet()
+                    selectedVertex = null
                     scheduleSave()
                 }
             }
             Tool.SELECT -> {
                 val hit = findShapeAt(wx, wy)
                 if (hit == null) {
-                    selectedIndex = null
+                    selectedIndices = emptySet()
+                    selectedVertex = null
                     tool = Tool.DRAW
                 } else {
-                    selectedIndex = hit
+                    val single = selectedIndices.singleOrNull()
+                    val vertex = single?.let { vertexAt(it, x, y) }
+                    if (vertex != null) {
+                        selectedVertex = vertex
+                    } else {
+                        selectedVertex = null
+                        selectedIndices = if (hit in selectedIndices) {
+                            selectedIndices - hit
+                        } else {
+                            selectedIndices + hit
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun applyColorToSelection(newColor: Int): Boolean {
+        val indices = selectedIndices.filter { it in shapes.indices }
+        if (indices.isEmpty()) return false
+        val updated = shapes.toMutableList()
+        var changed = false
+        for (index in indices) {
+            val recolored = recolor(updated[index], newColor)
+            if (recolored != updated[index]) {
+                updated[index] = recolored
+                changed = true
+            }
+        }
+        if (changed) {
+            pushUndo()
+            shapes = updated
+        }
+        return changed
     }
 
     private fun recolor(shape: GeoShape, newColor: Int): GeoShape {
@@ -521,7 +579,8 @@ class EditorController(
     private fun addShape(shape: GeoShape) {
         pushUndo()
         shapes = shapes + shape
-        selectedIndex = null
+        selectedIndices = emptySet()
+        selectedVertex = null
         scheduleSave()
     }
 
@@ -551,6 +610,130 @@ class EditorController(
             GeoMath.shapeContains(shape, wx, wy, tolerance)
         }
 
+    /** World-space defining points suitable for direct editing. */
+    fun editablePoints(shape: GeoShape): List<Pair<Float, Float>> {
+        if (shape.shapeType == ShapeType.STROKE) {
+            val stroke = shape.stroke ?: return emptyList()
+            return stroke.segments.flatMap { segment ->
+                segment.vertices.map { it.x to it.y }
+            }
+        }
+        val result = ArrayList<Pair<Float, Float>>(shape.points.size / 2)
+        var i = 0
+        while (i + 1 < shape.points.size) {
+            result.add(shape.points[i] to shape.points[i + 1])
+            i += 2
+        }
+        return result
+    }
+
+    fun selectedEditablePoints(): List<Pair<Float, Float>> {
+        val shape = selectedIndex?.let { shapes.getOrNull(it) } ?: return emptyList()
+        return editablePoints(shape)
+    }
+
+    private fun vertexAt(shapeIndex: Int, screenX: Float, screenY: Float): Int? {
+        val shape = shapes.getOrNull(shapeIndex) ?: return null
+        val points = editablePoints(shape)
+        if (points.isEmpty()) return null
+        var best: Int? = null
+        var bestDistance = 22f * density
+        points.forEachIndexed { index, point ->
+            val screen = worldToScreen(point.first, point.second)
+            val distance = hypot(screen.x - screenX, screen.y - screenY)
+            if (distance <= bestDistance) {
+                best = index
+                bestDistance = distance
+            }
+        }
+        return best
+    }
+
+    private fun updateEditablePoint(shape: GeoShape, pointIndex: Int, wx: Float, wy: Float): GeoShape? {
+        val spacing = gridSpacing()
+        val sx = round(wx / spacing) * spacing
+        val sy = round(wy / spacing) * spacing
+        if (abs(sx) >= MAX_WORLD || abs(sy) >= MAX_WORLD) return null
+        if (shape.shapeType != ShapeType.STROKE) {
+            val updated = shape.points.toMutableList()
+            val offset = pointIndex * 2
+            if (offset < 0 || offset + 1 >= updated.size) return null
+            updated[offset] = sx
+            updated[offset + 1] = sy
+            if (shape.shapeType == ShapeType.CIRCLE || shape.shapeType == ShapeType.ARC) {
+                if (updated.size < 4) return null
+                if (hypot(updated[0] - updated[2], updated[1] - updated[3]) < spacing * 0.25f) return null
+            }
+            return shape.copy(points = updated)
+        }
+        val stroke = shape.stroke ?: return null
+        var remaining = pointIndex
+        var segmentIndex = -1
+        var vertexIndex = -1
+        for ((index, segment) in stroke.segments.withIndex()) {
+            if (remaining < segment.vertices.size) {
+                segmentIndex = index
+                vertexIndex = remaining
+                break
+            }
+            remaining -= segment.vertices.size
+        }
+        if (segmentIndex < 0) return null
+        val segment = stroke.segments[segmentIndex]
+        val vertices = segment.vertices.toMutableList()
+        vertices[vertexIndex] = InkPoint(sx, sy)
+        val segments = stroke.segments.toMutableList()
+        segments[segmentIndex] = segment.copy(vertices = vertices)
+        return shape.copy(stroke = stroke.copy(segments = segments))
+    }
+
+    /**
+     * Deletes the selected defining point. Polygons can drop a vertex while staying valid;
+     * strokes drop one whole segment when more than one segment remains.
+     */
+    fun deleteSelectedPoint(): Boolean {
+        val shapeIndex = selectedIndices.singleOrNull() ?: return false
+        val pointIndex = selectedVertex ?: return false
+        val shape = shapes.getOrNull(shapeIndex) ?: return false
+        val updated: GeoShape? = when (shape.shapeType) {
+            ShapeType.POLYGON -> {
+                val points = shape.points
+                if (points.size / 2 <= 3) null else {
+                    val copy = points.toMutableList()
+                    copy.removeAt(pointIndex * 2 + 1)
+                    copy.removeAt(pointIndex * 2)
+                    shape.copy(points = copy)
+                }
+            }
+            ShapeType.STROKE -> {
+                val stroke = shape.stroke ?: return false
+                if (stroke.segments.size <= 1) return false
+                var remaining = pointIndex
+                var segmentIndex = -1
+                for ((index, segment) in stroke.segments.withIndex()) {
+                    if (remaining < segment.vertices.size) {
+                        segmentIndex = index
+                        break
+                    }
+                    remaining -= segment.vertices.size
+                }
+                if (segmentIndex < 0) return false
+                shape.copy(
+                    stroke = stroke.copy(
+                        segments = stroke.segments.filterIndexed { index, _ -> index != segmentIndex }
+                    )
+                )
+            }
+            else -> null
+        }
+        if (updated == null) return false
+        pushUndo()
+        shapes = shapes.toMutableList().also { it[shapeIndex] = updated }
+        selectedVertex = null
+        scheduleSave()
+        return true
+    }
+
     private fun findShapeAt(wx: Float, wy: Float): Int? {
         val upp = 2f * halfHeight / max(1, viewHeight)
         val tolerance = 12f * density * upp
@@ -568,13 +751,26 @@ class EditorController(
      */
     fun beginSelectedDrag(x: Float, y: Float): Boolean {
         if (cameraMode || tool != Tool.SELECT) return false
-        val index = selectedIndex ?: return false
-        val shape = shapes.getOrNull(index) ?: return false
+        if (selectedIndices.isEmpty()) return false
+        val single = selectedIndices.singleOrNull()
+        if (single != null) {
+            val vertex = vertexAt(single, x, y)
+            if (vertex != null) {
+                selectedVertex = vertex
+                dragIndices = setOf(single)
+                dragVertexIndex = vertex
+                val (wx, wy) = screenToWorld(x, y)
+                dragLastWorldX = wx
+                dragLastWorldY = wy
+                dragUndoSaved = false
+                return true
+            }
+        }
         val (wx, wy) = screenToWorld(x, y)
-        val upp = 2f * halfHeight / max(1, viewHeight)
-        val tolerance = 12f * density * upp
-        if (!shapeContainsAt(shape, wx, wy, tolerance)) return false
-        dragShapeIndex = index
+        val hit = findShapeAt(wx, wy) ?: return false
+        if (hit !in selectedIndices) return false
+        dragIndices = selectedIndices
+        dragVertexIndex = null
         dragLastWorldX = wx
         dragLastWorldY = wy
         dragUndoSaved = false
@@ -582,16 +778,34 @@ class EditorController(
     }
 
     fun onSelectedDragMove(x: Float, y: Float) {
-        val index = dragShapeIndex ?: return
+        if (dragIndices.isEmpty()) return
         if (cameraMode) {
             endSelectedDrag()
             return
         }
-        if (index !in shapes.indices) {
+        val active = dragIndices.filter { it in shapes.indices }
+        if (active.isEmpty()) {
             endSelectedDrag()
             return
         }
         val (wx, wy) = screenToWorld(x, y)
+        val vertexIndex = dragVertexIndex
+        if (vertexIndex != null && active.size == 1) {
+            val index = active.first()
+            if (wx == dragLastWorldX && wy == dragLastWorldY) return
+            if (!dragUndoSaved) {
+                pushUndo()
+                dragUndoSaved = true
+            }
+            val updated = updateEditablePoint(shapes[index], vertexIndex, wx, wy)
+            if (updated != null) {
+                shapes = shapes.toMutableList().also { it[index] = updated }
+                dragLastWorldX = wx
+                dragLastWorldY = wy
+                scheduleSave()
+            }
+            return
+        }
         val dx = wx - dragLastWorldX
         val dy = wy - dragLastWorldY
         if (dx == 0f && dy == 0f) return
@@ -599,27 +813,58 @@ class EditorController(
             pushUndo()
             dragUndoSaved = true
         }
-        val moved = translateShape(shapes[index], dx, dy)
-        shapes = shapes.toMutableList().also { it[index] = moved }
+        val updated = shapes.toMutableList()
+        for (index in active) {
+            updated[index] = translateShape(updated[index], dx, dy)
+        }
+        shapes = updated
         dragLastWorldX = wx
         dragLastWorldY = wy
         scheduleSave()
     }
 
     fun endSelectedDrag() {
-        dragShapeIndex = null
+        dragIndices = emptySet()
+        dragVertexIndex = null
         dragUndoSaved = false
     }
 
-    /** Copies the selected object and selects the new copy. Works for geometry and strokes. */
+    /** Copies all selected objects and selects the new copies. */
     fun duplicateSelected() {
-        val index = selectedIndex ?: return
-        val shape = shapes.getOrNull(index) ?: return
+        val indices = selectedIndices.filter { it in shapes.indices }.sorted()
+        if (indices.isEmpty()) return
         val offset = gridSpacing().coerceAtLeast(1f)
-        val copy = translateShape(shape, offset, offset)
+        val copies = indices.map { translateShape(shapes[it], offset, offset) }
         pushUndo()
-        shapes = shapes + copy
-        selectedIndex = shapes.lastIndex
+        val start = shapes.size
+        shapes = shapes + copies
+        selectedIndices = (start until shapes.size).toSet()
+        selectedVertex = null
+        scheduleSave()
+    }
+
+    fun copySelected() {
+        val indices = selectedIndices.filter { it in shapes.indices }.sorted()
+        if (indices.isEmpty()) return
+        clipboardShapes = indices.map { shapes[it] }
+        hasClipboard = true
+    }
+
+    fun cutSelected() {
+        if (selectedIndices.isEmpty()) return
+        copySelected()
+        deleteSelected()
+    }
+
+    fun pasteClipboard() {
+        if (clipboardShapes.isEmpty()) return
+        val offset = gridSpacing().coerceAtLeast(1f)
+        val copies = clipboardShapes.map { translateShape(it, offset, offset) }
+        pushUndo()
+        val start = shapes.size
+        shapes = shapes + copies
+        selectedIndices = (start until shapes.size).toSet()
+        selectedVertex = null
         scheduleSave()
     }
 
@@ -644,7 +889,7 @@ class EditorController(
     }
 
     fun onTransform(centroid: Offset, pan: Offset, zoom: Float) {
-        if (arcDragging || dragShapeIndex != null) return
+        if (arcDragging || dragIndices.isNotEmpty()) return
         if (viewWidth <= 0 || viewHeight <= 0) return
         val aspect = viewWidth.toFloat() / viewHeight
         val oldHalf = halfHeight
@@ -675,7 +920,7 @@ class EditorController(
     }
 
     private fun pushUndo() {
-        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex))
+        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndices))
         while (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         updateUndoFlags()
@@ -683,7 +928,7 @@ class EditorController(
 
     fun undo() {
         val snapshot = undoStack.removeLastOrNull() ?: return
-        redoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex))
+        redoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndices))
         applySnapshot(snapshot)
         updateUndoFlags()
         scheduleSave()
@@ -691,18 +936,20 @@ class EditorController(
 
     fun redo() {
         val snapshot = redoStack.removeLastOrNull() ?: return
-        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndex))
+        undoStack.addLast(EditorSnapshot(shapes, bgColor, selectedIndices))
         applySnapshot(snapshot)
         updateUndoFlags()
         scheduleSave()
     }
 
     private fun applySnapshot(snapshot: EditorSnapshot) {
-        dragShapeIndex = null
+        dragIndices = emptySet()
+        dragVertexIndex = null
         dragUndoSaved = false
         shapes = snapshot.shapes
         bgColor = snapshot.bgColor
-        selectedIndex = snapshot.selectedIndex?.takeIf { it in shapes.indices }
+        selectedIndices = snapshot.selectedIndices.filter { it in shapes.indices }.toSet()
+        selectedVertex = null
         inkPending = emptyList()
     }
 
@@ -712,7 +959,8 @@ class EditorController(
     }
 
     fun moveSelectedTo(newIndex: Int) {
-        val from = selectedIndex ?: return
+        if (selectedIndices.size != 1) return
+        val from = selectedIndices.single()
         val to = newIndex.coerceIn(0, shapes.size - 1)
         if (from == to) return
         pushUndo()
@@ -720,7 +968,8 @@ class EditorController(
         val shape = list.removeAt(from)
         list.add(to, shape)
         shapes = list
-        selectedIndex = to
+        selectedIndices = setOf(to)
+        selectedVertex = null
         scheduleSave()
     }
 
@@ -730,10 +979,12 @@ class EditorController(
     fun bringToFront() { moveSelectedTo(shapes.size - 1) }
 
     fun deleteSelected() {
-        val i = selectedIndex ?: return
+        val indices = selectedIndices.filter { it in shapes.indices }.sortedDescending()
+        if (indices.isEmpty()) return
         pushUndo()
-        shapes = shapes.toMutableList().also { it.removeAt(i) }
-        selectedIndex = null
+        shapes = shapes.toMutableList().also { list -> indices.forEach { list.removeAt(it) } }
+        selectedIndices = emptySet()
+        selectedVertex = null
         scheduleSave()
     }
 

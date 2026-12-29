@@ -135,8 +135,8 @@ val INK_LAYER_COLORS: IntArray = intArrayOf(
  * [center] and [zoom] are in the same coordinate space as shape points ("fine" world units).
  * Version 5 puts stroke objects into [shapes] as [ShapeType.STROKE] entries, so filled
  * geometry and point-defined line work share one list, one lattice and one editing model.
- * Older files still decode: version 2 geometry, version 4 board/layer ink (converted to
- * world-space stroke shapes), while the removed version 3 freehand ink is ignored.
+ * Older files still decode: version 2 geometry and version 4 board/layer ink (converted to
+ * world-space stroke shapes).
  */
 data class DrawingFile(
     val shapes: List<GeoShape> = emptyList(),

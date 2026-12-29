@@ -71,7 +71,7 @@ Version 5 is a JSON object with the earlier v2 fields:
   `vertices`), normalise legacy camera fields when `surfaceChanged` is true,
   and accept the short `a`/`b`/`c` palette keys as well as the semantic names.
   Version 4 board/layer ink is converted to world-space stroke shapes in the
-  same shape list; the removed v3 freehand ink is ignored.
+  same shape list.
 - Writers always emit version 5, skip deleted shapes, normalise the camera to
   `scale = 1`, `maxZoom = 100000`, and emit both palette key forms.
 

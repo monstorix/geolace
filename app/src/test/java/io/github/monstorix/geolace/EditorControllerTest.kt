@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.model.DrawingFile
@@ -25,11 +26,11 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class EditorControllerTest {
-    private fun loadedController(): EditorController {
+    private fun loadedController(settings: AppSettings = AppSettings()): EditorController {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val repository = DrawingRepository(context)
         val meta = repository.create(drawing = DrawingFile(zoom = 100f))
-        val controller = EditorController(repository, meta.id)
+        val controller = EditorController(repository, meta.id, settings)
         val mainLooper = shadowOf(Looper.getMainLooper())
         val deadline = System.currentTimeMillis() + 5_000
         while (!controller.loaded && System.currentTimeMillis() < deadline) {
@@ -208,6 +209,112 @@ class EditorControllerTest {
             controller.onTransform(Offset(500f, 1000f), Offset.Zero, 2f)
             assertEquals(1f, controller.halfHeight, 0.01f)
             assertTrue(controller.maxZoomReached)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun settingsSupplyInitialThicknessAndClosedStyle() {
+        val controller = loadedController(
+            AppSettings(defaultInkThickness = 40f, defaultClosedFilled = false)
+        )
+        try {
+            assertEquals(40f, controller.inkStyle.thickness, 0.01f)
+            assertFalse(controller.fillClosedShapes)
+            controller.drawTriangle()
+            val geometry = controller.shapes.single()
+            assertFalse(geometry.fill)
+            assertEquals(40f, geometry.outlineThickness, 0.01f)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun multiSelectionCopiesPastesCutsAndRecolorsTogether() {
+        val controller = loadedController()
+        try {
+            controller.drawTriangle()
+            controller.onTapScreen(650f, 700f)
+            controller.onTapScreen(950f, 700f)
+            controller.onTapScreen(800f, 1300f)
+            controller.onTapScreen(650f, 700f)
+            assertEquals(2, controller.shapes.size)
+
+            controller.onLongPressScreen(500f, 1000f)
+            controller.onTapScreen(800f, 1000f)
+            assertEquals(setOf(0, 1), controller.selectedIndices)
+
+            controller.chooseColor(0xFFE53935.toInt())
+            assertTrue(controller.shapes.all { it.color == 0xFFE53935.toInt() })
+
+            controller.copySelected()
+            assertTrue(controller.hasClipboard)
+            controller.pasteClipboard()
+            assertEquals(4, controller.shapes.size)
+            assertEquals(setOf(2, 3), controller.selectedIndices)
+            assertTrue(controller.shapes.drop(2).all { it.color == 0xFFE53935.toInt() })
+
+            controller.cutSelected()
+            assertEquals(2, controller.shapes.size)
+            assertTrue(controller.hasClipboard)
+            controller.pasteClipboard()
+            assertEquals(4, controller.shapes.size)
+            controller.undo()
+            assertEquals(2, controller.shapes.size)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun polygonVertexCanBeDraggedAndDeleted() {
+        val controller = loadedController()
+        try {
+            controller.onTapScreen(200f, 700f)
+            controller.onTapScreen(800f, 700f)
+            controller.onTapScreen(800f, 1300f)
+            controller.onTapScreen(200f, 1300f)
+            controller.onTapScreen(200f, 700f)
+            assertEquals(1, controller.shapes.size)
+            assertEquals(8, controller.shapes.single().points.size)
+
+            controller.onLongPressScreen(500f, 1000f)
+            assertTrue(controller.beginSelectedDrag(200f, 700f))
+            controller.onSelectedDragMove(200f, 860f)
+            controller.endSelectedDrag()
+            val moved = controller.shapes.single().points
+            assertEquals(-30f, moved[0], 0.01f)
+            assertEquals(15f, moved[1], 0.01f)
+
+            assertTrue(controller.deleteSelectedPoint())
+            assertEquals(6, controller.shapes.single().points.size)
+            controller.undo()
+            assertEquals(8, controller.shapes.single().points.size)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun customColorAppliesToSelectionOnlyWhenConfirmed() {
+        val controller = loadedController()
+        try {
+            controller.drawTriangle()
+            controller.onLongPressScreen(500f, 1000f)
+            val original = controller.shapes.single().color
+            val blue = 0xFF1E88E5.toInt()
+
+            controller.chooseColor(blue, applyToSelection = false)
+            assertEquals(blue, controller.color)
+            assertEquals(original, controller.shapes.single().color)
+
+            assertTrue(controller.applyCurrentColorToSelection())
+            assertEquals(blue, controller.shapes.single().color)
+            assertFalse(controller.applyCurrentColorToSelection())
+            controller.undo()
+            assertEquals(original, controller.shapes.single().color)
         } finally {
             controller.close()
         }

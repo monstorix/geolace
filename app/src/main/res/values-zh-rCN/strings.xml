@@ -5,7 +5,7 @@
     <string name="action_cancel">取消</string>
     <string name="action_rename">重命名</string>
     <string name="action_delete">删除</string>
-    <string name="action_duplicate">复制</string>
+    <string name="action_duplicate">复制副本</string>
     <string name="action_restore">恢复</string>
     <string name="action_undo">撤销</string>
     <string name="action_close">关闭</string>
@@ -20,6 +20,7 @@
     <string name="cd_tutorials">打开教程</string>
     <string name="cd_sample_drawing">打开示例绘图</string>
     <string name="cd_about">关于 Geolace</string>
+    <string name="cd_settings">设置</string>
     <string name="new_drawing">新建绘图</string>
     <string name="your_drawings">你的绘图</string>
     <string name="empty_home_title">从一张空白画布开始</string>
@@ -91,6 +92,9 @@
     <string name="ink_close_fill_hint">再次点击起点可闭合路径并填充</string>
     <string name="ink_close_outline_hint">再次点击起点可闭合路径</string>
     <string name="selection_hint">已选中 · 拖动移动</string>
+    <string name="selection_multi_hint">已选 %1$d 个对象 · 拖动移动</string>
+    <string name="selection_point_hint">已选中 · 拖动移动 · 点选端点编辑</string>
+    <string name="point_selected_hint">已选中端点 · 拖动移动</string>
     <string name="zoom_max_hint">已达最大放大，点阵已到最细层级</string>
     <string name="mirror_none">无镜像</string>
     <string name="mirror_x">水平镜像</string>
@@ -102,6 +106,10 @@
     <string name="action_backward">下移一层</string>
     <string name="action_forward">上移一层</string>
     <string name="action_to_front">置于顶层</string>
+    <string name="action_copy">复制</string>
+    <string name="action_cut">剪切</string>
+    <string name="action_paste">粘贴</string>
+    <string name="action_delete_point">删除端点</string>
     <string name="palette_colors">颜色</string>
     <string name="palette_current_color">当前颜色</string>
     <string name="palette_palette">色板</string>
@@ -116,6 +124,21 @@
     <string name="palette_brightness">明度</string>
     <string name="palette_tones">明暗色阶</string>
     <string name="palette_selected_color">已选颜色</string>
+    <string name="palette_scheme_label">配色方案</string>
+    <string name="palette_scheme_tones">明暗色阶</string>
+    <string name="palette_scheme_open_hues">开放色相</string>
+    <string name="palette_scheme_analogous">邻近色</string>
+    <string name="palette_scheme_monochrome">单色</string>
+    <string name="palette_scheme_complement">互补色</string>
+    <string name="palette_scheme_split_complement">分裂互补</string>
+    <string name="palette_scheme_rectangle">矩形配色</string>
+    <string name="palette_scheme_triad">三角配色</string>
+    <string name="palette_scheme_square">四角配色</string>
+    <string name="palette_include_neutrals">包含中性色</string>
+    <string name="palette_final_colors_hint">方案只改变下方色块；点选色块才会使用该颜色。</string>
+    <string name="palette_selection_hint">已选 %1$d 个对象，点选颜色会批量改色</string>
+    <string name="palette_selection_custom_hint">已选 %1$d 个对象，调整颜色后点击“应用到所选”</string>
+    <string name="palette_apply_to_selection">应用到所选</string>
     <string name="error_write_file">无法写入文件</string>
     <string name="drawing_file_fallback">绘图</string>
 
@@ -214,4 +237,32 @@
     <string name="delete_drawing_body">要删除“%1$s”吗？此操作无法撤销。</string>
     <string name="empty_trash_title">清空回收站？</string>
     <string name="empty_trash_body">要永久删除回收站里的所有内容吗？此操作无法撤销。</string>
+
+    <!-- 设置与欢迎 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_drawing">绘图默认值</string>
+    <string name="settings_default_width">默认线宽</string>
+    <string name="settings_default_width_value">%1$d</string>
+    <string name="settings_default_closed">闭合路径</string>
+    <string name="settings_default_closed_desc">适用于新建的几何图形和闭合点阵笔画。</string>
+    <string name="settings_one_handed">单手工具栏</string>
+    <string name="settings_one_handed_off">居中</string>
+    <string name="settings_one_handed_left">偏左</string>
+    <string name="settings_one_handed_right">偏右</string>
+    <string name="settings_one_handed_desc">将编辑工具栏移到左侧或右侧，方便拇指操作。</string>
+    <string name="settings_about">关于 Geolace</string>
+    <string name="settings_show_welcome">再次查看欢迎页</string>
+    <string name="welcome_title">欢迎使用 Geolace</string>
+    <string name="welcome_body">在随视角缩放的点阵上，用点、圆弧和多边形绘图。添加贴合点阵的笔画，绘制时镜像，线宽可从细如发丝调到醒目粗线。</string>
+    <string name="welcome_feature_grid">随缩放变化并自动吸附的点阵</string>
+    <string name="welcome_feature_ink">带线宽、端点与连接样式的点阵笔画</string>
+    <string name="welcome_feature_selection">选择、移动、复制对象并编辑端点</string>
+    <string name="welcome_feature_export">自动保存、导出 SVG/PNG 与分享</string>
+    <string name="welcome_start">开始绘图</string>
+    <string name="welcome_credit">灵感来自 Geomme 与 Dotgrid</string>
 </resources>

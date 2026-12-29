@@ -46,9 +46,17 @@ class MainActivitySmokeTest {
         }
     }
 
+    private fun openHome() {
+        val start = s(R.string.welcome_start)
+        if (composeRule.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText(start).performScrollTo().performClick()
+        }
+        waitForText(s(R.string.empty_home_title))
+    }
+
     @Test
     fun homeStartsEmptyAndEditorUsesIconTools() {
-        waitForText(s(R.string.empty_home_title))
+        openHome()
         composeRule.onNodeWithText(s(R.string.app_name)).assertExists()
         composeRule.onNodeWithContentDescription(s(R.string.cd_sample_drawing)).assertExists()
         composeRule.onNodeWithContentDescription(s(R.string.cd_tutorials)).assertExists()
@@ -68,7 +76,7 @@ class MainActivitySmokeTest {
 
     @Test
     fun paletteSheetShowsFinalColorsAndRecentPicks() {
-        waitForText(s(R.string.empty_home_title))
+        openHome()
         composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
         waitForDescription(s(R.string.cd_colors))
         composeRule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
@@ -84,11 +92,18 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithText(s(R.string.palette_custom)).performClick()
         waitForText(s(R.string.palette_custom_title))
         composeRule.onNodeWithText(s(R.string.palette_hue)).assertExists()
+
+        composeRule.onNodeWithText(s(R.string.palette_palette))
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.palette_scheme_tones))
+            .performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.palette_scheme_complement)).performClick()
+        waitForText(s(R.string.palette_include_neutrals))
     }
 
     @Test
     fun sampleEntryOpensReadOnlyDrawing() {
-        waitForText(s(R.string.empty_home_title))
+        openHome()
         composeRule.onNodeWithContentDescription(s(R.string.cd_sample_drawing)).performClick()
         waitForText(s(R.string.sample_title))
         waitForDescription(s(R.string.cd_sample_canvas))
@@ -99,7 +114,7 @@ class MainActivitySmokeTest {
 
     @Test
     fun longPressBackgroundEntersCameraModeAndTapExits() {
-        waitForText(s(R.string.empty_home_title))
+        openHome()
         composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
         waitForDescription(s(R.string.cd_colors))
 
@@ -116,7 +131,7 @@ class MainActivitySmokeTest {
 
     @Test
     fun drawingsCanBeMovedToTrashRestoredAndDeleted() {
-        waitForText(s(R.string.empty_home_title))
+        openHome()
         composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
         waitForDescription(s(R.string.cd_colors))
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
@@ -154,8 +169,10 @@ class MainActivitySmokeTest {
 
     @Test
     fun aboutOpensLicensesAndPrivacy() {
-        waitForText(s(R.string.empty_home_title))
-        composeRule.onNodeWithContentDescription(s(R.string.cd_about)).performClick()
+        openHome()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_settings)).performClick()
+        waitForText(s(R.string.settings_title))
+        composeRule.onNodeWithText(s(R.string.settings_about)).performScrollTo().performClick()
         waitForText(s(R.string.about_title))
         composeRule.onNodeWithText(s(R.string.about_licenses)).performScrollTo().performClick()
         waitForText("Dotgrid")
@@ -169,6 +186,25 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.about_title))
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        waitForText(s(R.string.settings_title))
+        composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        waitForText(s(R.string.empty_home_title))
+    }
+
+    @Test
+    fun settingsScreenShowsPreferencesAndReplaysWelcome() {
+        openHome()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_settings)).performClick()
+        waitForText(s(R.string.settings_title))
+        composeRule.onNodeWithText(s(R.string.settings_theme_light)).performClick()
+        composeRule.onNodeWithText(s(R.string.settings_theme_system)).performClick()
+        composeRule.onNodeWithText(s(R.string.settings_one_handed_left)).performClick()
+        composeRule.onNodeWithText(s(R.string.settings_one_handed_off)).performClick()
+        composeRule.onNodeWithText(s(R.string.settings_default_width)).assertExists()
+        composeRule.onNodeWithText(s(R.string.settings_show_welcome))
+            .performScrollTo().performClick()
+        waitForText(s(R.string.welcome_title))
+        composeRule.onNodeWithText(s(R.string.welcome_start)).performScrollTo().performClick()
         waitForText(s(R.string.empty_home_title))
     }
 }

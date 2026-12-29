@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.monstorix.geolace.R
+import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,21 +25,28 @@ sealed interface Screen {
     data object Trash : Screen
     data object Licenses : Screen
     data object Privacy : Screen
+    data object Settings : Screen
+    data object Welcome : Screen
 }
 
 @Composable
 fun GeolaceApp(
     repository: DrawingRepository,
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
     incomingUri: Uri?,
     onIncomingConsumed: () -> Unit
 ) {
     val context = LocalContext.current
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var screen by remember {
+        mutableStateOf<Screen>(if (settings.welcomeCompleted) Screen.Home else Screen.Welcome)
+    }
     var homeRefresh by remember { mutableStateOf(0) }
 
-    BackHandler(enabled = screen != Screen.Home) {
+    BackHandler(enabled = screen != Screen.Home && screen != Screen.Welcome) {
         when (screen) {
             Screen.Licenses, Screen.Privacy -> screen = Screen.About
+            Screen.About -> screen = Screen.Settings
             is Screen.Editor -> {
                 homeRefresh++
                 screen = Screen.Home
@@ -77,13 +85,14 @@ fun GeolaceApp(
             openEditor = { screen = Screen.Editor(it) },
             openTutorials = { screen = Screen.Tutorials },
             openSample = { screen = Screen.Sample },
-            openAbout = { screen = Screen.About },
+            openSettings = { screen = Screen.Settings },
             openTrash = { screen = Screen.Trash },
             onChanged = { homeRefresh++ }
         )
         is Screen.Editor -> EditorScreen(
             repository = repository,
             id = current.id,
+            settings = settings,
             onBack = {
                 homeRefresh++
                 screen = Screen.Home
@@ -92,7 +101,7 @@ fun GeolaceApp(
         Screen.Tutorials -> TutorialsScreen(onBack = { screen = Screen.Home })
         Screen.Sample -> SampleScreen(onBack = { screen = Screen.Home })
         Screen.About -> AboutScreen(
-            onBack = { screen = Screen.Home },
+            onBack = { screen = Screen.Settings },
             onLicenses = { screen = Screen.Licenses },
             onPrivacy = { screen = Screen.Privacy }
         )
@@ -103,6 +112,21 @@ fun GeolaceApp(
                 screen = Screen.Home
             },
             onChanged = { homeRefresh++ }
+        )
+        Screen.Settings -> SettingsScreen(
+            settings = settings,
+            onBack = { screen = Screen.Home },
+            onChange = onSettingsChange,
+            onAbout = { screen = Screen.About },
+            onReplayWelcome = { screen = Screen.Welcome }
+        )
+        Screen.Welcome -> WelcomeScreen(
+            onStart = {
+                if (!settings.welcomeCompleted) {
+                    onSettingsChange(settings.copy(welcomeCompleted = true))
+                }
+                screen = Screen.Home
+            }
         )
         Screen.Licenses -> LicensesScreen(onBack = { screen = Screen.About })
         Screen.Privacy -> PrivacyScreen(onBack = { screen = Screen.About })

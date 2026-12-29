@@ -83,7 +83,9 @@ object Palettes {
         "Square"
     )
     const val DEFAULT_HUE = 0
-    const val DEFAULT_SCHEME = 0
+    /** The family's own tonal ramp, used as the default standard-palette view. */
+    const val TONES_SCHEME = 8
+    const val DEFAULT_SCHEME = TONES_SCHEME
     const val DEFAULT_WITH_NEUTRALS = true
 
     /** Colours currently enabled by the group filter, without duplicates. */
@@ -95,6 +97,18 @@ object Palettes {
     /** Scheme colours without duplicates (some schemes repeat base hues by design). */
     fun shadeColors(scheme: Int, hue: Int, withNeutrals: Boolean): List<Int> =
         shades(scheme, hue, withNeutrals).distinct()
+
+    /**
+     * Fused palette colours: scheme 8 shows the selected family's tonal ramp,
+     * while 0..7 preserve the old hue-scheme generator.
+     */
+    fun schemeColors(scheme: Int, hue: Int, withNeutrals: Boolean): List<Int> {
+        val familyIndex = Math.floorMod(hue, groups.size)
+        if (scheme == TONES_SCHEME || familyIndex == groups.lastIndex) {
+            return groups[familyIndex].toList()
+        }
+        return shadeColors(scheme, hue, withNeutrals)
+    }
 
     fun shades(scheme: Int, hue: Int, withNeutrals: Boolean): List<Int> {
         val familyIndex = Math.floorMod(hue, wheelColors.size)

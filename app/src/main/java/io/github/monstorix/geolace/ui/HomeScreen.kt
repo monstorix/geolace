@@ -92,7 +92,7 @@ fun HomeScreen(
     openEditor: (String) -> Unit,
     openTutorials: () -> Unit,
     openSample: () -> Unit,
-    openAbout: () -> Unit,
+    openSettings: () -> Unit,
     openTrash: () -> Unit,
     onChanged: () -> Unit
 ) {
@@ -184,8 +184,8 @@ fun HomeScreen(
                             contentDescription = stringResource(R.string.cd_sample_drawing)
                         )
                     }
-                    IconButton(onClick = openAbout) {
-                        Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.cd_about))
+                    IconButton(onClick = openSettings) {
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.cd_settings))
                     }
                 }
             )

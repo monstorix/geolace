@@ -35,24 +35,25 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **62 tests**:
+`./gradlew :app:testDebugUnitTest` runs **76 tests**:
 
-- JVM: `GmmCodecTest` (8), `GeoMathTest` (9), `ShapeBuilderTest` (8),
-  `SvgExporterTest` (4), `InkRendererTest` (5), `InkRulesTest` (3),
-  `EditorControllerTest` (3)
+- JVM: `GmmCodecTest` (9), `GeoMathTest` (10), `ShapeBuilderTest` (8),
+  `SvgExporterTest` (5), `InkRendererTest` (5), `InkRulesTest` (4),
+  `EditorControllerTest` (10)
 - Robolectric/Compose: `PngExporterTest` (3), `DrawingRepositoryTest` (7),
-  `PalettesTest` (4), `CanvasContrastTest` (2), `MainActivitySmokeTest` (6)
+  `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (1),
+  `MainActivitySmokeTest` (7)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The eight
+resolve the same `CoroutineExceptionHandler` service provider. The thirteen
 device gesture tests in
 `app/src/androidTest/java/io/github/monstorix/geolace/EditorGestureTest.kt`
 run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass, and the six instrumentation tests plus
-a manual device pass have been verified on a 1440×3200 Android 17 device.
+The unit and Robolectric suites pass, and the thirteen instrumentation tests
+plus a manual device pass have been verified on a 1440×3200 Android 17 device.
 
 ## Assets and helper tools
 
@@ -81,7 +82,8 @@ app/src/main/java/io/github/monstorix/geolace/
   geometry/InkRules.kt       # stroke validation, mirroring and lattice snapping rules
   geometry/StrokeMath.kt     # shared stroke path commands, flattening, bounds and hit tests
   geometry/ShapeBuilder.kt   # tap-based point/arc shape state machine
-  geometry/Palettes.kt       # 13-family color library and tonal generator
+  geometry/Palettes.kt       # 13-family color library, tonal generator and fused color schemes
+  data/AppSettings.kt        # local preferences: theme, defaults, welcome, one-handed mode
   io/GmmCodec.kt             # .gmm v5 reader (v2/v4 compatible) / writer
   io/SvgExporter.kt          # SVG export including point-defined stroke paths
   io/GallerySaver.kt         # MediaStore / pre-Q public Pictures/Geolace capture
@@ -92,6 +94,8 @@ app/src/main/java/io/github/monstorix/geolace/
   data/SampleDrawing.kt      # bundled sample loaded on demand
   ui/EditorController.kt     # editor state, undo/redo, stroke and geometry state, saving
   ui/EditorScreen.kt         # canvas, gestures, floating toolbar, stroke options, color sheet
+  ui/SettingsScreen.kt       # appearance, drawing defaults, one-handed toolbar, replay welcome
+  ui/WelcomeScreen.kt        # first-run onboarding
   ui/HomeScreen.kt           # empty-state gallery, import/create/rename/delete, entries
   ui/SampleScreen.kt         # read-only pan/zoom view of the bundled sample
   ui/TutorialsScreen.kt      # tutorial cards with bundled clips

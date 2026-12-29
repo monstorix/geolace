@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.monstorix.geolace.data.ThemeMode
 
 /**
  * Geolace's own visual language: ink navy, warm paper, amber nodes and teal accents.
@@ -99,9 +100,17 @@ private val GeolaceTypography = BaseTypography.copy(
 )
 
 @Composable
-fun GeolaceTheme(content: @Composable () -> Unit) {
+fun GeolaceTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    content: @Composable () -> Unit
+) {
+    val dark = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (dark) DarkColors else LightColors,
         shapes = GeolaceShapes,
         typography = GeolaceTypography,
         content = content

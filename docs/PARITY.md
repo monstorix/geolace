@@ -21,7 +21,10 @@ implemented.
 | Fill shape or canvas background | Fill tool hits topmost shape else background | Done |
 | Colour pick | Pick tool reads hit shape colour else background | Done |
 | Erase shape | Delete tool deletes hit shape | Done |
-| Select/move/duplicate/reorder shapes | Long-press selects topmost shape; drag moves selected geometry or stroke with one undo entry; Duplicate offsets by one lattice step; to back/backward/forward/front and delete actions | Done (`EditorControllerTest`; added device test) |
+| Select, multi-select, move, duplicate, reorder | Long-press selects topmost shape; tapping adds or removes objects; drag moves the selection as one undo entry; to back/backward/forward/front, duplicate and delete actions operate on the selection | Done (`EditorControllerTest`; device gesture tests) |
+| Copy, cut, paste and batch recolor | Internal shape clipboard; pasted/duplicated objects are offset by one lattice step and selected; choosing a color while objects are selected recolors them together as one undo entry, while schemes only change the visible swatches | Done (`EditorControllerTest`, smoke test, device gesture test; manual device check) |
+| Point/vertex editing | A single selected polygon, circle, arc or stroke exposes its defining points; drag snaps a point to the lattice with one undo entry; polygons can drop a vertex when more than three remain, and strokes can drop a segment when more than one remains | Done (`EditorControllerTest`; manual device check) |
+| Per-object style and ordering | One unified z-order list holds geometry and strokes with independent color, fill/outline, width, cap/join and mirror settings; reordering never shares or replaces styles, so no separate layer model is needed | Done (`GmmCodecTest`, `EditorControllerTest`) |
 | Undo/redo | Snapshot stack covering geometry edits, point-defined stroke edits, moves, duplication, colour/fill/background and reorder | Done |
 | Unified lattice strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive lattice snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/color and mirror 0–3; shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
 | Geometry mirror | Filled polygons, circles and arcs carry `mirrorStyle` 0–3; draw/export/hit-test/bounds include the reflected copy; arc sweep flips under a single-axis mirror; v5 codec round-trips the field with legacy default 0 | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, device gesture test) |
@@ -50,17 +53,20 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches | Done (`PalettesTest`) |
-| Direct color picking | Standard tab shows family chips plus the eight final colors directly; recent picks are kept for quick reuse | Done (smoke test + device review) |
-| Custom colors | Tonal scale generated from the current hue/saturation, alongside hue/saturation/brightness sliders | Done (`PalettesTest` tonal-scale test + device review) |
+| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; a scheme selector fuses the older tonal-scale/open-hues/analogous/monochrome/complement/split-complement/rectangle/triad/square logic into the same standard tab without adding a second palette panel | Done (`PalettesTest`, smoke test, manual device check) |
+| Direct color picking | Standard tab shows family chips, the color scheme selector, optional neutrals and the final colors directly; schemes only change the swatches, and tapping a swatch applies its color (or recolors the current selection); recent picks are kept for quick reuse | Done (smoke test + device review) |
+| Custom colors | Tonal scale generated from the current hue/saturation, alongside hue/saturation/brightness sliders; with a selection active the custom tab applies through an explicit button | Done (`PalettesTest` tonal-scale test + device review) |
 | Persist palette/filter/background/colour | `.gmm` semantic and short palette keys, `colorFilter.a`, `bgColor`, `color` | Done |
-| Day/night themes | Explicit light and dark Material 3 schemes; genuine dark platform theme; recursive force-dark opt-out; MIUI metadata opt-out | Done (unit; device check was on an earlier baseline) |
+| Day/night themes | Explicit light and dark Material 3 schemes; genuine dark platform theme; forced system dark opt-out; MIUI metadata opt-out; user-selected System/Light/Dark theme persisted locally | Done (`AppSettingsTest`; manual device check) |
 
 ## Screens and assets
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
 | Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete | Done (smoke test) |
+| Settings | Local settings apply immediately: theme, default stroke width, default filled/outline closed paths, one-handed toolbar placement and replaying the first-run welcome; no feedback entry is shown | Done (`AppSettingsTest`, smoke test, manual device check) |
+| Welcome/onboarding | First-run welcome with start action; skipping after first completion, replayable from Settings; no analytics | Done (smoke test, manual device check) |
+| One-handed toolbar | Editor toolbar can be centered or moved left/right for thumb reach | Done (manual device check) |
 | Tutorials | Twelve cards: eleven MP4 clips with posters plus one text card, including lattice ink, geometry mirror and precise width; TextureView player; posters and videos use the hooked-G mark | Done (Robolectric; regenerated clips device playback checked) |
 | Sample drawing | `res/raw/sample_meadow.gmm` (“Lakeside study”), generated by `tools/generate_sample.py`; 10 shapes (6 filled shapes + 4 world-space stroke shapes, 7 segments) with 2–4 unit strokes; read-only viewer | Done |
 | Tutorial clips and posters | Generated by `tools/generate_tutorials.py`; every control point, handle and cursor lands on the centred 48 px dot lattice | Done (asset generation + contact-sheet visual check) |
@@ -90,23 +96,26 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **69 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **76 tests**:
   `GmmCodecTest` (9), `GeoMathTest` (10), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (5), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (7),
-  `EditorControllerTest` (6), `PalettesTest` (4), `CanvasContrastTest` (2), `MainActivitySmokeTest` (6).
+  `EditorControllerTest` (10), `PalettesTest` (5), `CanvasContrastTest` (2),
+  `AppSettingsTest` (1), `MainActivitySmokeTest` (7).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
   geometry and containment, unified stroke path rules/mirroring/bounds/hit testing,
   shape-builder transitions, SVG/PNG export and XML/SVG
   validity, repository persistence/trash/export, palette uniqueness/filtering/
-  schemes, and Compose smoke flows including home empty state, sample, palette
-  filter, About/licence/privacy, Trash and long-press camera mode.
-- `./gradlew :app:connectedDebugAndroidTest` compiles **11 device gesture
+  schemes, multi-select/clipboard/vertex editing, settings persistence, and
+  Compose smoke flows including welcome, home empty state, sample, palette and
+  scheme sheet, Settings/About/licence/privacy, Trash and long-press camera mode.
+- `./gradlew :app:connectedDebugAndroidTest` compiles **13 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
   long-press reorder, geometry mirror twin, width ±1/±5 dialog, plus newly
   added selected-shape drag/duplicate, ink cap/join controls, ink
-  close-to-fill/outline, shared fill/outline mode, and the maximum-zoom grid notice).
-  All eleven pass on a connected 1440×3200 Android 17 device. Keep the screen awake
+  close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
+  recolor, vertex drag/delete, and the maximum-zoom grid notice).
+  All thirteen pass on a connected 1440×3200 Android 17 device. Keep the screen awake
   during the run; a screen timeout stops the activity and breaks the Compose
   test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show
@@ -126,12 +135,17 @@ implemented.
 - The new width range, hairline preview floor, stroke cap/join controls,
   shared filled/outline mode and geometry/stroke drag/duplicate are verified
   by JVM unit tests and compilation, and by the connected device gesture suite.
+- Manual device pass after the P2 work: welcome screen and replay, Settings
+  (theme switch, default width/closed style, one-handed left/right toolbar),
+  fused palette schemes (tonal scale, complementary with neutrals, final
+  swatch selection), multi-select hint, batch recolor, copy/paste, and
+  polygon vertex handle drag/delete.
 
 ## Not verified / known gaps
 
 - Writing v5 files readable by the archived app is not expected or tested.
   v2 and v4 files remain readable here; v4 board/layer ink is migrated to
-  world-space stroke shapes on load, and the removed v3 freehand ink is ignored.
+  world-space stroke shapes on load.
 - Release signing/versioning is not configured yet (the release APK is unsigned
   and has not been installed on hardware).
 - The palette is an original procedural library, not a reproduction of the
