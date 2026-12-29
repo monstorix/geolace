@@ -103,9 +103,8 @@ implemented.
 - `./gradlew :app:connectedDebugAndroidTest` compiles **8 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
   long-press reorder, geometry mirror twin, width ±1/±5 dialog, plus newly
-  added selected-shape drag/duplicate and ink cap/join/fill controls). The
-  first six passed on a connected 1440×3200 Android 17 device; the two new
-  tests await a hardware re-run. Keep the screen awake
+  added selected-shape drag/duplicate and ink cap/join/fill controls). All
+  eight pass on a connected 1440×3200 Android 17 device. Keep the screen awake
   during the run; a screen timeout stops the activity and breaks the Compose
   test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show
@@ -124,8 +123,7 @@ implemented.
   Material icon symbols are used.
 - The new width range, hairline preview floor, stroke cap/join/fill controls
   and geometry/stroke drag/duplicate were verified by JVM unit tests and
-  compilation; the device gesture suite was not re-run after these changes
-  because the test device was disconnected.
+  compilation, and by the connected device gesture suite (8/8 passing).
 
 ## Not verified / known gaps
 

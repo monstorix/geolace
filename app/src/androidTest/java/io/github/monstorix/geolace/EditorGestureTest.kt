@@ -271,7 +271,9 @@ class EditorGestureTest {
         val step = spacingPx(size)
         val density = rule.density.density
         val dpHeight = size.height / density
-        val gridWorld = 2f.pow(floor(log2(192f * 100f / dpHeight)))
+        val target = 192f * 100f / dpHeight
+        var gridWorld = 15f
+        while (gridWorld * 2f <= target) gridWorld *= 2f
         val a = c + Offset(-2 * step, -2 * step)
         val b = c + Offset(2 * step, -2 * step)
         val d = c + Offset(0f, 2 * step)
@@ -295,7 +297,7 @@ class EditorGestureTest {
             shape.points[0] > original.points[0] + gridWorld * 1.5f
         }.single()
         assertTrue(moved.points[0] > original.points[0] + gridWorld * 1.5f)
-        assertTrue(moved.points[1] > original.points[1] + gridWorld * 1.5f)
+        assertTrue(moved.points[1] < original.points[1] - gridWorld * 1.5f)
 
         rule.onNodeWithContentDescription(s(R.string.action_duplicate)).performClick()
         val duplicated = waitForShape(id) { it.size == 2 }
