@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -115,6 +116,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
@@ -1046,254 +1048,110 @@ private fun EditorControls(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(top = 8.dp, bottom = 8.dp)
+                .padding(top = 4.dp, bottom = 4.dp)
         ) {
+            val rightAligned = horizontalAlignment == Alignment.End
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ToolToggle(
-                    icon = {
-                        Icon(
-                            painterResource(R.drawable.ic_edit),
-                            contentDescription = stringResource(R.string.tool_draw)
-                        )
-                    },
-                    selected = controller.tool == Tool.DRAW,
-                    onClick = {
-                        activePanel = null
-                        controller.chooseTool(Tool.DRAW)
-                    }
-                )
-                ToolToggle(
-                    icon = {
-                        Icon(
-                            painterResource(R.drawable.ic_ink),
-                            contentDescription = stringResource(R.string.tool_ink)
-                        )
-                    },
-                    selected = controller.tool == Tool.INK,
-                    onClick = {
-                        activePanel = null
-                        controller.chooseTool(Tool.INK)
-                    }
-                )
-                ToolToggle(
-                    icon = {
-                        Icon(
-                            painterResource(R.drawable.ic_fill),
-                            contentDescription = stringResource(R.string.tool_fill)
-                        )
-                    },
-                    selected = controller.tool == Tool.FILL,
-                    onClick = {
-                        activePanel = null
-                        controller.chooseTool(Tool.FILL)
-                    }
-                )
-                ToolToggle(
-                    icon = {
-                        Icon(
-                            painterResource(R.drawable.ic_pick),
-                            contentDescription = stringResource(R.string.tool_pick)
-                        )
-                    },
-                    selected = controller.tool == Tool.PICK,
-                    onClick = {
-                        activePanel = null
-                        controller.chooseTool(Tool.PICK)
-                    }
-                )
-                ToolToggle(
-                    icon = {
-                        Icon(
-                            painterResource(R.drawable.ic_eraser),
-                            contentDescription = stringResource(R.string.tool_erase)
-                        )
-                    },
-                    selected = controller.tool == Tool.ERASE,
-                    onClick = {
-                        activePanel = null
-                        controller.chooseTool(Tool.ERASE)
-                    }
-                )
-                FilledTonalIconButton(
-                    onClick = onHideToolbar,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_chevron_down),
-                        contentDescription = stringResource(R.string.cd_hide_toolbar),
-                        modifier = Modifier.size(20.dp)
+                if (rightAligned) {
+                    ToolContextChips(
+                        controller = controller,
+                        activePanel = activePanel,
+                        onPanelChange = { activePanel = it },
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier.weight(1f)
                     )
+                    ToolButtons(controller) { tool ->
+                        activePanel = null
+                        controller.chooseTool(tool)
+                    }
+                } else {
+                    ToolButtons(controller) { tool ->
+                        activePanel = null
+                        controller.chooseTool(tool)
+                    }
+                    ToolContextChips(
+                        controller = controller,
+                        activePanel = activePanel,
+                        onPanelChange = { activePanel = it },
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                InlineControlSlot {
+                    IconButton(
+                        onClick = onHideToolbar,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_chevron_down),
+                            contentDescription = stringResource(R.string.cd_hide_toolbar),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
             if (controller.tool == Tool.INK) {
                 val inkStyle = controller.activeInkStyle()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(
-                            InkSegmentType.LINE to R.drawable.ic_line,
-                            InkSegmentType.ARC_C to R.drawable.ic_arc,
-                            InkSegmentType.BEZIER to R.drawable.ic_curve
-                        ).forEach { (type, iconRes) ->
-                            FilterChip(
-                                selected = controller.inkType == type,
-                                onClick = { controller.chooseInkType(type) },
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(iconRes),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text(inkTypeLabel(type)) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            )
-                        }
-                    }
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FillModeChip(controller)
-                        AssistChip(
-                            onClick = {
-                                activePanel = if (activePanel == InlinePanel.Thickness) null else InlinePanel.Thickness
-                            },
-                            label = { Text(stringResource(R.string.thickness_chip_value, inkStyle.thickness.roundToInt())) },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(R.drawable.ic_stroke),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        )
-                        AssistChip(
-                            onClick = {
-                                activePanel = if (activePanel == InlinePanel.GeneratorInk) null else InlinePanel.GeneratorInk
-                            },
-                            label = { Text(stringResource(R.string.generator_chip)) },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(R.drawable.ic_generator),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        )
-                        AssistChip(
-                            onClick = {
-                                activePanel = if (activePanel == InlinePanel.Style) null else InlinePanel.Style
-                            },
-                            label = { Text(stringResource(R.string.ink_style_chip)) },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(R.drawable.ic_join),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
-                        )
-                    }
-                    if (controller.canCloseInkPending()) {
-                        Text(
-                            text = stringResource(
-                                if (controller.fillClosedShapes) {
-                                    R.string.ink_close_fill_hint
-                                } else {
-                                    R.string.ink_close_outline_hint
-                                }
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-            if (controller.tool == Tool.DRAW) {
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(start = 6.dp, end = 6.dp, top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, horizontalAlignment),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    FillModeChip(controller)
-                    if (!controller.fillClosedShapes) {
-                        AssistChip(
+                    InlineControlSlot { FillModeChip(controller) }
+                    InlineControlSlot {
+                        PanelChip(
+                            label = stringResource(R.string.thickness_chip_value, inkStyle.thickness.roundToInt()),
+                            iconRes = R.drawable.ic_stroke,
+                            selected = activePanel == InlinePanel.Thickness,
                             onClick = {
                                 activePanel = if (activePanel == InlinePanel.Thickness) null else InlinePanel.Thickness
-                            },
-                            label = {
-                                Text(
-                                    stringResource(
-                                        R.string.thickness_chip_value,
-                                        controller.activeInkStyle().thickness.roundToInt()
-                                    )
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    painterResource(R.drawable.ic_stroke),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
+                            }
                         )
                     }
-                    AssistChip(
-                        onClick = {
-                            activePanel = if (activePanel == InlinePanel.GeneratorDraw) null else InlinePanel.GeneratorDraw
-                        },
-                        label = { Text(stringResource(R.string.generator_chip)) },
-                        leadingIcon = {
-                            Icon(
-                                painterResource(R.drawable.ic_generator),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    InlineControlSlot {
+                        PanelChip(
+                            label = stringResource(R.string.generator_chip),
+                            iconRes = R.drawable.ic_generator,
+                            selected = activePanel == InlinePanel.GeneratorInk,
+                            onClick = {
+                                activePanel = if (activePanel == InlinePanel.GeneratorInk) null else InlinePanel.GeneratorInk
+                            }
                         )
+                    }
+                    InlineControlSlot {
+                        PanelChip(
+                            label = stringResource(R.string.ink_style_chip),
+                            iconRes = R.drawable.ic_join,
+                            selected = activePanel == InlinePanel.Style,
+                            onClick = {
+                                activePanel = if (activePanel == InlinePanel.Style) null else InlinePanel.Style
+                            }
+                        )
+                    }
+                }
+                if (controller.canCloseInkPending()) {
+                    Text(
+                        text = stringResource(
+                            if (controller.fillClosedShapes) {
+                                R.string.ink_close_fill_hint
+                            } else {
+                                R.string.ink_close_outline_hint
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -1304,9 +1162,9 @@ private fun EditorControls(
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, horizontalAlignment),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, horizontalAlignment),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     if (hasPending) {
                         ActionIconButton(
@@ -1476,43 +1334,41 @@ private fun EditorControls(
                 null -> null
             }
             if (visiblePanel != null) {
-                Surface(
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .heightIn(max = 320.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                        .heightIn(max = 260.dp)
+                        .verticalScroll(rememberScrollState())
                 ) {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        when (visiblePanel) {
-                            InlinePanel.Thickness -> ThicknessControls(
-                                thickness = controller.activeInkStyle().thickness,
-                                maxThickness = controller.thicknessLimit(),
-                                pixelWidth = controller.thicknessPixels(controller.activeInkStyle().thickness),
-                                onThicknessChange = { controller.chooseInkThickness(it) },
-                                onThicknessStep = { controller.stepInkThickness(it) },
-                                onDismiss = { activePanel = null }
-                            )
-                            InlinePanel.Style -> InkStyleControls(
-                                lineCap = controller.activeInkStyle().lineCap,
-                                lineJoin = controller.activeInkStyle().lineJoin,
-                                onCap = { controller.chooseInkLineCap(it) },
-                                onJoin = { controller.chooseInkLineJoin(it) },
-                                onDismiss = { activePanel = null }
-                            )
-                            InlinePanel.GeneratorDraw -> GeneratorControls(
-                                spec = controller.geometryGenerator(),
-                                onSpecChange = { controller.chooseGeometryGenerator(it) },
-                                onDismiss = { activePanel = null }
-                            )
-                            InlinePanel.GeneratorInk -> GeneratorControls(
-                                spec = controller.inkGenerator(),
-                                onSpecChange = { controller.chooseInkGenerator(it) },
-                                onDismiss = { activePanel = null }
-                            )
-                            null -> Unit
-                        }
+                    when (visiblePanel) {
+                        InlinePanel.Thickness -> ThicknessControls(
+                            thickness = controller.activeInkStyle().thickness,
+                            maxThickness = controller.thicknessLimit(),
+                            pixelWidth = controller.thicknessPixels(controller.activeInkStyle().thickness),
+                            onThicknessChange = { controller.chooseInkThickness(it) },
+                            onThicknessStep = { controller.stepInkThickness(it) }
+                        )
+                        InlinePanel.Style -> InkStyleControls(
+                            lineCap = controller.activeInkStyle().lineCap,
+                            lineJoin = controller.activeInkStyle().lineJoin,
+                            onCap = { controller.chooseInkLineCap(it) },
+                            onJoin = { controller.chooseInkLineJoin(it) }
+                        )
+                        InlinePanel.GeneratorDraw -> GeneratorControls(
+                            spec = controller.geometryGenerator(),
+                            onSpecChange = { controller.chooseGeometryGenerator(it) },
+                            onDismiss = { activePanel = null }
+                        )
+                        InlinePanel.GeneratorInk -> GeneratorControls(
+                            spec = controller.inkGenerator(),
+                            onSpecChange = { controller.chooseInkGenerator(it) },
+                            onDismiss = { activePanel = null }
+                        )
+                        null -> Unit
                     }
                 }
             }
@@ -1521,30 +1377,173 @@ private fun EditorControls(
 }
 
 @Composable
+private fun InlineControlSlot(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.height(38.dp),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+private fun ToolButtons(
+    controller: EditorController,
+    onChooseTool: (Tool) -> Unit
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(
+            Triple(Tool.DRAW, R.drawable.ic_edit, R.string.tool_draw),
+            Triple(Tool.INK, R.drawable.ic_ink, R.string.tool_ink),
+            Triple(Tool.FILL, R.drawable.ic_fill, R.string.tool_fill),
+            Triple(Tool.PICK, R.drawable.ic_pick, R.string.tool_pick),
+            Triple(Tool.ERASE, R.drawable.ic_eraser, R.string.tool_erase)
+        ).forEach { (tool, iconRes, labelRes) ->
+            ToolToggle(
+                icon = {
+                    Icon(
+                        painterResource(iconRes),
+                        contentDescription = stringResource(labelRes)
+                    )
+                },
+                selected = controller.tool == tool,
+                onClick = { onChooseTool(tool) }
+            )
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun ToolContextChips(
+    controller: EditorController,
+    activePanel: InlinePanel?,
+    onPanelChange: (InlinePanel?) -> Unit,
+    horizontalAlignment: Alignment.Horizontal,
+    modifier: Modifier = Modifier
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp, horizontalAlignment),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        if (controller.tool == Tool.INK) {
+            listOf(
+                InkSegmentType.LINE,
+                InkSegmentType.ARC_C,
+                InkSegmentType.BEZIER
+            ).forEach { type ->
+                InlineControlSlot {
+                    FilterChip(
+                        selected = controller.inkType == type,
+                        onClick = { controller.chooseInkType(type) },
+                        label = {
+                            Text(
+                                inkTypeLabel(type),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
+                            )
+                        },
+                        modifier = Modifier.height(30.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        }
+        if (controller.tool == Tool.DRAW) {
+            InlineControlSlot { FillModeChip(controller) }
+            if (!controller.fillClosedShapes) {
+                InlineControlSlot {
+                    PanelChip(
+                        label = stringResource(
+                            R.string.thickness_chip_value,
+                            controller.activeInkStyle().thickness.roundToInt()
+                        ),
+                        iconRes = R.drawable.ic_stroke,
+                        selected = activePanel == InlinePanel.Thickness,
+                        onClick = {
+                            onPanelChange(
+                                if (activePanel == InlinePanel.Thickness) null else InlinePanel.Thickness
+                            )
+                        }
+                    )
+                }
+            }
+            InlineControlSlot {
+                PanelChip(
+                    label = stringResource(R.string.generator_chip),
+                    iconRes = R.drawable.ic_generator,
+                    selected = activePanel == InlinePanel.GeneratorDraw,
+                    onClick = {
+                        onPanelChange(
+                            if (activePanel == InlinePanel.GeneratorDraw) null else InlinePanel.GeneratorDraw
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelChip(
+    label: String,
+    iconRes: Int,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = Modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(50))
+            .background(containerColor)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Button
+            )
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = contentColor
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun FillModeChip(controller: EditorController) {
     val filled = controller.fillClosedShapes
-    AssistChip(
-        onClick = { controller.chooseClosedFill(!filled) },
-        label = {
-            Text(
-                stringResource(
-                    R.string.fill_mode_label,
-                    stringResource(
-                        if (filled) R.string.fill_mode_filled else R.string.fill_mode_outline
-                    )
-                )
-            )
-        },
-        leadingIcon = {
-            Icon(
-                painterResource(if (filled) R.drawable.ic_filled else R.drawable.ic_outline),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-        },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-        )
+    PanelChip(
+        label = stringResource(if (filled) R.string.fill_mode_filled else R.string.fill_mode_outline),
+        iconRes = if (filled) R.drawable.ic_filled else R.drawable.ic_outline,
+        selected = filled,
+        onClick = { controller.chooseClosedFill(!filled) }
     )
 }
 
@@ -1553,67 +1552,59 @@ private fun InkStyleControls(
     lineCap: InkLineCap,
     lineJoin: InkLineJoin,
     onCap: (InkLineCap) -> Unit,
-    onJoin: (InkLineJoin) -> Unit,
-    onDismiss: () -> Unit
+    onJoin: (InkLineJoin) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                stringResource(R.string.ink_style_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
+                stringResource(R.string.ink_cap_section),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(38.dp)
             )
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_close))
-            }
-        }
-        Text(
-            stringResource(R.string.ink_cap_section),
-            style = MaterialTheme.typography.labelLarge
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
             InkLineCap.entries.forEach { cap ->
                 val label = inkCapLabel(cap)
                 val description = stringResource(R.string.ink_cap_label, label)
                 FilterChip(
                     selected = lineCap == cap,
                     onClick = { onCap(cap) },
-                    label = { Text(label) },
-                    modifier = Modifier.semantics {
-                        contentDescription = description
-                    }
+                    label = { Text(label, maxLines = 1) },
+                    modifier = Modifier
+                        .height(32.dp)
+                        .semantics { contentDescription = description }
                 )
             }
         }
-        Text(
-            stringResource(R.string.ink_join_section),
-            style = MaterialTheme.typography.labelLarge
-        )
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Text(
+                stringResource(R.string.ink_join_section),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(38.dp)
+            )
             InkLineJoin.entries.forEach { join ->
                 val label = inkJoinLabel(join)
                 val description = stringResource(R.string.ink_join_label, label)
                 FilterChip(
                     selected = lineJoin == join,
                     onClick = { onJoin(join) },
-                    label = { Text(label) },
-                    modifier = Modifier.semantics {
-                        contentDescription = description
-                    }
+                    label = { Text(label, maxLines = 1) },
+                    modifier = Modifier
+                        .height(32.dp)
+                        .semantics { contentDescription = description }
                 )
             }
         }
@@ -1625,126 +1616,124 @@ private fun InkStyleControls(
 private fun GeneratorControls(
     spec: GeneratorSpec,
     onSpecChange: (GeneratorSpec) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: (() -> Unit)? = null
 ) {
     val normalized = spec.normalized()
     val offsetLimit = minOf(MAX_GENERATOR_OFFSET, 500f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                stringResource(R.string.generator_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = { onSpecChange(GeneratorSpec()) }) {
-                Text(stringResource(R.string.generator_reset))
+            (0..3).forEach { style ->
+                FilterChip(
+                    selected = normalized.mirrorStyle == style,
+                    onClick = { onSpecChange(normalized.copy(mirrorStyle = style)) },
+                    label = { Text(inkMirrorLabel(style), maxLines = 1) },
+                    modifier = Modifier.height(32.dp)
+                )
             }
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.generator_done))
+            Spacer(Modifier.weight(1f))
+            CompactTextAction(
+                label = stringResource(R.string.generator_reset),
+                onClick = { onSpecChange(GeneratorSpec()) }
+            )
+            if (onDismiss != null) {
+                CompactTextAction(
+                    label = stringResource(R.string.generator_done),
+                    onClick = onDismiss
+                )
             }
         }
+        GeneratorSliderRow(
+            label = stringResource(R.string.generator_rotation),
+            value = normalized.rotation,
+            valueRange = 0f..359f,
+            valueText = stringResource(R.string.generator_rotation_value, normalized.rotation.roundToInt())
+        ) {
+            onSpecChange(normalized.copy(rotation = it.roundToInt().toFloat()))
+        }
+        GeneratorSliderRow(
+            label = stringResource(R.string.generator_scale),
+            value = normalized.scale,
+            valueRange = MIN_GENERATOR_SCALE..MAX_GENERATOR_SCALE,
+            valueText = stringResource(R.string.generator_scale_value, normalized.scale)
+        ) {
+            val rounded = (it * 20f).roundToInt() / 20f
+            onSpecChange(normalized.copy(scale = rounded))
+        }
+        GeneratorSliderRow(
+            label = stringResource(R.string.generator_offset_x),
+            value = normalized.offsetX,
+            valueRange = -offsetLimit..offsetLimit,
+            valueText = stringResource(R.string.generator_offset_value, normalized.offsetX.roundToInt())
+        ) {
+            onSpecChange(normalized.copy(offsetX = it.roundToInt().toFloat()))
+        }
+        GeneratorSliderRow(
+            label = stringResource(R.string.generator_offset_y),
+            value = normalized.offsetY,
+            valueRange = -offsetLimit..offsetLimit,
+            valueText = stringResource(R.string.generator_offset_value, normalized.offsetY.roundToInt())
+        ) {
+            onSpecChange(normalized.copy(offsetY = it.roundToInt().toFloat()))
+        }
+    }
+}
+
+@Composable
+private fun CompactTextAction(label: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.height(32.dp),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+@Composable
+private fun GeneratorSliderRow(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    onChange: (Float) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Text(
-            stringResource(R.string.generator_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.width(56.dp)
         )
-                Text(
-                    stringResource(R.string.generator_mirror_section),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    (0..3).forEach { style ->
-                        FilterChip(
-                            selected = normalized.mirrorStyle == style,
-                            onClick = { onSpecChange(normalized.copy(mirrorStyle = style)) },
-                            label = { Text(inkMirrorLabel(style)) }
-                        )
-                    }
-                }
-                Text(
-                    stringResource(R.string.generator_rotation),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Slider(
-                        value = normalized.rotation,
-                        onValueChange = {
-                            onSpecChange(normalized.copy(rotation = it.roundToInt().toFloat()))
-                        },
-                        valueRange = 0f..359f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(stringResource(R.string.generator_rotation_value, normalized.rotation.roundToInt()))
-                }
-                Text(
-                    stringResource(R.string.generator_scale),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Slider(
-                        value = normalized.scale,
-                        onValueChange = {
-                            val rounded = (it * 20f).roundToInt() / 20f
-                            onSpecChange(normalized.copy(scale = rounded))
-                        },
-                        valueRange = MIN_GENERATOR_SCALE..MAX_GENERATOR_SCALE,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(stringResource(R.string.generator_scale_value, normalized.scale))
-                }
-                Text(
-                    stringResource(R.string.generator_offset_x),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Slider(
-                        value = normalized.offsetX,
-                        onValueChange = {
-                            onSpecChange(normalized.copy(offsetX = it.roundToInt().toFloat()))
-                        },
-                        valueRange = -offsetLimit..offsetLimit,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(stringResource(R.string.generator_offset_value, normalized.offsetX.roundToInt()))
-                }
-                Text(
-                    stringResource(R.string.generator_offset_y),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Slider(
-                        value = normalized.offsetY,
-                        onValueChange = {
-                            onSpecChange(normalized.copy(offsetY = it.roundToInt().toFloat()))
-                        },
-                        valueRange = -offsetLimit..offsetLimit,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(stringResource(R.string.generator_offset_value, normalized.offsetY.roundToInt()))
-                }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = valueRange,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            valueText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(52.dp)
+        )
     }
 }
 
@@ -1754,8 +1743,7 @@ private fun ThicknessControls(
     maxThickness: Float,
     pixelWidth: Float,
     onThicknessChange: (Float) -> Unit,
-    onThicknessStep: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onThicknessStep: (Int) -> Unit
 ) {
     val limit = remember { maxOf(maxThickness, thickness, 1f) }
     val maxValue = limit.roundToInt().coerceAtLeast(1)
@@ -1765,66 +1753,59 @@ private fun ThicknessControls(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                stringResource(R.string.thickness_title),
+                stringResource(R.string.stroke_thickness, current),
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+            Text(
+                stringResource(R.string.thickness_pixels, pixelWidth),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
         }
-                Text(
-                    stringResource(R.string.stroke_thickness, current),
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ThicknessStepButton(
-                        label = "−5",
-                        description = stringResource(R.string.thickness_decrease_five)
-                    ) { onThicknessStep(-5) }
-                    ThicknessStepButton(
-                        label = "−1",
-                        description = stringResource(R.string.thickness_decrease_one)
-                    ) { onThicknessStep(-1) }
-                    ThicknessStepButton(
-                        label = "+1",
-                        description = stringResource(R.string.thickness_increase_one)
-                    ) { onThicknessStep(1) }
-                    ThicknessStepButton(
-                        label = "+5",
-                        description = stringResource(R.string.thickness_increase_five)
-                    ) { onThicknessStep(5) }
-                }
-                Slider(
-                    value = sliderValue,
-                    onValueChange = { fraction ->
-                        val raw = if (logMax > 0f) exp(fraction * logMax) else 1f
-                        onThicknessChange(
-                            raw.roundToInt().coerceIn(1, maxValue).toFloat()
-                        )
-                    },
-                    valueRange = 0f..1f
-                )
-                Text(
-                    stringResource(R.string.thickness_pixels, pixelWidth),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    stringResource(R.string.thickness_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            ThicknessStepButton(
+                label = "−5",
+                description = stringResource(R.string.thickness_decrease_five)
+            ) { onThicknessStep(-5) }
+            ThicknessStepButton(
+                label = "−1",
+                description = stringResource(R.string.thickness_decrease_one)
+            ) { onThicknessStep(-1) }
+            ThicknessStepButton(
+                label = "+1",
+                description = stringResource(R.string.thickness_increase_one)
+            ) { onThicknessStep(1) }
+            ThicknessStepButton(
+                label = "+5",
+                description = stringResource(R.string.thickness_increase_five)
+            ) { onThicknessStep(5) }
+            Slider(
+                value = sliderValue,
+                onValueChange = { fraction ->
+                    val raw = if (logMax > 0f) exp(fraction * logMax) else 1f
+                    onThicknessChange(
+                        raw.roundToInt().coerceIn(1, maxValue).toFloat()
+                    )
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 
@@ -1834,14 +1815,22 @@ private fun ThicknessStepButton(
     description: String,
     onClick: () -> Unit
 ) {
-    FilledTonalButton(
-        onClick = onClick,
+    Box(
         modifier = Modifier
-            .height(40.dp)
-            .semantics { contentDescription = description },
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            .height(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .semantics { contentDescription = description }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(label)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            maxLines = 1
+        )
     }
 }
 
@@ -1854,10 +1843,10 @@ private fun ToolToggle(
     FilledIconToggleButton(
         checked = selected,
         onCheckedChange = { onClick() },
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.size(36.dp),
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconToggleButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             checkedContainerColor = MaterialTheme.colorScheme.primary,
             checkedContentColor = MaterialTheme.colorScheme.onPrimary
@@ -1876,12 +1865,12 @@ private fun ActionIconButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        modifier = Modifier.size(48.dp)
+        modifier = Modifier.size(36.dp)
     ) {
         Icon(
             painterResource(iconRes),
             contentDescription = description,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(18.dp)
         )
     }
 }

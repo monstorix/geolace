@@ -3,6 +3,7 @@ package io.github.monstorix.geolace
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -335,7 +336,7 @@ class EditorGestureTest {
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
         waitForText(s(R.string.thickness_chip_value, 15))
         rule.onNodeWithText(s(R.string.thickness_chip_value, 15)).performClick()
-        waitForText(s(R.string.thickness_title))
+        waitForText(s(R.string.stroke_thickness, 15))
 
         rule.onNodeWithContentDescription(s(R.string.thickness_increase_five)).performClick()
         waitForText(s(R.string.stroke_thickness, 20))
@@ -343,9 +344,9 @@ class EditorGestureTest {
         waitForText(s(R.string.stroke_thickness, 21))
         rule.onNodeWithContentDescription(s(R.string.thickness_decrease_one)).performClick()
         waitForText(s(R.string.stroke_thickness, 20))
-        rule.onNodeWithText(s(R.string.action_close)).performClick()
+        rule.onNodeWithText(s(R.string.thickness_chip_value, 20)).performClick()
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithText(s(R.string.action_close)).fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithText(s(R.string.stroke_thickness, 20)).fetchSemanticsNodes().isEmpty()
         }
         rule.waitForIdle()
     }
@@ -401,7 +402,7 @@ class EditorGestureTest {
         waitForText(s(R.string.thickness_chip_value, 15))
 
         rule.onNodeWithText(s(R.string.ink_style_chip)).performClick()
-        waitForText(s(R.string.ink_style_title))
+        waitForDescription(s(R.string.ink_cap_label, s(R.string.ink_cap_square)))
 
         val squareCap = rule.onNodeWithContentDescription(
             s(R.string.ink_cap_label, s(R.string.ink_cap_square))
@@ -413,9 +414,11 @@ class EditorGestureTest {
         )
         bevelJoin.performClick()
         bevelJoin.assertIsSelected()
-        rule.onNodeWithText(s(R.string.action_close)).performClick()
+        rule.onNodeWithText(s(R.string.ink_style_chip)).performClick()
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithText(s(R.string.action_close)).fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithContentDescription(
+                s(R.string.ink_cap_label, s(R.string.ink_cap_square))
+            ).fetchSemanticsNodes().isEmpty()
         }
     }
 
@@ -452,10 +455,8 @@ class EditorGestureTest {
         val c = center(size)
         val s = spacingPx(size)
 
-        rule.onNodeWithText(
-            s(R.string.fill_mode_label, s(R.string.fill_mode_filled))
-        ).performClick()
-        waitForText(s(R.string.fill_mode_label, s(R.string.fill_mode_outline)))
+        rule.onNodeWithText(s(R.string.fill_mode_filled)).performClick()
+        waitForText(s(R.string.fill_mode_outline))
 
         val a = c + Offset(-2 * s, -2 * s)
         val b = c + Offset(2 * s, -2 * s)
@@ -572,5 +573,29 @@ class EditorGestureTest {
         waitForShape(id) { shapes ->
             shapes.singleOrNull()?.points?.size == 6
         }
+    }
+
+    @Test
+    fun toolButtonsKeepStablePositionAcrossToolSwitches() {
+        openNewDrawing()
+        val draw = rule.onNodeWithContentDescription(s(R.string.tool_draw))
+        val ink = rule.onNodeWithContentDescription(s(R.string.tool_ink))
+        val fill = rule.onNodeWithContentDescription(s(R.string.tool_fill))
+        val erase = rule.onNodeWithContentDescription(s(R.string.tool_erase))
+        val drawLeft = draw.getBoundsInRoot().left.value
+        val fillLeft = fill.getBoundsInRoot().left.value
+        val eraseLeft = erase.getBoundsInRoot().left.value
+
+        ink.performClick()
+        rule.waitForIdle()
+        assertEquals(drawLeft, draw.getBoundsInRoot().left.value, 0.5f)
+        assertEquals(fillLeft, fill.getBoundsInRoot().left.value, 0.5f)
+        assertEquals(eraseLeft, erase.getBoundsInRoot().left.value, 0.5f)
+
+        fill.performClick()
+        rule.waitForIdle()
+        assertEquals(drawLeft, draw.getBoundsInRoot().left.value, 0.5f)
+        assertEquals(fillLeft, fill.getBoundsInRoot().left.value, 0.5f)
+        assertEquals(eraseLeft, erase.getBoundsInRoot().left.value, 0.5f)
     }
 }

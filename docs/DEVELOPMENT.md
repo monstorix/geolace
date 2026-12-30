@@ -45,14 +45,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
   `MainActivitySmokeTest` (7)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The fourteen
+resolve the same `CoroutineExceptionHandler` service provider. The fifteen
 device gesture tests in
 `app/src/androidTest/java/io/github/monstorix/geolace/EditorGestureTest.kt`
 run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass. All fourteen instrumentation tests pass
+The unit and Robolectric suites pass. All fifteen instrumentation tests pass
 on a connected 1440×3200 Android 17 device after the bottom-panel and
 side-panel update. The Generator/transform UI, app color modes, toolbar
 visibility and the color side panel are covered by that pass; the remaining

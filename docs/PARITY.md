@@ -110,14 +110,14 @@ implemented.
   schemes, multi-select/clipboard/vertex editing, settings persistence, and
   Compose smoke flows including welcome, home empty state, sample, palette and
   side color panel, Settings/About/licence/privacy, Trash and long-press camera mode.
-- `./gradlew :app:connectedDebugAndroidTest` compiles **14 device gesture
+- `./gradlew :app:connectedDebugAndroidTest` compiles **15 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
   long-press reorder, geometry generator companion, width ±1/±5 inline panel,
   plus newly added selected-shape drag/duplicate, ink inline line-style
   cap/join controls, ink
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
-  recolor, vertex drag/delete, selected-object rotation/flip, and the
-  maximum-zoom grid notice). All fourteen tests passed together on a connected
+  recolor, vertex drag/delete, selected-object rotation/flip, stable tool-row
+  anchors across tool switches, and the maximum-zoom grid notice). All fifteen tests passed together on a connected
   1440×3200 Android 17 device after the bottom-panel/side-panel update. Keep
   the screen awake during the run; a screen timeout stops the activity and
   breaks the Compose test hierarchy.
