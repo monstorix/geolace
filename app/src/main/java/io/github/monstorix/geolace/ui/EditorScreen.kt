@@ -15,7 +15,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -39,8 +41,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,7 +78,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -218,6 +221,8 @@ private fun EditorContent(
     var showTitleDialog by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf("") }
 
+    BackHandler(enabled = showPalette) { showPalette = false }
+
     val gmmLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -337,7 +342,7 @@ private fun EditorContent(
                         IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
                             Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(R.string.cd_redo))
                         }
-                        IconButton(onClick = { showPalette = true }) {
+                        IconButton(onClick = { showPalette = !showPalette }) {
                             Icon(
                                 painterResource(R.drawable.ic_palette),
                                 contentDescription = stringResource(R.string.cd_colors)
@@ -394,7 +399,8 @@ private fun EditorContent(
             )
         }
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            val paletteWidth = minOf(maxWidth * 0.82f, 320.dp)
             DrawingCanvas(controller, Modifier.fillMaxSize())
             if (!controller.cameraMode && controller.maxZoomReached) {
                 Box(
@@ -432,57 +438,75 @@ private fun EditorContent(
                     }
                 }
             }
-            val toolbarAlignment = when (oneHandedMode) {
-                OneHandedMode.LEFT -> Alignment.BottomStart
-                OneHandedMode.RIGHT -> Alignment.BottomEnd
-                OneHandedMode.OFF -> Alignment.BottomCenter
-            }
             if (!controller.cameraMode) {
-                Column(
-                    modifier = Modifier
-                        .align(toolbarAlignment)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalAlignment = when (oneHandedMode) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    val controlsAlignment = when (oneHandedMode) {
                         OneHandedMode.LEFT -> Alignment.Start
                         OneHandedMode.RIGHT -> Alignment.End
                         OneHandedMode.OFF -> Alignment.CenterHorizontally
                     }
-                ) {
-                    FilledTonalIconButton(
-                        onClick = { onShowToolbarChange(!showToolbar) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_chevron_down),
-                            contentDescription = stringResource(
-                                if (showToolbar) R.string.cd_hide_toolbar else R.string.cd_show_toolbar
-                            ),
-                            modifier = Modifier
-                                .size(20.dp)
-                                .rotate(if (showToolbar) 0f else 180f)
-                        )
+                    val floatingAlignment = when (oneHandedMode) {
+                        OneHandedMode.LEFT -> Alignment.BottomStart
+                        OneHandedMode.RIGHT -> Alignment.BottomEnd
+                        OneHandedMode.OFF -> Alignment.BottomCenter
                     }
                     AnimatedVisibility(
                         visible = showToolbar,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                         enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut()
                     ) {
                         EditorControls(
                             controller = controller,
-                            modifier = Modifier
-                                .padding(top = 6.dp)
-                                .widthIn(max = 520.dp)
-                                .then(
-                                    if (oneHandedMode == OneHandedMode.OFF) {
-                                        Modifier.fillMaxWidth()
-                                    } else {
-                                        Modifier.fillMaxWidth(0.84f)
-                                    }
-                                )
+                            horizontalAlignment = controlsAlignment,
+                            onHideToolbar = { onShowToolbarChange(false) }
                         )
                     }
+                    if (!showToolbar) {
+                        FilledTonalIconButton(
+                            onClick = { onShowToolbarChange(true) },
+                            modifier = Modifier
+                                .align(floatingAlignment)
+                                .navigationBarsPadding()
+                                .padding(12.dp)
+                                .size(40.dp)
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_chevron_down),
+                                contentDescription = stringResource(R.string.cd_show_toolbar),
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .rotate(180f)
+                            )
+                        }
+                    }
+                }
+            }
+            if (showPalette) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.28f))
+                        .clickable { showPalette = false }
+                )
+            }
+            AnimatedVisibility(
+                visible = showPalette,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                enter = slideInHorizontally { it } + fadeIn(),
+                exit = slideOutHorizontally { it } + fadeOut()
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxHeight().width(paletteWidth),
+                    shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 12.dp
+                ) {
+                    PaletteSheet(
+                        controller = controller,
+                        onClose = { showPalette = false }
+                    )
                 }
             }
             AnimatedVisibility(
@@ -508,12 +532,6 @@ private fun EditorContent(
                     }
                 }
             }
-        }
-    }
-
-    if (showPalette) {
-        ModalBottomSheet(onDismissRequest = { showPalette = false }) {
-            PaletteSheet(controller)
         }
     }
 
@@ -1000,31 +1018,42 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     }
 }
 
+private enum class InlinePanel {
+    Thickness,
+    Style,
+    GeneratorDraw,
+    GeneratorInk
+}
+
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun EditorControls(controller: EditorController, modifier: Modifier = Modifier) {
-    var showThicknessDialog by remember { mutableStateOf(false) }
-    var showStyleDialog by remember { mutableStateOf(false) }
+private fun EditorControls(
+    controller: EditorController,
+    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    onHideToolbar: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    var activePanel by remember { mutableStateOf<InlinePanel?>(null) }
     var showMoreMenu by remember { mutableStateOf(false) }
-    var generatorTarget by remember { mutableStateOf<Tool?>(null) }
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 2.dp,
-        shadowElevation = 10.dp
+        shadowElevation = 12.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .navigationBarsPadding()
+                .padding(top = 8.dp, bottom = 8.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ToolToggle(
@@ -1035,7 +1064,10 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     },
                     selected = controller.tool == Tool.DRAW,
-                    onClick = { controller.chooseTool(Tool.DRAW) }
+                    onClick = {
+                        activePanel = null
+                        controller.chooseTool(Tool.DRAW)
+                    }
                 )
                 ToolToggle(
                     icon = {
@@ -1045,7 +1077,10 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     },
                     selected = controller.tool == Tool.INK,
-                    onClick = { controller.chooseTool(Tool.INK) }
+                    onClick = {
+                        activePanel = null
+                        controller.chooseTool(Tool.INK)
+                    }
                 )
                 ToolToggle(
                     icon = {
@@ -1055,7 +1090,10 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     },
                     selected = controller.tool == Tool.FILL,
-                    onClick = { controller.chooseTool(Tool.FILL) }
+                    onClick = {
+                        activePanel = null
+                        controller.chooseTool(Tool.FILL)
+                    }
                 )
                 ToolToggle(
                     icon = {
@@ -1065,7 +1103,10 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     },
                     selected = controller.tool == Tool.PICK,
-                    onClick = { controller.chooseTool(Tool.PICK) }
+                    onClick = {
+                        activePanel = null
+                        controller.chooseTool(Tool.PICK)
+                    }
                 )
                 ToolToggle(
                     icon = {
@@ -1075,8 +1116,21 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     },
                     selected = controller.tool == Tool.ERASE,
-                    onClick = { controller.chooseTool(Tool.ERASE) }
+                    onClick = {
+                        activePanel = null
+                        controller.chooseTool(Tool.ERASE)
+                    }
                 )
+                FilledTonalIconButton(
+                    onClick = onHideToolbar,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_chevron_down),
+                        contentDescription = stringResource(R.string.cd_hide_toolbar),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
             if (controller.tool == Tool.INK) {
                 val inkStyle = controller.activeInkStyle()
@@ -1089,7 +1143,7 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                     Row(
                         modifier = Modifier
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(
@@ -1119,12 +1173,14 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         FillModeChip(controller)
                         AssistChip(
-                            onClick = { showThicknessDialog = true },
+                            onClick = {
+                                activePanel = if (activePanel == InlinePanel.Thickness) null else InlinePanel.Thickness
+                            },
                             label = { Text(stringResource(R.string.thickness_chip_value, inkStyle.thickness.roundToInt())) },
                             leadingIcon = {
                                 Icon(
@@ -1138,7 +1194,9 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             )
                         )
                         AssistChip(
-                            onClick = { generatorTarget = Tool.INK },
+                            onClick = {
+                                activePanel = if (activePanel == InlinePanel.GeneratorInk) null else InlinePanel.GeneratorInk
+                            },
                             label = { Text(stringResource(R.string.generator_chip)) },
                             leadingIcon = {
                                 Icon(
@@ -1152,7 +1210,9 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             )
                         )
                         AssistChip(
-                            onClick = { showStyleDialog = true },
+                            onClick = {
+                                activePanel = if (activePanel == InlinePanel.Style) null else InlinePanel.Style
+                            },
                             label = { Text(stringResource(R.string.ink_style_chip)) },
                             leadingIcon = {
                                 Icon(
@@ -1190,13 +1250,15 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     FillModeChip(controller)
                     if (!controller.fillClosedShapes) {
                         AssistChip(
-                            onClick = { showThicknessDialog = true },
+                            onClick = {
+                                activePanel = if (activePanel == InlinePanel.Thickness) null else InlinePanel.Thickness
+                            },
                             label = {
                                 Text(
                                     stringResource(
@@ -1218,7 +1280,9 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     }
                     AssistChip(
-                        onClick = { generatorTarget = Tool.DRAW },
+                        onClick = {
+                            activePanel = if (activePanel == InlinePanel.GeneratorDraw) null else InlinePanel.GeneratorDraw
+                        },
                         label = { Text(stringResource(R.string.generator_chip)) },
                         leadingIcon = {
                             Icon(
@@ -1237,12 +1301,12 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
             val hasSelection = controller.selectedIndices.isNotEmpty()
             val hasClipboard = controller.hasClipboard
             if (hasPending || hasSelection || hasClipboard) {
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, horizontalAlignment),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (hasPending) {
                         ActionIconButton(
@@ -1258,6 +1322,26 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     }
                     if (hasSelection) {
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_rotate_left,
+                            description = stringResource(R.string.action_rotate_left),
+                            onClick = { controller.rotateSelected(clockwise = false) }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_rotate_right,
+                            description = stringResource(R.string.action_rotate_right),
+                            onClick = { controller.rotateSelected(clockwise = true) }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_flip_horizontal,
+                            description = stringResource(R.string.action_flip_horizontal),
+                            onClick = { controller.flipSelectedHorizontal() }
+                        )
+                        ActionIconButton(
+                            iconRes = R.drawable.ic_flip_vertical,
+                            description = stringResource(R.string.action_flip_vertical),
+                            onClick = { controller.flipSelectedVertical() }
+                        )
                         ActionIconButton(
                             iconRes = R.drawable.ic_copy,
                             description = stringResource(R.string.action_copy),
@@ -1381,37 +1465,58 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                     }
                 }
             }
+            val visiblePanel = when (activePanel) {
+                InlinePanel.Thickness -> if (
+                    controller.tool == Tool.INK ||
+                    (controller.tool == Tool.DRAW && !controller.fillClosedShapes)
+                ) activePanel else null
+                InlinePanel.Style -> if (controller.tool == Tool.INK) activePanel else null
+                InlinePanel.GeneratorDraw -> if (controller.tool == Tool.DRAW) activePanel else null
+                InlinePanel.GeneratorInk -> if (controller.tool == Tool.INK) activePanel else null
+                null -> null
+            }
+            if (visiblePanel != null) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .heightIn(max = 320.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                ) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        when (visiblePanel) {
+                            InlinePanel.Thickness -> ThicknessControls(
+                                thickness = controller.activeInkStyle().thickness,
+                                maxThickness = controller.thicknessLimit(),
+                                pixelWidth = controller.thicknessPixels(controller.activeInkStyle().thickness),
+                                onThicknessChange = { controller.chooseInkThickness(it) },
+                                onThicknessStep = { controller.stepInkThickness(it) },
+                                onDismiss = { activePanel = null }
+                            )
+                            InlinePanel.Style -> InkStyleControls(
+                                lineCap = controller.activeInkStyle().lineCap,
+                                lineJoin = controller.activeInkStyle().lineJoin,
+                                onCap = { controller.chooseInkLineCap(it) },
+                                onJoin = { controller.chooseInkLineJoin(it) },
+                                onDismiss = { activePanel = null }
+                            )
+                            InlinePanel.GeneratorDraw -> GeneratorControls(
+                                spec = controller.geometryGenerator(),
+                                onSpecChange = { controller.chooseGeometryGenerator(it) },
+                                onDismiss = { activePanel = null }
+                            )
+                            InlinePanel.GeneratorInk -> GeneratorControls(
+                                spec = controller.inkGenerator(),
+                                onSpecChange = { controller.chooseInkGenerator(it) },
+                                onDismiss = { activePanel = null }
+                            )
+                            null -> Unit
+                        }
+                    }
+                }
+            }
         }
-    }
-    if (showThicknessDialog) {
-        ThicknessDialog(
-            thickness = controller.activeInkStyle().thickness,
-            maxThickness = controller.thicknessLimit(),
-            pixelWidth = controller.thicknessPixels(controller.activeInkStyle().thickness),
-            onThicknessChange = { controller.chooseInkThickness(it) },
-            onThicknessStep = { controller.stepInkThickness(it) },
-            onDismiss = { showThicknessDialog = false }
-        )
-    }
-    if (showStyleDialog) {
-        InkStyleDialog(
-            lineCap = controller.activeInkStyle().lineCap,
-            lineJoin = controller.activeInkStyle().lineJoin,
-            onCap = { controller.chooseInkLineCap(it) },
-            onJoin = { controller.chooseInkLineJoin(it) },
-            onDismiss = { showStyleDialog = false }
-        )
-    }
-    generatorTarget?.let { target ->
-        val spec = if (target == Tool.INK) controller.inkGenerator() else controller.geometryGenerator()
-        GeneratorDialog(
-            spec = spec,
-            onSpecChange = { updated ->
-                if (target == Tool.INK) controller.chooseInkGenerator(updated)
-                else controller.chooseGeometryGenerator(updated)
-            },
-            onDismiss = { generatorTarget = null }
-        )
     }
 }
 
@@ -1444,92 +1549,113 @@ private fun FillModeChip(controller: EditorController) {
 }
 
 @Composable
-private fun InkStyleDialog(
+private fun InkStyleControls(
     lineCap: InkLineCap,
     lineJoin: InkLineJoin,
     onCap: (InkLineCap) -> Unit,
     onJoin: (InkLineJoin) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.ink_style_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.ink_cap_section),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    InkLineCap.entries.forEach { cap ->
-                        val label = inkCapLabel(cap)
-                        val description = stringResource(R.string.ink_cap_label, label)
-                        FilterChip(
-                            selected = lineCap == cap,
-                            onClick = { onCap(cap) },
-                            label = { Text(label) },
-                            modifier = Modifier.semantics {
-                                contentDescription = description
-                            }
-                        )
-                    }
-                }
-                Text(
-                    stringResource(R.string.ink_join_section),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    InkLineJoin.entries.forEach { join ->
-                        val label = inkJoinLabel(join)
-                        val description = stringResource(R.string.ink_join_label, label)
-                        FilterChip(
-                            selected = lineJoin == join,
-                            onClick = { onJoin(join) },
-                            label = { Text(label) },
-                            modifier = Modifier.semantics {
-                                contentDescription = description
-                            }
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.ink_style_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_close))
             }
         }
-    )
+        Text(
+            stringResource(R.string.ink_cap_section),
+            style = MaterialTheme.typography.labelLarge
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            InkLineCap.entries.forEach { cap ->
+                val label = inkCapLabel(cap)
+                val description = stringResource(R.string.ink_cap_label, label)
+                FilterChip(
+                    selected = lineCap == cap,
+                    onClick = { onCap(cap) },
+                    label = { Text(label) },
+                    modifier = Modifier.semantics {
+                        contentDescription = description
+                    }
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.ink_join_section),
+            style = MaterialTheme.typography.labelLarge
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            InkLineJoin.entries.forEach { join ->
+                val label = inkJoinLabel(join)
+                val description = stringResource(R.string.ink_join_label, label)
+                FilterChip(
+                    selected = lineJoin == join,
+                    onClick = { onJoin(join) },
+                    label = { Text(label) },
+                    modifier = Modifier.semantics {
+                        contentDescription = description
+                    }
+                )
+            }
+        }
+    }
 }
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun GeneratorDialog(
+private fun GeneratorControls(
     spec: GeneratorSpec,
     onSpecChange: (GeneratorSpec) -> Unit,
     onDismiss: () -> Unit
 ) {
     val normalized = spec.normalized()
     val offsetLimit = minOf(MAX_GENERATOR_OFFSET, 500f)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.generator_title)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    stringResource(R.string.generator_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.generator_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { onSpecChange(GeneratorSpec()) }) {
+                Text(stringResource(R.string.generator_reset))
+            }
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.generator_done))
+            }
+        }
+        Text(
+            stringResource(R.string.generator_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
                 Text(
                     stringResource(R.string.generator_mirror_section),
                     style = MaterialTheme.typography.labelLarge
@@ -1619,23 +1745,11 @@ private fun GeneratorDialog(
                     )
                     Text(stringResource(R.string.generator_offset_value, normalized.offsetY.roundToInt()))
                 }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onSpecChange(GeneratorSpec()) }) {
-                    Text(stringResource(R.string.generator_reset))
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.generator_done))
-                }
-            }
-        }
-    )
+    }
 }
 
 @Composable
-private fun ThicknessDialog(
+private fun ThicknessControls(
     thickness: Float,
     maxThickness: Float,
     pixelWidth: Float,
@@ -1648,14 +1762,24 @@ private fun ThicknessDialog(
     val current = thickness.roundToInt().coerceIn(1, maxValue)
     val logMax = ln(limit)
     val sliderValue = if (logMax > 0f) (ln(current.toFloat()) / logMax).coerceIn(0f, 1f) else 0f
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.thickness_title)) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.thickness_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        }
                 Text(
                     stringResource(R.string.stroke_thickness, current),
                     style = MaterialTheme.typography.headlineSmall
@@ -1701,12 +1825,7 @@ private fun ThicknessDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
-        }
-    )
+    }
 }
 
 @Composable
@@ -1767,9 +1886,13 @@ private fun ActionIconButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun PaletteSheet(controller: EditorController) {
+private fun PaletteSheet(
+    controller: EditorController,
+    modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null
+) {
     val groupNames = stringArrayResource(R.array.palette_group_names)
     var familyIndex by remember {
         val initial = if (controller.palette == PalettePrefs()) {
@@ -1814,11 +1937,11 @@ private fun PaletteSheet(controller: EditorController) {
     val familyName = groupNames.getOrElse(familyIndex) { "" }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 24.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -1827,25 +1950,37 @@ private fun PaletteSheet(controller: EditorController) {
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    stringResource(R.string.palette_current_color),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.palette_current_color),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        currentHex,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            Text(
-                currentHex,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(10.dp))
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(Color(controller.color))
                     .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
             )
+            if (onClose != null) {
+                Spacer(Modifier.width(6.dp))
+                IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_clear),
+                        contentDescription = stringResource(R.string.action_close),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
         if (selectionCount > 0) {
             Spacer(Modifier.height(6.dp))
@@ -1884,10 +2019,10 @@ private fun PaletteSheet(controller: EditorController) {
             fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(6.dp))
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Box {
                 AssistChip(

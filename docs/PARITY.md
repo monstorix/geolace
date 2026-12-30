@@ -27,11 +27,11 @@ implemented.
 | Per-object style and ordering | One unified z-order list holds geometry and strokes with independent color, fill/outline, width, cap/join and generator settings; reordering never shares or replaces styles, so no separate layer model is needed | Done (`GmmCodecTest`, `EditorControllerTest`) |
 | Undo/redo | Snapshot stack covering geometry edits, point-defined stroke edits, moves, duplication, colour/fill/background and reorder | Done |
 | Unified lattice strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive lattice snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/color and generator transforms (mirror 0–3, rotation, scale, offset); shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
-| Generator transforms | Geometry and strokes carry `mirrorStyle` 0–3 plus `generatorRotation` (0–359°), `generatorScale` (0.1–10) and `generatorOffsetX/Y` (±10000); draw/export/hit-test/bounds add one mirrored-then-rotated/scaled/translated companion around the world origin while the original remains editable; orthogonal arc transforms flip sweep for single-axis mirrors, other angles sample the arc; v5 codec round-trips the fields with legacy defaults (mirror 0, rotation 0, scale 1, offsets 0) | Done (`GeoMathTest`, `InkRendererTest`, `GmmCodecTest`, `SvgExporterTest`; updated device generator test compiled, pending device rerun) |
+| Generator transforms | Geometry and strokes carry `mirrorStyle` 0–3 plus `generatorRotation` (0–359°), `generatorScale` (0.1–10) and `generatorOffsetX/Y` (±10000); draw/export/hit-test/bounds add one mirrored-then-rotated/scaled/translated companion around the world origin while the original remains editable; orthogonal arc transforms flip sweep for single-axis mirrors, other angles sample the arc; v5 codec round-trips the fields with legacy defaults (mirror 0, rotation 0, scale 1, offsets 0) | Done (`GeoMathTest`, `InkRendererTest`, `GmmCodecTest`, `SvgExporterTest`; device gesture test) |
 | Shared filled/outline mode | Geometry shapes carry `fill` (legacy default true) and `outlineThickness`; the Draw and Ink tools share one closed-style switch. Outline geometry renders and exports as an outline with round caps/joins; selection hit-tests and bounds account for the stroke width | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, `EditorControllerTest`; device gesture test) |
-| Compact tool options and selection actions | Draw and Ink options sit in `FlowRow` rows; stroke cap/join are grouped into a line-style dialog (`ic_line`/`ink_style_chip`) that still exposes every option in one tap after opening; selection keeps Copy, Paste, Duplicate, Delete and More visible, while Cut, depth order and vertex deletion live under More. The compact panel was checked in centered and one-handed layouts | Done (device gesture tests; manual centered/one-handed check) |
+| Bottom tool panel and selection actions | Draw and Ink options sit in `FlowRow` rows; width, line style and Generator settings expand inline in the full-width bottom panel rather than modal dialogs, and the toolbar can be collapsed with its chevron; the right-side color panel slides over part of the canvas only. Selection exposes rotate-left/right, flip-horizontal/vertical, Copy, Paste, Duplicate, Delete and More; More holds cut, depth order and vertex deletion. Checked in centered and one-handed layouts | Done (device gesture tests; manual panel/color-panel/one-handed check) |
 | Stroke caps, joins and closed-stroke fill | Butt/round/square caps and miter/round/bevel joins; tapping the first point again closes the path, and the shared Filled/Outline switch decides whether the closed stroke is filled or an outline. Finish leaves it open and unfilled. Legacy `fill: true` open strokes are normalized on read/write; closed outlines are preserved; style persists in `.gmm` and renders in editor, PNG and SVG | Done (`EditorControllerTest`, `InkRulesTest`, `SvgExporterTest`, `InkRendererTest`; device gesture test) |
-| Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device width dialog test) |
+| Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device inline width test) |
 | Adaptive canvas reference marks | Lattice dots, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
 | Pan and pinch zoom, no fling inertia | Compose transform gestures over a Y-up world camera | Partial |
 | Adaptive dot grid and snap | Grid spacing derived from camera height and subdivides as the view zooms in; a border and notice mark the maximum-zoom limit; tap snapping uses the current grid; hidden in camera mode | Done (`EditorControllerTest`; device zoom-limit test) |
@@ -54,8 +54,8 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; one palette page holds a family chip and a scheme chip (tonal scale, open hues, analogous, monochrome, complement, split complement, rectangle, triad, square) above the final-color grid, with the custom color editor folded underneath; Graphite hides the scheme selector | Done (`PalettesTest`, smoke test, manual device check) |
-| Direct color picking | Standard tab shows family chips, the color scheme selector, optional neutrals and the final colors directly; schemes only change the swatches, and tapping a swatch applies its color (or recolors the current selection); recent picks are kept for quick reuse | Done (smoke test + device review) |
+| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; the right-side color panel holds a family chip and a scheme chip (tonal scale, open hues, analogous, monochrome, complement, split complement, rectangle, triad, square) above the final-color grid, with the custom color editor folded underneath; Graphite hides the scheme selector | Done (`PalettesTest`, smoke test, manual device check) |
+| Direct color picking | The side color panel shows family chips, the color scheme selector, optional neutrals and the final colors directly; schemes only change the swatches, and tapping a swatch applies its color (or recolors the current selection); recent picks are kept for quick reuse | Done (smoke test + device review) |
 | Custom colors | Tonal scale generated from the current hue/saturation, alongside hue/saturation/brightness sliders; with a selection active the custom tab applies through an explicit button | Done (`PalettesTest` tonal-scale test + device review) |
 | Persist palette/filter/background/colour | `.gmm` semantic and short palette keys, `colorFilter.a`, `bgColor`, `color` | Done |
 | Day/night themes and app colors | Explicit light and dark brand Material 3 schemes, System/Light/Dark theme modes, and an independent Brand/System app-color source (dynamic wallpaper palette on Android 12+, brand fallback on older versions); app chrome only, drawing colors never change; forced system dark opt-out; MIUI metadata opt-out | Done (`AppSettingsTest`, smoke test, manual device check) |
@@ -97,10 +97,10 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **80 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **81 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (7),
-  `EditorControllerTest` (11), `PalettesTest` (5), `CanvasContrastTest` (2),
+  `EditorControllerTest` (12), `PalettesTest` (5), `CanvasContrastTest` (2),
   `AppSettingsTest` (1), `MainActivitySmokeTest` (7).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
@@ -109,29 +109,28 @@ implemented.
   validity, repository persistence/trash/export, palette uniqueness/filtering/
   schemes, multi-select/clipboard/vertex editing, settings persistence, and
   Compose smoke flows including welcome, home empty state, sample, palette and
-  scheme sheet, Settings/About/licence/privacy, Trash and long-press camera mode.
-- `./gradlew :app:connectedDebugAndroidTest` compiles **13 device gesture
+  side color panel, Settings/About/licence/privacy, Trash and long-press camera mode.
+- `./gradlew :app:connectedDebugAndroidTest` compiles **14 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
-  long-press reorder, geometry generator companion, width ±1/±5 dialog, plus newly
-  added selected-shape drag/duplicate, ink line-style dialog cap/join
-  controls, ink
+  long-press reorder, geometry generator companion, width ±1/±5 inline panel,
+  plus newly added selected-shape drag/duplicate, ink inline line-style
+  cap/join controls, ink
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
-  recolor, vertex drag/delete, and the maximum-zoom grid notice).
-  The thirteen tests last passed together on a connected 1440×3200 Android 17
-  device before the P3 Generator/layout work; the updated generator test
-  compiles and the P3 pass is pending a connected device. Keep the screen
-  awake during the run; a screen timeout stops the activity and breaks the
-  Compose test hierarchy.
+  recolor, vertex drag/delete, selected-object rotation/flip, and the
+  maximum-zoom grid notice). All fourteen tests passed together on a connected
+  1440×3200 Android 17 device after the bottom-panel/side-panel update. Keep
+  the screen awake during the run; a screen timeout stops the activity and
+  breaks the Compose test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show
   their strokes; a new lattice line stroke is saved as `version: 5` with
   `shapeType: 3`; sample drawing renders the 10 unified shapes; regenerated
   grid-aligned tutorial posters and video playback were confirmed.
-- The Geolace rename, direct color sheet, rewritten About/privacy/tutorial
+- The Geolace rename, direct color side panel, rewritten About/privacy/tutorial
   copy, image-style sample entry icon, split two-row sample hint card and
   thinner sample strokes were verified on the same Android 17 device with the
   Simplified Chinese locale; English resources are exercised by the Robolectric
-  smoke tests. The sheet was checked in both the standard and custom tabs,
-  including recent colors and the scrollable tonal scale.
+  smoke tests. The side panel was checked with its family/scheme chips, final
+  swatches, folded custom color section and recent colors.
 - `Palettes.kt` is pure Kotlin (no Android graphics dependency), so codec and
   palette tests run on the plain JVM as well as under Robolectric.
 - `material-icons-extended` was removed from the app dependencies; only core
@@ -144,15 +143,17 @@ implemented.
   fused palette schemes (tonal scale, complementary with neutrals, final
   swatch selection), multi-select hint, batch recolor, copy/paste, and
   polygon vertex handle drag/delete.
-- Manual device pass after the compact toolbar update: INK and DRAW options
-  fit in one option row in centered mode; the line-style dialog selects cap
-  and join; single selection shows Copy/Duplicate/Delete/More and the More
-  menu exposes Cut and depth order; copying adds Paste and the five-button row
-  still fits in one-handed left mode.
-- P3 implementation is covered by unit tests and AndroidTest compilation, but
-  still needs device verification: app color modes, the single-page palette,
-  the toolbar show/hide button, and the Generator dialog's mirror, rotation,
-  scale and offset controls.
+- Manual device pass after the bottom-panel/side-panel update: the full-width
+  Draw/Ink tool rows fit in one-handed left mode; the width panel expands
+  inline inside the bottom panel with its slider and step buttons; the color
+  panel slides in from the right with its close button, family/scheme chips
+  and folded custom section; the Generator mirror/rotation/scale/offset
+  controls open in the same bottom panel; object rotation and flips pass the
+  connected gesture test.
+- P3 app-color modes, single-page palette, toolbar show/hide button and
+  Generator controls are covered by the smoke/unit suites and the connected
+  device pass; the remaining device gap is a manual full-matrix pass across
+  every theme/one-handed combination.
 
 ## Not verified / known gaps
 

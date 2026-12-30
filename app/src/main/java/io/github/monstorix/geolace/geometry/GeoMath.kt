@@ -2,6 +2,8 @@ package io.github.monstorix.geolace.geometry
 
 import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.GeneratorSpec
+import io.github.monstorix.geolace.model.InkPoint
+import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.ShapeType
 import io.github.monstorix.geolace.model.generatorSpec
 import io.github.monstorix.geolace.model.withGenerator
@@ -167,6 +169,137 @@ object GeoMath {
         val spec = shape.generatorSpec()
         if (!spec.isActive) return listOf(shape)
         return listOf(shape, transformShape(shape, spec))
+    }
+
+    /**
+     * Applies an object-level rigid transform around [pivotX], [pivotY] to one shape,
+     * including its generated companion. Rotation is in degrees counter-clockwise in
+     * world space; flips are applied before rotation.
+     */
+    fun transformObject(
+        shape: GeoShape,
+        rotationDegrees: Float,
+        flipHorizontal: Boolean,
+        flipVertical: Boolean,
+        pivotX: Float,
+        pivotY: Float
+    ): GeoShape {
+        val radians = Math.toRadians(rotationDegrees.toDouble())
+        val cos = cos(radians).toFloat()
+        val sin = sin(radians).toFloat()
+        val fx = if (flipHorizontal) -1f else 1f
+        val fy = if (flipVertical) -1f else 1f
+        val r00 = cos * fx
+        val r01 = -sin * fy
+        val r10 = sin * fx
+        val r11 = cos * fy
+        val det = r00 * r11 - r01 * r10
+        val swapsAxes = abs(r01) > 0.5f || abs(r10) > 0.5f
+        val dx = pivotX - (r00 * pivotX + r01 * pivotY)
+        val dy = pivotY - (r10 * pivotX + r11 * pivotY)
+
+        fun mapPoint(x: Float, y: Float): Pair<Float, Float> {
+            val ox = x - pivotX
+            val oy = y - pivotY
+            return (r00 * ox + r01 * oy + pivotX) to (r10 * ox + r11 * oy + pivotY)
+        }
+
+        fun transformGenerator(spec: GeneratorSpec): GeneratorSpec {
+            val normalized = spec.normalized()
+            if (!normalized.isActive) return GeneratorSpec()
+            var mirror = normalized.mirrorStyle
+            if (swapsAxes) {
+                val swapX = (mirror and 1) shl 1
+                val swapY = (mirror and 2) shr 1
+                mirror = swapX or swapY
+            }
+            val newRotation = if (det < 0f) {
+                GeneratorSpec.normalizeRotation(-normalized.rotation)
+            } else {
+                normalized.rotation
+            }
+            val invX = r00 * dx + r10 * dy
+            val invY = r01 * dx + r11 * dy
+            val zeroOffset = GeneratorSpec(
+                mirrorStyle = normalized.mirrorStyle,
+                rotation = normalized.rotation,
+                scale = normalized.scale
+            )
+            val mapped = GeneratorMath.transformPoint(invX, invY, zeroOffset)
+            val linearDx = r00 * mapped.first + r01 * mapped.second
+            val linearDy = r10 * mapped.first + r11 * mapped.second
+            val rotatedOffsetX = r00 * normalized.offsetX + r01 * normalized.offsetY
+            val rotatedOffsetY = r10 * normalized.offsetX + r11 * normalized.offsetY
+            return GeneratorSpec(
+                mirrorStyle = mirror,
+                rotation = newRotation,
+                scale = normalized.scale,
+                offsetX = dx + rotatedOffsetX - linearDx,
+                offsetY = dy + rotatedOffsetY - linearDy
+            ).normalized()
+        }
+
+        if (shape.shapeType == ShapeType.STROKE) {
+            val stroke = shape.stroke ?: return shape
+            val flipsOrientation = det < 0f
+            val segments = stroke.segments.map { segment ->
+                val type = if (flipsOrientation) {
+                    when (segment.type) {
+                        InkSegmentType.ARC_C -> InkSegmentType.ARC_R
+                        InkSegmentType.ARC_R -> InkSegmentType.ARC_C
+                        InkSegmentType.ARC_C_FULL -> InkSegmentType.ARC_R_FULL
+                        InkSegmentType.ARC_R_FULL -> InkSegmentType.ARC_C_FULL
+                        else -> segment.type
+                    }
+                } else {
+                    segment.type
+                }
+                segment.copy(
+                    type = type,
+                    vertices = segment.vertices.map { vertex ->
+                        val (x, y) = mapPoint(vertex.x, vertex.y)
+                        InkPoint(x, y)
+                    }
+                )
+            }
+            val newStyle = stroke.style.withGenerator(transformGenerator(stroke.style.generatorSpec()))
+            return shape.copy(stroke = stroke.copy(segments = segments, style = newStyle))
+        }
+
+        val mappedPoints = ArrayList<Float>(shape.points.size)
+        var i = 0
+        while (i + 1 < shape.points.size) {
+            val (x, y) = mapPoint(shape.points[i], shape.points[i + 1])
+            mappedPoints.add(x)
+            mappedPoints.add(y)
+            i += 2
+        }
+        var mappedShape = shape.copy(points = mappedPoints)
+        if (shape.shapeType == ShapeType.ARC) {
+            if (!GeneratorMath.isOrthogonalRotation(rotationDegrees)) {
+                val arc = arcSpec(shape)
+                if (arc != null) {
+                    val sampled = ArrayList<Float>(49 * 2)
+                    for ((x, y) in arcPoints(arc, 48)) {
+                        val (tx, ty) = mapPoint(x, y)
+                        sampled.add(tx)
+                        sampled.add(ty)
+                    }
+                    mappedShape = shape.copy(
+                        points = sampled,
+                        segmentFlag = 0,
+                        shapeType = ShapeType.POLYGON,
+                        vertexFormat = 0
+                    )
+                }
+            } else if (det < 0f) {
+                mappedShape = mappedShape.copy(segmentFlag = -shape.segmentFlag)
+            }
+        }
+        mappedShape = mappedShape.withGenerator(
+            transformGenerator(shape.generatorSpec())
+        )
+        return mappedShape
     }
 
     fun shapeContains(shape: GeoShape, x: Float, y: Float, tolerance: Float = 0f): Boolean {

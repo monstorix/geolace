@@ -14,28 +14,31 @@ PNG.
   same grid; line width stored in drawing units and scales with zoom, with
   ±1/±5 steps, an expanding logarithmic slider and a live pixel readout;
   cap, join, Generator transforms and a shared Filled/Outline switch with the
-  geometry tools. Cap and join choices live in a compact line-style dialog,
-  keeping the main option row to a single line on phones. Closed strokes can
-  be filled or left as outlines; open strokes stay unfilled.
+  geometry tools. Width, line style and Generator settings expand inside the
+  bottom tool panel instead of opening dialogs, so the drawing stays visible
+  while adjusting them. Closed strokes can be filled or left as outlines; open
+  strokes stay unfilled.
 - **Generator transforms** — shapes and point-snapped strokes can carry one
   generated companion copy, mirrored across the X/Y axes and then rotated,
   scaled and offset around the world origin. Open Generator in Draw or Ink to
   adjust it; the original stays editable in place and the companion follows.
-- **Color selection** — 104 colors across 13 families, with final shades
-  shown directly; recent colors; custom hue, saturation and brightness
+- **Color selection** — a right-side color panel keeps part of the canvas in
+  view; 104 colors across 13 families, with final shades shown directly;
+  recent colors; custom hue, saturation and brightness
   sliders with a tonal scale. A color-scheme selector adds the useful older
   palette logic (tonal scale, open hues, analogous, monochrome, complement,
   split complement, rectangle, triad and square) without changing the direct
   swatch flow: a scheme only changes the swatches below, and tapping a
   swatch is what applies its final color.
 - **Editing** — fill, color pick, erase, long-press selection, drag to move,
-  duplicate, depth reorder and undo/redo for both geometry and strokes.
+  rotate or flip the selection, duplicate and undo/redo for both geometry and
+  strokes.
   Multiple objects can be selected to copy, cut, paste, duplicate, delete or
   recolor as one batch; a single selected object exposes its defining points
-  for dragging or deletion. Secondary selection actions (cut, depth order and
-  vertex deletion) sit in a More menu so the primary action row stays at five
-  buttons even in one-handed mode. Selected shapes get a dashed outline,
-  bounding box and a short hint so the active shape is easy to spot.
+  for dragging or deletion. Rotate-left, rotate-right, flip-horizontal and
+  flip-vertical actions sit beside Copy, Paste, Duplicate, Delete and More;
+  More holds cut, depth order and vertex deletion. Selected shapes get a dashed
+  outline, bounding box and a short hint so the active shape is easy to spot.
 - **Canvas navigation** — pan and pinch zoom, adaptive lattice spacing and
   reference marks that keep their contrast against the drawing surface. The
   dot lattice keeps subdividing as you zoom in; at the maximum zoom a border

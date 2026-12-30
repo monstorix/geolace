@@ -35,28 +35,29 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **80 tests**:
+`./gradlew :app:testDebugUnitTest` runs **81 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
-  `EditorControllerTest` (11)
+  `EditorControllerTest` (12)
 - Robolectric/Compose: `PngExporterTest` (3), `DrawingRepositoryTest` (7),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (1),
   `MainActivitySmokeTest` (7)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The thirteen
+resolve the same `CoroutineExceptionHandler` service provider. The fourteen
 device gesture tests in
 `app/src/androidTest/java/io/github/monstorix/geolace/EditorGestureTest.kt`
 run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass. The thirteen instrumentation tests last
-passed on a 1440×3200 Android 17 device before the latest Generator and
-layout-preference changes; rerun them after connecting a device. The
-Generator/transform UI, app color modes and toolbar visibility still need a
-fresh device pass.
+The unit and Robolectric suites pass. All fourteen instrumentation tests pass
+on a connected 1440×3200 Android 17 device after the bottom-panel and
+side-panel update. The Generator/transform UI, app color modes, toolbar
+visibility and the color side panel are covered by that pass; the remaining
+device gap is a manual full-matrix check across every theme and one-handed
+placement.
 
 ## Assets and helper tools
 
@@ -97,7 +98,7 @@ app/src/main/java/io/github/monstorix/geolace/
   data/DrawingRepository.kt  # drawing files + JSON index, trash/restore, exports
   data/SampleDrawing.kt      # bundled sample loaded on demand
   ui/EditorController.kt     # editor state, undo/redo, stroke and geometry state, saving
-  ui/EditorScreen.kt         # canvas, gestures, floating toolbar, stroke options, color sheet
+  ui/EditorScreen.kt         # canvas, gestures, bottom tool panel, inline panels, side color panel
   ui/SettingsScreen.kt       # appearance, drawing defaults, one-handed toolbar, replay welcome
   ui/WelcomeScreen.kt        # first-run onboarding
   ui/HomeScreen.kt           # empty-state gallery, import/create/rename/delete, entries

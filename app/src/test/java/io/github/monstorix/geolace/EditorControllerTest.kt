@@ -371,4 +371,36 @@ class EditorControllerTest {
             controller.close()
         }
     }
+
+    @Test
+    fun selectedGeometryCanRotateAndFlip() {
+        val controller = loadedController()
+        try {
+            controller.drawTriangle()
+            controller.onLongPressScreen(500f, 1000f)
+            val original = controller.shapes.single()
+            val x = original.points[0]
+            val y = original.points[1]
+
+            controller.rotateSelected(clockwise = false)
+            val rotated = controller.shapes.single()
+            assertEquals(-y, rotated.points[0], 0.01f)
+            assertEquals(x, rotated.points[1], 0.01f)
+
+            controller.undo()
+            assertEquals(original.points[0], controller.shapes.single().points[0], 0.01f)
+
+            controller.flipSelectedHorizontal()
+            val flipped = controller.shapes.single()
+            assertEquals(-x, flipped.points[0], 0.01f)
+            assertEquals(y, flipped.points[1], 0.01f)
+
+            controller.flipSelectedVertical()
+            val restored = controller.shapes.single()
+            assertEquals(-x, restored.points[0], 0.01f)
+            assertEquals(-y, restored.points[1], 0.01f)
+        } finally {
+            controller.close()
+        }
+    }
 }

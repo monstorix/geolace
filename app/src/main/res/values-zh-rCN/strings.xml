@@ -10,6 +10,10 @@
     <string name="action_undo">撤销</string>
     <string name="action_close">关闭</string>
     <string name="action_more">更多</string>
+    <string name="action_rotate_left">向左旋转</string>
+    <string name="action_rotate_right">向右旋转</string>
+    <string name="action_flip_horizontal">水平翻转</string>
+    <string name="action_flip_vertical">垂直翻转</string>
     <string name="untitled">未命名</string>
     <string name="title_copy">%1$s 副本</string>
     <string name="title_imported">导入的绘图</string>

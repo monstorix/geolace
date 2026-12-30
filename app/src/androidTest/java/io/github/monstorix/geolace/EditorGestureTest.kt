@@ -291,6 +291,45 @@ class EditorGestureTest {
     }
 
     @Test
+    fun selectedGeometryCanRotateAndFlipFromActionBar() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val step = spacingPx(size)
+        val a = c + Offset(0f, -2 * step)
+        val b = c + Offset(2 * step, -2 * step)
+        val d = c + Offset(0f, 2 * step)
+        canvas().performTouchInput { click(a) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(b) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(d) }
+        rule.waitForIdle()
+        canvas().performTouchInput { click(a) }
+        val original = waitForShape(id) { it.isNotEmpty() }.single().points
+
+        canvas().performTouchInput { longClick(c) }
+        waitForDescription(s(R.string.action_rotate_right))
+        rule.onNodeWithContentDescription(s(R.string.action_rotate_right)).performClick()
+        val rotated = waitForShape(id) {
+            it.isNotEmpty() && it.single().points != original
+        }.single().points
+        val xs = original.filterIndexed { index, _ -> index % 2 == 0 }
+        val ys = original.filterIndexed { index, _ -> index % 2 == 1 }
+        val pivotX = (xs.min() + xs.max()) / 2f
+        val pivotY = (ys.min() + ys.max()) / 2f
+        assertEquals(pivotX + original[1] - pivotY, rotated[0], 0.01f)
+        assertEquals(pivotY - (original[0] - pivotX), rotated[1], 0.01f)
+
+        rule.onNodeWithContentDescription(s(R.string.action_flip_horizontal)).performClick()
+        val flipped = waitForShape(id) {
+            it.isNotEmpty() && it.single().points != rotated
+        }.single().points
+        assertEquals(2 * pivotX - rotated[0], flipped[0], 0.01f)
+        assertEquals(rotated[1], flipped[1], 0.01f)
+    }
+
+    @Test
     fun thicknessDialogAllowsSingleAndFiveStepAdjustment() {
         openNewDrawing()
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()

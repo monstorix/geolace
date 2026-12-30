@@ -327,6 +327,50 @@ class EditorController(
         inkStyle = inkStyle.withGenerator(spec)
     }
 
+    /**
+     * Applies an object-level rigid transform to the current selection around the
+     * center of its visible bounds. One undo entry covers the whole selection.
+     */
+    fun transformSelectedObjects(
+        rotationDegrees: Float = 0f,
+        flipHorizontal: Boolean = false,
+        flipVertical: Boolean = false
+    ): Boolean {
+        val indices = selectedIndices.filter { it in shapes.indices }.sorted()
+        if (indices.isEmpty()) return false
+        if (rotationDegrees == 0f && !flipHorizontal && !flipVertical) return false
+        val selected = indices.map { shapes[it] }
+        val bounds = GeoMath.bounds(selected) ?: return false
+        val pivotX = bounds.centerX
+        val pivotY = bounds.centerY
+        pushUndo()
+        val updated = shapes.toMutableList()
+        for (index in indices) {
+            updated[index] = GeoMath.transformObject(
+                shape = updated[index],
+                rotationDegrees = rotationDegrees,
+                flipHorizontal = flipHorizontal,
+                flipVertical = flipVertical,
+                pivotX = pivotX,
+                pivotY = pivotY
+            )
+        }
+        shapes = updated
+        selectedIndices = indices.toSet()
+        selectedVertex = null
+        scheduleSave()
+        return true
+    }
+
+    fun rotateSelected(clockwise: Boolean): Boolean =
+        transformSelectedObjects(rotationDegrees = if (clockwise) -90f else 90f)
+
+    fun flipSelectedHorizontal(): Boolean =
+        transformSelectedObjects(flipHorizontal = true)
+
+    fun flipSelectedVertical(): Boolean =
+        transformSelectedObjects(flipVertical = true)
+
     private fun applyGeometryGenerator(shape: GeoShape): GeoShape = shape.copy(
         mirrorStyle = geometryMirrorStyle,
         generatorRotation = geometryRotation,
