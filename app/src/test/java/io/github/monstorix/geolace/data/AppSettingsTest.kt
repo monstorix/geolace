@@ -21,17 +21,21 @@ class AppSettingsTest {
         val store = store()
         val initial = store.load()
         assertEquals(ThemeMode.SYSTEM, initial.themeMode)
+        assertEquals(AppearanceMode.BRAND, initial.appearanceMode)
         assertFalse(initial.welcomeCompleted)
         assertEquals(15f, initial.defaultInkThickness, 0.01f)
         assertTrue(initial.defaultClosedFilled)
         assertEquals(OneHandedMode.OFF, initial.oneHandedMode)
+        assertTrue(initial.showToolbar)
 
         val changed = AppSettings(
             themeMode = ThemeMode.LIGHT,
+            appearanceMode = AppearanceMode.SYSTEM,
             welcomeCompleted = true,
             defaultInkThickness = 42f,
             defaultClosedFilled = false,
-            oneHandedMode = OneHandedMode.LEFT
+            oneHandedMode = OneHandedMode.LEFT,
+            showToolbar = false
         )
         store.save(changed)
         assertEquals(changed, store.load())

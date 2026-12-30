@@ -13,6 +13,15 @@ enum class ThemeMode(val key: String) {
     }
 }
 
+enum class AppearanceMode(val key: String) {
+    BRAND("brand"),
+    SYSTEM("system");
+
+    companion object {
+        fun fromKey(key: String?): AppearanceMode = entries.firstOrNull { it.key == key } ?: BRAND
+    }
+}
+
 enum class OneHandedMode(val key: String) {
     OFF("off"),
     LEFT("left"),
@@ -25,10 +34,12 @@ enum class OneHandedMode(val key: String) {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val appearanceMode: AppearanceMode = AppearanceMode.BRAND,
     val welcomeCompleted: Boolean = false,
     val defaultInkThickness: Float = DEFAULT_INK_THICKNESS,
     val defaultClosedFilled: Boolean = true,
-    val oneHandedMode: OneHandedMode = OneHandedMode.OFF
+    val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
+    val showToolbar: Boolean = true
 )
 
 /** Small, local-only preference store. No account, analytics or network state is kept here. */
@@ -38,29 +49,35 @@ class SettingsStore(context: Context) {
 
     fun load(): AppSettings = AppSettings(
         themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME, null)),
+        appearanceMode = AppearanceMode.fromKey(prefs.getString(KEY_APPEARANCE, null)),
         welcomeCompleted = prefs.getBoolean(KEY_WELCOME, false),
         defaultInkThickness = prefs.getFloat(KEY_THICKNESS, DEFAULT_INK_THICKNESS)
             .coerceIn(1f, MAX_THICKNESS),
         defaultClosedFilled = prefs.getBoolean(KEY_CLOSED_FILLED, true),
-        oneHandedMode = OneHandedMode.fromKey(prefs.getString(KEY_ONE_HANDED, null))
+        oneHandedMode = OneHandedMode.fromKey(prefs.getString(KEY_ONE_HANDED, null)),
+        showToolbar = prefs.getBoolean(KEY_SHOW_TOOLBAR, true)
     )
 
     fun save(settings: AppSettings) {
         prefs.edit()
             .putString(KEY_THEME, settings.themeMode.key)
+            .putString(KEY_APPEARANCE, settings.appearanceMode.key)
             .putBoolean(KEY_WELCOME, settings.welcomeCompleted)
             .putFloat(KEY_THICKNESS, settings.defaultInkThickness.coerceIn(1f, MAX_THICKNESS))
             .putBoolean(KEY_CLOSED_FILLED, settings.defaultClosedFilled)
             .putString(KEY_ONE_HANDED, settings.oneHandedMode.key)
+            .putBoolean(KEY_SHOW_TOOLBAR, settings.showToolbar)
             .apply()
     }
 
     private companion object {
         const val KEY_THEME = "theme_mode"
+        const val KEY_APPEARANCE = "appearance_mode"
         const val KEY_WELCOME = "welcome_completed"
         const val KEY_THICKNESS = "default_ink_thickness"
         const val KEY_CLOSED_FILLED = "default_closed_filled"
         const val KEY_ONE_HANDED = "one_handed_mode"
+        const val KEY_SHOW_TOOLBAR = "show_toolbar"
         const val MAX_THICKNESS = 200_000f
     }
 }

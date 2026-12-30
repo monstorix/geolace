@@ -131,4 +131,29 @@ class InkRendererTest {
         assertTrue(StrokeMath.hitTest(filled, 5f, 5f, 0f))
         assertFalse(StrokeMath.hitTest(filled, 25f, 25f, 0f))
     }
+
+    @Test
+    fun generatorRotatesScalesAndOffsetsStrokeCompanion() {
+        val path = InkPath(
+            segments = listOf(line(0f, 0f, 10f, 0f)),
+            style = InkStyle(
+                thickness = 2f,
+                generatorRotation = 90f,
+                generatorScale = 2f,
+                generatorOffsetX = 5f,
+                generatorOffsetY = -3f
+            )
+        )
+        val svg = InkRenderer.svgPathData(path)
+        assertEquals(2, svg.split("M ").size - 1)
+        assertTrue(svg.contains("M 5 -3"))
+        assertTrue(svg.contains("L 5 17"))
+        val bounds = StrokeMath.bounds(path)!!
+        assertEquals(-1f, bounds.minX, 0.001f)
+        assertEquals(11f, bounds.maxX, 0.001f)
+        assertEquals(-4f, bounds.minY, 0.001f)
+        assertEquals(18f, bounds.maxY, 0.001f)
+        assertTrue(StrokeMath.hitTest(path, 5f, 0f, 0f))
+        assertTrue(StrokeMath.hitTest(path, 0f, 0f, 0f))
+    }
 }

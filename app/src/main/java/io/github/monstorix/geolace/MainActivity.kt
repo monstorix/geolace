@@ -40,7 +40,10 @@ class MainActivity : ComponentActivity() {
         settings = settingsStore.load()
         pendingUri = intent?.data
         setContent {
-            GeolaceTheme(themeMode = settings.themeMode) {
+            GeolaceTheme(
+                themeMode = settings.themeMode,
+                appearanceMode = settings.appearanceMode
+            ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     GeolaceApp(
                         repository = repository,

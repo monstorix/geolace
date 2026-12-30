@@ -18,6 +18,7 @@ import io.github.monstorix.geolace.model.DEFAULT_BACKGROUND
 import io.github.monstorix.geolace.model.DEFAULT_COLOR
 import io.github.monstorix.geolace.model.DEFAULT_INK_GRID
 import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.GeneratorSpec
 import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.InkLineCap
 import io.github.monstorix.geolace.model.InkLineJoin
@@ -26,6 +27,8 @@ import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.InkStyle
 import io.github.monstorix.geolace.model.PalettePrefs
 import io.github.monstorix.geolace.model.ShapeType
+import io.github.monstorix.geolace.model.generatorSpec
+import io.github.monstorix.geolace.model.withGenerator
 import io.github.monstorix.geolace.render.PngExporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,6 +127,14 @@ class EditorController(
     var inkStyle by mutableStateOf(InkStyle(thickness = InkRules.clampThickness(settings.defaultInkThickness)))
         private set
     var geometryMirrorStyle by mutableStateOf(0)
+        private set
+    var geometryRotation by mutableStateOf(0f)
+        private set
+    var geometryScale by mutableStateOf(1f)
+        private set
+    var geometryOffsetX by mutableStateOf(0f)
+        private set
+    var geometryOffsetY by mutableStateOf(0f)
         private set
     /** Shared by the geometry and point-stroke tools: closed shapes are filled or outlined. */
     var fillClosedShapes by mutableStateOf(settings.defaultClosedFilled)
@@ -293,6 +304,37 @@ class EditorController(
         geometryMirrorStyle = (geometryMirrorStyle + 1) % 4
     }
 
+    fun geometryGenerator(): GeneratorSpec = GeneratorSpec(
+        mirrorStyle = geometryMirrorStyle,
+        rotation = geometryRotation,
+        scale = geometryScale,
+        offsetX = geometryOffsetX,
+        offsetY = geometryOffsetY
+    ).normalized()
+
+    fun inkGenerator(): GeneratorSpec = inkStyle.generatorSpec()
+
+    fun chooseGeometryGenerator(spec: GeneratorSpec) {
+        val normalized = spec.normalized()
+        geometryMirrorStyle = normalized.mirrorStyle
+        geometryRotation = normalized.rotation
+        geometryScale = normalized.scale
+        geometryOffsetX = normalized.offsetX
+        geometryOffsetY = normalized.offsetY
+    }
+
+    fun chooseInkGenerator(spec: GeneratorSpec) {
+        inkStyle = inkStyle.withGenerator(spec)
+    }
+
+    private fun applyGeometryGenerator(shape: GeoShape): GeoShape = shape.copy(
+        mirrorStyle = geometryMirrorStyle,
+        generatorRotation = geometryRotation,
+        generatorScale = geometryScale,
+        generatorOffsetX = geometryOffsetX,
+        generatorOffsetY = geometryOffsetY
+    )
+
     fun cycleInkLineCap() {
         val entries = InkLineCap.entries
         inkStyle = inkStyle.copy(lineCap = entries[(inkStyle.lineCap.ordinal + 1) % entries.size])
@@ -344,16 +386,15 @@ class EditorController(
 
     fun finishPolygon() {
         if (builder.points.size >= 3) {
-            val shape = GeoShape(
+            val shape = applyGeometryGenerator(GeoShape(
                 points = flatten(builder.points),
                 segmentFlag = 0,
                 color = color,
                 shapeType = ShapeType.POLYGON,
                 vertexFormat = 0,
-                mirrorStyle = geometryMirrorStyle,
                 fill = fillClosedShapes,
                 outlineThickness = InkRules.clampThickness(inkStyle.thickness)
-            )
+            ))
             builder.clear()
             syncBuilder()
             addShape(shape)
@@ -431,11 +472,10 @@ class EditorController(
                 if (abs(sx) >= MAX_WORLD || abs(sy) >= MAX_WORLD) return
                 builder.addPoint(sx, sy)
                 if (builder.closed) {
-                    val shape = builder.buildShape(color)?.copy(
-                        mirrorStyle = geometryMirrorStyle,
+                    val shape = builder.buildShape(color)?.let { applyGeometryGenerator(it.copy(
                         fill = fillClosedShapes,
                         outlineThickness = InkRules.clampThickness(inkStyle.thickness)
-                    )
+                    )) }
                     builder.clear()
                     syncBuilder()
                     if (shape != null) addShape(shape)
@@ -573,11 +613,10 @@ class EditorController(
             syncBuilder()
             return false
         }
-        val shape = builder.buildArcShape(color)?.copy(
-            mirrorStyle = geometryMirrorStyle,
+        val shape = builder.buildArcShape(color)?.let { applyGeometryGenerator(it.copy(
             fill = fillClosedShapes,
             outlineThickness = InkRules.clampThickness(inkStyle.thickness)
-        )
+        )) }
         builder.clear()
         syncBuilder()
         if (shape != null) addShape(shape)

@@ -242,4 +242,29 @@ class GeoMathTest {
         assertFalse(GeoMath.shapeContains(circle, 8.5f, 0f))
         assertTrue(GeoMath.shapeContains(circle, 8.5f, 0f, tolerance = 0.5f))
     }
+
+    @Test
+    fun generatorCreatesRotatedScaledAndOffsetGeometryTwin() {
+        val polygon = GeoShape(
+            points = listOf(1f, 0f, 1f, 1f, 0f, 1f),
+            shapeType = ShapeType.POLYGON,
+            generatorRotation = 90f,
+            generatorScale = 2f,
+            generatorOffsetX = 5f,
+            generatorOffsetY = -3f
+        )
+        val variants = GeoMath.variants(polygon)
+        assertEquals(2, variants.size)
+        assertEquals(0, variants[1].mirrorStyle)
+        assertEquals(0f, variants[1].generatorRotation, 0.001f)
+        assertEquals(listOf(5f, -1f, 3f, -1f, 3f, -3f), variants[1].points)
+        assertTrue(GeoMath.shapeContains(polygon, 0.5f, 0.7f))
+        assertTrue(GeoMath.shapeContains(polygon, 3.5f, -1.5f))
+        assertFalse(GeoMath.shapeContains(polygon, -1f, -1f))
+        val bounds = GeoMath.bounds(listOf(polygon))!!
+        assertEquals(0f, bounds.minX, 0.001f)
+        assertEquals(5f, bounds.maxX, 0.001f)
+        assertEquals(-3f, bounds.minY, 0.001f)
+        assertEquals(1f, bounds.maxY, 0.001f)
+    }
 }

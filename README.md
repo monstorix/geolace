@@ -13,12 +13,14 @@ PNG.
 - **Unified point-snapped strokes** — line, arc and bezier strokes on the
   same grid; line width stored in drawing units and scales with zoom, with
   ±1/±5 steps, an expanding logarithmic slider and a live pixel readout;
-  cap, join, X/Y mirroring and a shared Filled/Outline switch with the
+  cap, join, Generator transforms and a shared Filled/Outline switch with the
   geometry tools. Cap and join choices live in a compact line-style dialog,
   keeping the main option row to a single line on phones. Closed strokes can
   be filled or left as outlines; open strokes stay unfilled.
-- **Shape mirroring** — polygons, circles and arcs can be mirrored across the
-  center lines together with their reflected copies.
+- **Generator transforms** — shapes and point-snapped strokes can carry one
+  generated companion copy, mirrored across the X/Y axes and then rotated,
+  scaled and offset around the world origin. Open Generator in Draw or Ink to
+  adjust it; the original stays editable in place and the companion follows.
 - **Color selection** — 104 colors across 13 families, with final shades
   shown directly; recent colors; custom hue, saturation and brightness
   sliders with a tonal scale. A color-scheme selector adds the useful older
@@ -44,9 +46,11 @@ PNG.
 - **Built-in help** — a bundled sample drawing with pan/zoom, plus short
   tutorial clips covering common gestures and tools.
 - **Settings and onboarding** — a first-run welcome screen and a settings
-  screen for theme (system/light/dark), default stroke width, default
-  filled/outline closed paths, one-handed toolbar placement and replaying the
-  welcome page. Preferences stay on the device.
+  screen for theme (system/light/dark), app colors (brand or system wallpaper
+  palette on Android 12+, app chrome only), default stroke width, default
+  filled/outline closed paths, one-handed toolbar placement, showing or
+  hiding the editor toolbar, and replaying the welcome page. Preferences stay
+  on the device.
 - **Offline by design** — no ads, analytics, crash reporting or network
   features; English and Simplified Chinese.
 

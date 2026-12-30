@@ -301,4 +301,40 @@ class GmmCodecTest {
         assertTrue(legacy.fill)
         assertEquals(15f, legacy.outlineThickness, 0.001f)
     }
+
+    @Test
+    fun generatorFieldsRoundTripForGeometryAndStrokes() {
+        val source = GmmCodec.decode(sampleText())
+        val base = source.shapes.first { it.shapeType != ShapeType.STROKE }
+        val strokeShape = source.shapes.first { it.shapeType == ShapeType.STROKE }
+        val transformedGeo = base.copy(
+            generatorRotation = 37f,
+            generatorScale = 2.5f,
+            generatorOffsetX = 45f,
+            generatorOffsetY = -30f
+        )
+        val transformedStroke = strokeShape.copy(
+            stroke = strokeShape.stroke!!.copy(
+                style = strokeShape.stroke!!.style.copy(
+                    generatorRotation = 135f,
+                    generatorScale = 0.5f,
+                    generatorOffsetX = -12f,
+                    generatorOffsetY = 8f
+                )
+            )
+        )
+        val decoded = GmmCodec.decode(
+            GmmCodec.encode(source.copy(shapes = listOf(transformedGeo, transformedStroke)))
+        )
+        val geo = decoded.shapes.first { it.shapeType != ShapeType.STROKE }
+        assertEquals(37f, geo.generatorRotation, 0.001f)
+        assertEquals(2.5f, geo.generatorScale, 0.001f)
+        assertEquals(45f, geo.generatorOffsetX, 0.001f)
+        assertEquals(-30f, geo.generatorOffsetY, 0.001f)
+        val stroke = decoded.shapes.first { it.shapeType == ShapeType.STROKE }.stroke!!.style
+        assertEquals(135f, stroke.generatorRotation, 0.001f)
+        assertEquals(0.5f, stroke.generatorScale, 0.001f)
+        assertEquals(-12f, stroke.generatorOffsetX, 0.001f)
+        assertEquals(8f, stroke.generatorOffsetY, 0.001f)
+    }
 }

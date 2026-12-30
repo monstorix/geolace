@@ -46,8 +46,12 @@ Version 5 is a JSON object with the earlier v2 fields:
   ±2 half). Arc fills are chord-bounded circular segments; half-arc sweep sign
   follows the flag. Geometry entries carry `fill` (default `true`) and
   `outlineThickness` (clamped 1–200000 drawing units, default 15). When `fill`
-  is `false`, only the outline is drawn with round caps and joins. Files
-  without these keys load as filled geometry.
+  is `false`, only the outline is drawn with round caps and joins. Geometry
+  entries may also carry `mirrorStyle` (0 none, 1 X, 2 Y, 3 both),
+  `generatorRotation` (degrees, normalized 0–360, default 0), `generatorScale`
+  (clamped 0.1–10, default 1), and `generatorOffsetX` / `generatorOffsetY`
+  (clamped ±10000, default 0). Files without these keys load as filled,
+  untransformed geometry.
 - `shapeType` 3 is a point-defined stroke; its `stroke` carries `segments` and
   one `style`. Its vertices use the same world-space Y-up coordinates and
   15-unit lattice as the geometry. Segment `type` is one of `line`,
@@ -59,11 +63,15 @@ Version 5 is a JSON object with the earlier v2 fields:
   exposes a viewport-aware range, previews use a 1.2 px hairline floor, and
   exports keep the stored width), `lineCap` (`butt`/`round`/
   `square`), `lineJoin` (`miter`/`round`/`bevel`), `color`, `fill`, and
-  `mirrorStyle` (0 none, 1 X, 2 Y, 3 both). Mirror styles draw the base path
-  plus one reflected copy across the world origin axes, matching Dotgrid's
-  generator. A path is closed when its segments include `close`. A closed
-  path is filled only when its style has `fill: true`; a closed path with
-  `fill: false` is an unfilled outline. Open paths never carry a fill.
+  the generator keys `mirrorStyle` (0 none, 1 X, 2 Y, 3 both),
+  `generatorRotation` (degrees, normalized 0–360, default 0),
+  `generatorScale` (clamped 0.1–10, default 1), and `generatorOffsetX` /
+  `generatorOffsetY` (clamped ±10000, default 0). Generator settings draw the
+  base path plus one companion copy: mirror first, then rotate, scale and
+  translate around the world origin. A path is closed when its segments
+  include `close`. A closed path is filled only when its style has
+  `fill: true`; a closed path with `fill: false` is an unfilled outline. Open
+  paths never carry a fill.
   Readers normalize legacy v5 strokes that carry `fill: true` without a
   `close` segment by appending one, while preserving closed outlines. Writers
   emit the explicit `fill` value.

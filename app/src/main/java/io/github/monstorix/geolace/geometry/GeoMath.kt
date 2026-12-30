@@ -1,7 +1,10 @@
 package io.github.monstorix.geolace.geometry
 
 import io.github.monstorix.geolace.model.GeoShape
+import io.github.monstorix.geolace.model.GeneratorSpec
 import io.github.monstorix.geolace.model.ShapeType
+import io.github.monstorix.geolace.model.generatorSpec
+import io.github.monstorix.geolace.model.withGenerator
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -108,24 +111,51 @@ object GeoMath {
      * A single-axis mirror reverses an arc's sweep flag.
      */
     fun mirrorShape(shape: GeoShape, mirrorStyle: Int): GeoShape {
-        if (shape.shapeType == ShapeType.STROKE) return shape
         val style = mirrorStyle.coerceIn(0, 3)
         if (style == 0) return shape
-        val mirrored = ArrayList<Float>(shape.points.size)
+        return transformShape(shape, GeneratorSpec(mirrorStyle = style))
+    }
+
+    /** Applies the full generated companion transform and clears the copied generator. */
+    fun transformShape(shape: GeoShape, spec: GeneratorSpec): GeoShape {
+        if (shape.shapeType == ShapeType.STROKE) return shape
+        val normalized = spec.normalized()
+        if (!normalized.isActive) return shape
+        val points = ArrayList<Float>(shape.points.size)
         for (i in shape.points.indices step 2) {
-            val v = shape.points[i]
-            mirrored.add(if ((style and 1) != 0) -v else v)
-            if (i + 1 < shape.points.size) {
-                val vy = shape.points[i + 1]
-                mirrored.add(if ((style and 2) != 0) -vy else vy)
-            }
+            if (i + 1 >= shape.points.size) break
+            val (x, y) = GeneratorMath.transformPoint(
+                shape.points[i],
+                shape.points[i + 1],
+                normalized
+            )
+            points.add(x)
+            points.add(y)
         }
-        val flag = if (shape.shapeType == ShapeType.ARC && (style == 1 || style == 2)) {
+        if (shape.shapeType == ShapeType.ARC && !GeneratorMath.isOrthogonalRotation(normalized.rotation)) {
+            val arc = arcSpec(shape) ?: return shape
+            val sampled = ArrayList<Float>(49 * 2)
+            for ((x, y) in arcPoints(arc, 48)) {
+                val (tx, ty) = GeneratorMath.transformPoint(x, y, normalized)
+                sampled.add(tx)
+                sampled.add(ty)
+            }
+            return shape.copy(
+                points = sampled,
+                segmentFlag = 0,
+                shapeType = ShapeType.POLYGON,
+                vertexFormat = 0
+            ).withGenerator(GeneratorSpec())
+        }
+        val flag = if (shape.shapeType == ShapeType.ARC &&
+            GeneratorMath.flipsOrientation(normalized.mirrorStyle)
+        ) {
             -shape.segmentFlag
         } else {
             shape.segmentFlag
         }
-        return shape.copy(points = mirrored, segmentFlag = flag, mirrorStyle = 0)
+        return shape.copy(points = points, segmentFlag = flag)
+            .withGenerator(GeneratorSpec())
     }
 
     /**
@@ -134,9 +164,9 @@ object GeoMath {
      */
     fun variants(shape: GeoShape): List<GeoShape> {
         if (shape.shapeType == ShapeType.STROKE) return listOf(shape)
-        val style = shape.mirrorStyle.coerceIn(0, 3)
-        if (style == 0) return listOf(shape)
-        return listOf(shape, mirrorShape(shape, style))
+        val spec = shape.generatorSpec()
+        if (!spec.isActive) return listOf(shape)
+        return listOf(shape, transformShape(shape, spec))
     }
 
     fun shapeContains(shape: GeoShape, x: Float, y: Float, tolerance: Float = 0f): Boolean {

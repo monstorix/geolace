@@ -5,6 +5,8 @@ import io.github.monstorix.geolace.model.InkPoint
 import io.github.monstorix.geolace.model.InkSegment
 import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.InkStyle
+import io.github.monstorix.geolace.model.GeneratorSpec
+import io.github.monstorix.geolace.model.generatorSpec
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -45,10 +47,80 @@ object StrokeMath {
     /** True SVG path commands for one stroke, including mirror variants. */
     fun commands(path: InkPath): List<StrokeCommand> {
         val out = ArrayList<StrokeCommand>()
-        for (variant in InkRules.variants(path.style.mirrorStyle)) {
-            appendVariant(path, variant, out)
+        val spec = path.style.generatorSpec()
+        appendVariant(path, 0, out)
+        if (!spec.isActive) return out
+        val mirrorOnly = spec.rotation == 0f && spec.scale == 1f &&
+            spec.offsetX == 0f && spec.offsetY == 0f
+        if (mirrorOnly) {
+            appendVariant(path, spec.mirrorStyle, out)
+        } else {
+            appendGeneratedVariant(path, spec, out)
         }
         return out
+    }
+
+    private fun appendGeneratedVariant(
+        path: InkPath,
+        spec: GeneratorSpec,
+        out: MutableList<StrokeCommand>
+    ) {
+        val base = ArrayList<StrokeCommand>()
+        appendVariant(path, 0, base)
+        if (GeneratorMath.isOrthogonalRotation(spec.rotation)) {
+            appendTransformedCommands(base, spec, out)
+            return
+        }
+        for (contour in flattenCommands(base)) {
+            if (contour.points.isEmpty()) continue
+            val first = GeneratorMath.transformPoint(contour.points[0], spec)
+            out += StrokeCommand.MoveTo(first.x, first.y)
+            for (i in 1 until contour.points.size) {
+                val point = GeneratorMath.transformPoint(contour.points[i], spec)
+                out += StrokeCommand.LineTo(point.x, point.y)
+            }
+            if (contour.closed) out += StrokeCommand.Close
+        }
+    }
+
+    private fun appendTransformedCommands(
+        base: List<StrokeCommand>,
+        spec: GeneratorSpec,
+        out: MutableList<StrokeCommand>
+    ) {
+        val swapAxes = GeneratorMath.swapsAxes(spec.rotation)
+        val flipSweep = GeneratorMath.flipsOrientation(spec.mirrorStyle)
+        for (command in base) {
+            when (command) {
+                is StrokeCommand.MoveTo -> {
+                    val (x, y) = GeneratorMath.transformPoint(command.x, command.y, spec)
+                    out += StrokeCommand.MoveTo(x, y)
+                }
+                is StrokeCommand.LineTo -> {
+                    val (x, y) = GeneratorMath.transformPoint(command.x, command.y, spec)
+                    out += StrokeCommand.LineTo(x, y)
+                }
+                is StrokeCommand.QuadTo -> {
+                    val (cx, cy) = GeneratorMath.transformPoint(command.cx, command.cy, spec)
+                    val (x, y) = GeneratorMath.transformPoint(command.x, command.y, spec)
+                    out += StrokeCommand.QuadTo(cx, cy, x, y)
+                }
+                is StrokeCommand.ArcTo -> {
+                    val (x, y) = GeneratorMath.transformPoint(command.x, command.y, spec)
+                    val rx = (if (swapAxes) command.ry else command.rx) * spec.scale
+                    val ry = (if (swapAxes) command.rx else command.ry) * spec.scale
+                    out += StrokeCommand.ArcTo(
+                        x = x,
+                        y = y,
+                        rx = rx,
+                        ry = ry,
+                        largeArc = command.largeArc,
+                        sweep = command.sweep xor flipSweep
+                    )
+                }
+                StrokeCommand.Close -> out += StrokeCommand.Close
+            }
+        }
     }
 
     private fun appendVariant(path: InkPath, variant: Int, out: MutableList<StrokeCommand>) {
@@ -115,6 +187,10 @@ object StrokeMath {
     }
 
     fun flat(path: InkPath): List<FlatStroke> {
+        return flattenCommands(commands(path))
+    }
+
+    private fun flattenCommands(commands: List<StrokeCommand>): List<FlatStroke> {
         val contours = ArrayList<FlatStroke>()
         var current = ArrayList<InkPoint>()
         var closed = false
@@ -123,7 +199,7 @@ object StrokeMath {
             current = ArrayList()
             closed = false
         }
-        for (command in commands(path)) {
+        for (command in commands) {
             when (command) {
                 is StrokeCommand.MoveTo -> {
                     flush()

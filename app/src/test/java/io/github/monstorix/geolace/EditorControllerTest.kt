@@ -9,6 +9,7 @@ import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.GeneratorSpec
 import io.github.monstorix.geolace.model.InkLineCap
 import io.github.monstorix.geolace.model.InkLineJoin
 import io.github.monstorix.geolace.model.InkSegmentType
@@ -319,6 +320,53 @@ class EditorControllerTest {
             assertFalse(controller.applyCurrentColorToSelection())
             controller.undo()
             assertEquals(original, controller.shapes.single().color)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun generatorSettingsApplyToNewGeometryAndStrokes() {
+        val controller = loadedController()
+        try {
+            controller.chooseGeometryGenerator(
+                GeneratorSpec(
+                    mirrorStyle = 1,
+                    rotation = 45f,
+                    scale = 2f,
+                    offsetX = 30f,
+                    offsetY = -20f
+                )
+            )
+            controller.drawTriangle()
+            val geometry = controller.shapes.single()
+            assertEquals(1, geometry.mirrorStyle)
+            assertEquals(45f, geometry.generatorRotation, 0.001f)
+            assertEquals(2f, geometry.generatorScale, 0.001f)
+            assertEquals(30f, geometry.generatorOffsetX, 0.001f)
+            assertEquals(-20f, geometry.generatorOffsetY, 0.001f)
+
+            controller.chooseTool(Tool.INK)
+            controller.chooseInkGenerator(
+                GeneratorSpec(
+                    mirrorStyle = 2,
+                    rotation = 30f,
+                    scale = 1.5f,
+                    offsetX = -5f,
+                    offsetY = 10f
+                )
+            )
+            controller.onTapScreen(200f, 700f)
+            controller.onTapScreen(800f, 700f)
+            controller.finishPending()
+            val stroke = controller.shapes.last()
+            assertEquals(ShapeType.STROKE, stroke.shapeType)
+            val style = stroke.stroke!!.style
+            assertEquals(2, style.mirrorStyle)
+            assertEquals(30f, style.generatorRotation, 0.001f)
+            assertEquals(1.5f, style.generatorScale, 0.001f)
+            assertEquals(-5f, style.generatorOffsetX, 0.001f)
+            assertEquals(10f, style.generatorOffsetY, 0.001f)
         } finally {
             controller.close()
         }

@@ -8,6 +8,7 @@ import io.github.monstorix.geolace.model.DEFAULT_INK_HEIGHT
 import io.github.monstorix.geolace.model.DEFAULT_INK_THICKNESS
 import io.github.monstorix.geolace.model.DEFAULT_INK_WIDTH
 import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.GeneratorSpec
 import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.INK_LAYER_COUNT
 import io.github.monstorix.geolace.model.INK_LAYER_COLORS
@@ -20,6 +21,7 @@ import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.InkStyle
 import io.github.monstorix.geolace.model.PalettePrefs
 import io.github.monstorix.geolace.model.ShapeType
+import io.github.monstorix.geolace.model.generatorSpec
 import io.github.monstorix.geolace.geometry.InkRules
 import com.google.gson.Gson
 import com.google.gson.JsonArray
@@ -127,9 +129,14 @@ object GmmCodec {
                 addProperty("vertexFormat", if (stroke != null) 0 else shape.vertexFormat)
                 if (stroke != null) add("stroke", encodeStroke(stroke))
                 else {
-                    addProperty("mirrorStyle", shape.mirrorStyle.coerceIn(0, 3))
+                    val spec = shape.generatorSpec()
+                    addProperty("mirrorStyle", spec.mirrorStyle)
                     addProperty("fill", shape.fill)
                     addProperty("outlineThickness", InkRules.clampThickness(shape.outlineThickness))
+                    addProperty("generatorRotation", spec.rotation)
+                    addProperty("generatorScale", spec.scale)
+                    addProperty("generatorOffsetX", spec.offsetX)
+                    addProperty("generatorOffsetY", spec.offsetY)
                 }
             })
         }
@@ -168,12 +175,17 @@ object GmmCodec {
                 }
             })
             add("style", JsonObject().apply {
+                val spec = normalized.style.generatorSpec()
                 addProperty("thickness", InkRules.clampThickness(normalized.style.thickness))
                 addProperty("lineCap", normalized.style.lineCap.key)
                 addProperty("lineJoin", normalized.style.lineJoin.key)
                 addProperty("color", normalized.style.color)
                 addProperty("fill", normalized.style.fill)
-                addProperty("mirrorStyle", normalized.style.mirrorStyle.coerceIn(0, 3))
+                addProperty("mirrorStyle", spec.mirrorStyle)
+                addProperty("generatorRotation", spec.rotation)
+                addProperty("generatorScale", spec.scale)
+                addProperty("generatorOffsetX", spec.offsetX)
+                addProperty("generatorOffsetY", spec.offsetY)
             })
         }
     }
@@ -331,6 +343,13 @@ object GmmCodec {
             }
         }
         val vertexFormat = obj.intOr("vertexFormat", if (type == ShapeType.POLYGON) 0 else 1)
+        val generator = GeneratorSpec(
+            mirrorStyle = obj.intOr("mirrorStyle", 0).coerceIn(0, 3),
+            rotation = obj.floatOr("generatorRotation", 0f),
+            scale = obj.floatOr("generatorScale", 1f),
+            offsetX = obj.floatOr("generatorOffsetX", 0f),
+            offsetY = obj.floatOr("generatorOffsetY", 0f)
+        ).normalized()
         return GeoShape(
             points = points,
             segmentFlag = if (type == ShapeType.ARC) flag else 0,
@@ -338,11 +357,15 @@ object GmmCodec {
             deleted = false,
             shapeType = type,
             vertexFormat = vertexFormat,
-            mirrorStyle = obj.intOr("mirrorStyle", 0).coerceIn(0, 3),
+            mirrorStyle = generator.mirrorStyle,
             fill = obj.boolOr("fill", true),
             outlineThickness = InkRules.clampThickness(
                 obj.floatOr("outlineThickness", DEFAULT_INK_THICKNESS)
-            )
+            ),
+            generatorRotation = generator.rotation,
+            generatorScale = generator.scale,
+            generatorOffsetX = generator.offsetX,
+            generatorOffsetY = generator.offsetY
         )
     }
 
@@ -361,6 +384,13 @@ object GmmCodec {
             if (InkRules.isValidSegment(segment)) segments.add(segment)
         }
         val styleObj = obj.get("style")?.takeIf { it.isJsonObject }?.asJsonObject
+        val generator = GeneratorSpec(
+            mirrorStyle = (styleObj?.intOr("mirrorStyle", 0) ?: 0).coerceIn(0, 3),
+            rotation = styleObj?.floatOr("generatorRotation", 0f) ?: 0f,
+            scale = styleObj?.floatOr("generatorScale", 1f) ?: 1f,
+            offsetX = styleObj?.floatOr("generatorOffsetX", 0f) ?: 0f,
+            offsetY = styleObj?.floatOr("generatorOffsetY", 0f) ?: 0f
+        ).normalized()
         val style = InkStyle(
             thickness = InkRules.clampThickness(
                 styleObj?.floatOr("thickness", DEFAULT_INK_THICKNESS) ?: DEFAULT_INK_THICKNESS
@@ -369,7 +399,11 @@ object GmmCodec {
             lineJoin = styleObj?.stringOr("lineJoin")?.let { InkLineJoin.fromKey(it) } ?: InkLineJoin.ROUND,
             color = styleObj?.intOr("color", fallbackColor)?.takeIf { it != 0 } ?: fallbackColor,
             fill = styleObj?.boolOr("fill", false) ?: false,
-            mirrorStyle = (styleObj?.intOr("mirrorStyle", 0) ?: 0).coerceIn(0, 3)
+            mirrorStyle = generator.mirrorStyle,
+            generatorRotation = generator.rotation,
+            generatorScale = generator.scale,
+            generatorOffsetX = generator.offsetX,
+            generatorOffsetY = generator.offsetY
         )
         return InkRules.makePath(segments, style)
     }

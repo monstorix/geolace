@@ -69,17 +69,16 @@ import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -94,6 +93,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -124,11 +124,16 @@ import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.data.OneHandedMode
 import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.geometry.GeneratorMath
 import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.geometry.Palettes
 import io.github.monstorix.geolace.io.GallerySaver
 import io.github.monstorix.geolace.model.InkLineCap
 import io.github.monstorix.geolace.model.InkLineJoin
+import io.github.monstorix.geolace.model.GeneratorSpec
+import io.github.monstorix.geolace.model.MAX_GENERATOR_OFFSET
+import io.github.monstorix.geolace.model.MAX_GENERATOR_SCALE
+import io.github.monstorix.geolace.model.MIN_GENERATOR_SCALE
 import io.github.monstorix.geolace.model.PalettePrefs
 import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.ShapeType
@@ -150,6 +155,7 @@ fun EditorScreen(
     repository: DrawingRepository,
     id: String,
     settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
     onBack: () -> Unit
 ) {
     val controller = remember(id) { EditorController(repository, id, settings) }
@@ -189,7 +195,9 @@ fun EditorScreen(
         EditorContent(
             controller = controller,
             onBack = onBack,
-            oneHandedMode = settings.oneHandedMode
+            oneHandedMode = settings.oneHandedMode,
+            showToolbar = settings.showToolbar,
+            onShowToolbarChange = { onSettingsChange(settings.copy(showToolbar = it)) }
         )
     }
 }
@@ -199,7 +207,9 @@ fun EditorScreen(
 private fun EditorContent(
     controller: EditorController,
     onBack: () -> Unit,
-    oneHandedMode: OneHandedMode
+    oneHandedMode: OneHandedMode,
+    showToolbar: Boolean,
+    onShowToolbarChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -427,31 +437,52 @@ private fun EditorContent(
                 OneHandedMode.RIGHT -> Alignment.BottomEnd
                 OneHandedMode.OFF -> Alignment.BottomCenter
             }
-            AnimatedVisibility(
-                visible = !controller.cameraMode,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enter = slideInVertically { it } + fadeIn(),
-                exit = slideOutVertically { it } + fadeOut()
-            ) {
-                Box(
+            if (!controller.cameraMode) {
+                Column(
                     modifier = Modifier
+                        .align(toolbarAlignment)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    contentAlignment = toolbarAlignment
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = when (oneHandedMode) {
+                        OneHandedMode.LEFT -> Alignment.Start
+                        OneHandedMode.RIGHT -> Alignment.End
+                        OneHandedMode.OFF -> Alignment.CenterHorizontally
+                    }
                 ) {
-                    EditorControls(
-                        controller = controller,
-                        modifier = Modifier
-                            .widthIn(max = 520.dp)
-                            .then(
-                                if (oneHandedMode == OneHandedMode.OFF) {
-                                    Modifier.fillMaxWidth()
-                                } else {
-                                    Modifier.fillMaxWidth(0.84f)
-                                }
-                            )
-                    )
+                    FilledTonalIconButton(
+                        onClick = { onShowToolbarChange(!showToolbar) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_chevron_down),
+                            contentDescription = stringResource(
+                                if (showToolbar) R.string.cd_hide_toolbar else R.string.cd_show_toolbar
+                            ),
+                            modifier = Modifier
+                                .size(20.dp)
+                                .rotate(if (showToolbar) 0f else 180f)
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = showToolbar,
+                        enter = slideInVertically { it } + fadeIn(),
+                        exit = slideOutVertically { it } + fadeOut()
+                    ) {
+                        EditorControls(
+                            controller = controller,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .widthIn(max = 520.dp)
+                                .then(
+                                    if (oneHandedMode == OneHandedMode.OFF) {
+                                        Modifier.fillMaxWidth()
+                                    } else {
+                                        Modifier.fillMaxWidth(0.84f)
+                                    }
+                                )
+                        )
+                    }
                 }
             }
             AnimatedVisibility(
@@ -543,7 +574,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val inkType = controller.inkType
     val inkStyle = controller.activeInkStyle()
     val tool = controller.tool
-    val geometryMirrorStyle = controller.geometryMirrorStyle
+    val geometryGenerator = controller.geometryGenerator()
     val density = LocalDensity.current.density
     val canvasDescription = stringResource(R.string.cd_drawing_canvas)
     val paintedShapes = remember(shapes) {
@@ -623,9 +654,14 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                 }
                 return Color(bgColor)
             }
-            fun mirrorPair(point: Pair<Float, Float>, style: Int): Pair<Float, Float> =
-                (if (style and 1 != 0) -point.first else point.first) to
-                    (if (style and 2 != 0) -point.second else point.second)
+            fun geometryVariants(points: List<Pair<Float, Float>>): List<List<Pair<Float, Float>>> {
+                if (!geometryGenerator.isActive) return listOf(points)
+                val generated = points.map { point ->
+                    val (x, y) = GeneratorMath.transformPoint(point.first, point.second, geometryGenerator)
+                    x to y
+                }
+                return listOf(points, generated)
+            }
             translate(left = size.width / 2f, top = size.height / 2f) {
                 scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
                     translate(left = -centerX, top = -centerY) {
@@ -820,12 +856,12 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 targetContrast = 3f,
                                 minAlpha = 0.55f
                             )
-                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                            for (variant in geometryVariants(pending)) {
                                 val path = Path()
-                                val first = mirrorPair(pending[0], variant)
+                                val first = variant[0]
                                 path.moveTo(first.first, first.second)
-                                for (i in 1 until pending.size) {
-                                    val point = mirrorPair(pending[i], variant)
+                                for (i in 1 until variant.size) {
+                                    val point = variant[i]
                                     path.lineTo(point.first, point.second)
                                 }
                                 drawPath(path, pendingColor, style = Stroke(width = 2f * upp))
@@ -838,12 +874,12 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 targetContrast = 3f,
                                 minAlpha = 0.55f
                             )
-                            for (variant in InkRules.variants(geometryMirrorStyle)) {
+                            for (variant in geometryVariants(previewArc)) {
                                 val path = Path()
-                                val first = mirrorPair(previewArc[0], variant)
+                                val first = variant[0]
                                 path.moveTo(first.first, first.second)
-                                for (i in 1 until previewArc.size) {
-                                    val point = mirrorPair(previewArc[i], variant)
+                                for (i in 1 until variant.size) {
+                                    val point = variant[i]
                                     path.lineTo(point.first, point.second)
                                 }
                                 drawPath(path, arcColor, style = Stroke(width = 2f * upp))
@@ -852,9 +888,8 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         val halfSide = pointSizePx * 0.5f / pxPerWorld
                         val hasArcPreview = previewArc.isNotEmpty()
                         if (!cameraMode) {
-                            for (variant in InkRules.variants(geometryMirrorStyle)) {
-                                pending.forEachIndexed { index, raw ->
-                                    val p = mirrorPair(raw, variant)
+                            geometryVariants(pending).forEachIndexed { variant, variantPoints ->
+                                variantPoints.forEachIndexed { index, p ->
                                     val background = surfaceColorAt(p.first, p.second)
                                     val colored = hasArcPreview && index >= pending.size - 2
                                     if (colored) {
@@ -971,6 +1006,7 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
     var showThicknessDialog by remember { mutableStateOf(false) }
     var showStyleDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var generatorTarget by remember { mutableStateOf<Tool?>(null) }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(28.dp),
@@ -1102,11 +1138,11 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                             )
                         )
                         AssistChip(
-                            onClick = { controller.cycleInkMirror() },
-                            label = { Text(inkMirrorLabel(inkStyle.mirrorStyle)) },
+                            onClick = { generatorTarget = Tool.INK },
+                            label = { Text(stringResource(R.string.generator_chip)) },
                             leadingIcon = {
                                 Icon(
-                                    painterResource(R.drawable.ic_mirror),
+                                    painterResource(R.drawable.ic_generator),
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1182,11 +1218,11 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
                         )
                     }
                     AssistChip(
-                        onClick = { controller.cycleGeometryMirror() },
-                        label = { Text(inkMirrorLabel(controller.geometryMirrorStyle)) },
+                        onClick = { generatorTarget = Tool.DRAW },
+                        label = { Text(stringResource(R.string.generator_chip)) },
                         leadingIcon = {
                             Icon(
-                                painterResource(R.drawable.ic_mirror),
+                                painterResource(R.drawable.ic_generator),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1366,6 +1402,17 @@ private fun EditorControls(controller: EditorController, modifier: Modifier = Mo
             onDismiss = { showStyleDialog = false }
         )
     }
+    generatorTarget?.let { target ->
+        val spec = if (target == Tool.INK) controller.inkGenerator() else controller.geometryGenerator()
+        GeneratorDialog(
+            spec = spec,
+            onSpecChange = { updated ->
+                if (target == Tool.INK) controller.chooseInkGenerator(updated)
+                else controller.chooseGeometryGenerator(updated)
+            },
+            onDismiss = { generatorTarget = null }
+        )
+    }
 }
 
 @Composable
@@ -1456,6 +1503,132 @@ private fun InkStyleDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_close))
+            }
+        }
+    )
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun GeneratorDialog(
+    spec: GeneratorSpec,
+    onSpecChange: (GeneratorSpec) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val normalized = spec.normalized()
+    val offsetLimit = minOf(MAX_GENERATOR_OFFSET, 500f)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.generator_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    stringResource(R.string.generator_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    stringResource(R.string.generator_mirror_section),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    (0..3).forEach { style ->
+                        FilterChip(
+                            selected = normalized.mirrorStyle == style,
+                            onClick = { onSpecChange(normalized.copy(mirrorStyle = style)) },
+                            label = { Text(inkMirrorLabel(style)) }
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.generator_rotation),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Slider(
+                        value = normalized.rotation,
+                        onValueChange = {
+                            onSpecChange(normalized.copy(rotation = it.roundToInt().toFloat()))
+                        },
+                        valueRange = 0f..359f,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(stringResource(R.string.generator_rotation_value, normalized.rotation.roundToInt()))
+                }
+                Text(
+                    stringResource(R.string.generator_scale),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Slider(
+                        value = normalized.scale,
+                        onValueChange = {
+                            val rounded = (it * 20f).roundToInt() / 20f
+                            onSpecChange(normalized.copy(scale = rounded))
+                        },
+                        valueRange = MIN_GENERATOR_SCALE..MAX_GENERATOR_SCALE,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(stringResource(R.string.generator_scale_value, normalized.scale))
+                }
+                Text(
+                    stringResource(R.string.generator_offset_x),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Slider(
+                        value = normalized.offsetX,
+                        onValueChange = {
+                            onSpecChange(normalized.copy(offsetX = it.roundToInt().toFloat()))
+                        },
+                        valueRange = -offsetLimit..offsetLimit,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(stringResource(R.string.generator_offset_value, normalized.offsetX.roundToInt()))
+                }
+                Text(
+                    stringResource(R.string.generator_offset_y),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Slider(
+                        value = normalized.offsetY,
+                        onValueChange = {
+                            onSpecChange(normalized.copy(offsetY = it.roundToInt().toFloat()))
+                        },
+                        valueRange = -offsetLimit..offsetLimit,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(stringResource(R.string.generator_offset_value, normalized.offsetY.roundToInt()))
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { onSpecChange(GeneratorSpec()) }) {
+                    Text(stringResource(R.string.generator_reset))
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.generator_done))
+                }
             }
         }
     )
@@ -1597,7 +1770,6 @@ private fun ActionIconButton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PaletteSheet(controller: EditorController) {
-    var tab by remember { mutableStateOf(0) }
     val groupNames = stringArrayResource(R.array.palette_group_names)
     var familyIndex by remember {
         val initial = if (controller.palette == PalettePrefs()) {
@@ -1608,13 +1780,20 @@ private fun PaletteSheet(controller: EditorController) {
         }
         mutableStateOf(initial)
     }
+    var familyMenu by remember { mutableStateOf(false) }
     var schemeMenu by remember { mutableStateOf(false) }
+    var customExpanded by remember { mutableStateOf(false) }
     var hsv by remember {
         mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(controller.color, it) })
     }
     val currentHex = hexColor(controller.color)
     val scheme = controller.palette.scheme.coerceIn(0, Palettes.TONES_SCHEME)
     val withNeutrals = controller.palette.withNeutrals
+    val graphite = familyIndex == Palettes.groups.lastIndex
+    val selectionCount = controller.selectedIndices.size
+    val familyDesc = stringResource(R.string.palette_family_label)
+    val schemeDesc = stringResource(R.string.palette_scheme_label)
+    val customToggleDesc = stringResource(R.string.palette_custom_title)
     val legacySchemeLabels = listOf(
         R.string.palette_scheme_open_hues,
         R.string.palette_scheme_analogous,
@@ -1632,6 +1811,7 @@ private fun PaletteSheet(controller: EditorController) {
         else -> legacySchemeLabels[scheme.coerceIn(0, legacySchemeLabels.lastIndex)]
     }
     val shades = Palettes.schemeColors(scheme, familyIndex, withNeutrals).distinct()
+    val familyName = groupNames.getOrElse(familyIndex) { "" }
 
     Column(
         modifier = Modifier
@@ -1667,17 +1847,10 @@ private fun PaletteSheet(controller: EditorController) {
                     .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
             )
         }
-        if (controller.selectedIndices.isNotEmpty()) {
+        if (selectionCount > 0) {
             Spacer(Modifier.height(6.dp))
             Text(
-                stringResource(
-                    if (tab == 0) {
-                        R.string.palette_selection_hint
-                    } else {
-                        R.string.palette_selection_custom_hint
-                    },
-                    controller.selectedIndices.size
-                ),
+                stringResource(R.string.palette_selection_hint, selectionCount),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -1702,179 +1875,189 @@ private fun PaletteSheet(controller: EditorController) {
             }
             Spacer(Modifier.height(8.dp))
         }
-        PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text(stringResource(R.string.palette_palette)) }
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = {
-                    tab = 1
-                    hsv = FloatArray(3).also {
-                        android.graphics.Color.colorToHSV(controller.color, it)
-                    }
-                },
-                text = { Text(stringResource(R.string.palette_custom)) }
-            )
-        }
-        if (tab == 0) {
-            Column(Modifier.padding(top = 10.dp)) {
-                Text(
-                    stringResource(R.string.palette_standard),
-                    style = MaterialTheme.typography.titleSmall
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.palette_standard),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box {
+                AssistChip(
+                    onClick = { familyMenu = true },
+                    label = {
+                        Text(
+                            stringResource(R.string.palette_family_chip, familyName),
+                            maxLines = 1
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            painterResource(R.drawable.ic_chevron_down),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    modifier = Modifier.semantics { contentDescription = familyDesc }
                 )
-                LazyRow(
-                    modifier = Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                DropdownMenu(
+                    expanded = familyMenu,
+                    onDismissRequest = { familyMenu = false }
                 ) {
-                    itemsIndexed(groupNames) { index, name ->
-                        FilterChip(
-                            selected = familyIndex == index,
+                    groupNames.forEachIndexed { index, name ->
+                        DropdownMenuItem(
+                            text = { Text(name) },
                             onClick = {
+                                familyMenu = false
                                 familyIndex = index
                                 val isGraphite = index == Palettes.groups.lastIndex
                                 controller.choosePalette(
                                     controller.palette.copy(
                                         hue = index,
-                                        scheme = if (isGraphite) {
-                                            Palettes.TONES_SCHEME
-                                        } else {
-                                            controller.palette.scheme
-                                        }
+                                        scheme = if (isGraphite) Palettes.TONES_SCHEME else controller.palette.scheme
                                     )
                                 )
-                            },
-                            label = { Text(name) }
+                            }
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                if (familyIndex != Palettes.groups.lastIndex) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(R.string.palette_scheme_label),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Box {
-                            AssistChip(
-                                onClick = { schemeMenu = true },
-                                label = { Text(stringResource(schemeLabel)) },
-                                trailingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.ic_chevron_down),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                                )
+            }
+            if (!graphite) {
+                Box {
+                    AssistChip(
+                        onClick = { schemeMenu = true },
+                        label = {
+                            Text(
+                                stringResource(R.string.palette_scheme_chip, stringResource(schemeLabel)),
+                                maxLines = 1
                             )
-                            DropdownMenu(
-                                expanded = schemeMenu,
-                                onDismissRequest = { schemeMenu = false }
-                            ) {
-                                schemeEntries.forEach { (value, labelRes) ->
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(labelRes)) },
-                                        onClick = {
-                                            schemeMenu = false
-                                            controller.choosePalette(
-                                                controller.palette.copy(scheme = value)
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.palette_final_colors_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
+                        },
+                        trailingIcon = {
+                            Icon(
+                                painterResource(R.drawable.ic_chevron_down),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        modifier = Modifier.semantics { contentDescription = schemeDesc }
                     )
-                    if (scheme != Palettes.TONES_SCHEME) {
-                        FilterChip(
-                            selected = withNeutrals,
-                            onClick = {
-                                controller.choosePalette(
-                                    controller.palette.copy(withNeutrals = !withNeutrals)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.palette_include_neutrals)) },
-                            leadingIcon = if (withNeutrals) {
-                                {
-                                    Icon(
-                                        painterResource(R.drawable.ic_check),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    stringResource(R.string.palette_shades),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val colWidth = (maxWidth - 24.dp) / 4
-                    val rows = (shades.size + 3) / 4
-                    val gridHeight = colWidth * rows.toFloat() +
-                        8.dp * (rows - 1).coerceAtLeast(0).toFloat() + 16.dp
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
-                        modifier = Modifier.fillMaxWidth().height(gridHeight),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        userScrollEnabled = false
+                    DropdownMenu(
+                        expanded = schemeMenu,
+                        onDismissRequest = { schemeMenu = false }
                     ) {
-                        items(shades, key = { it }) { color ->
-                            ColorSwatch(
-                                color = color,
-                                selected = controller.color == color,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { controller.chooseColor(color) }
+                        schemeEntries.forEach { (value, labelRes) ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(labelRes)) },
+                                onClick = {
+                                    schemeMenu = false
+                                    controller.choosePalette(controller.palette.copy(scheme = value))
+                                }
+                            )
                         }
                     }
                 }
             }
-        } else {
-            Column(Modifier.padding(top = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(Color(controller.color))
-                            .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.palette_custom_title),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            currentHex,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        Text(
+            stringResource(R.string.palette_final_colors_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        if (!graphite && scheme != Palettes.TONES_SCHEME) {
+            FilterChip(
+                selected = withNeutrals,
+                onClick = { controller.choosePalette(controller.palette.copy(withNeutrals = !withNeutrals)) },
+                label = { Text(stringResource(R.string.palette_include_neutrals)) },
+                leadingIcon = if (withNeutrals) {
+                    {
+                        Icon(
+                            painterResource(R.drawable.ic_check),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
+                } else {
+                    null
+                },
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(R.string.palette_shades),
+            style = MaterialTheme.typography.titleSmall
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val colWidth = (maxWidth - 24.dp) / 4
+            val rows = (shades.size + 3) / 4
+            val gridHeight = colWidth * rows.toFloat() +
+                8.dp * (rows - 1).coerceAtLeast(0).toFloat() + 16.dp
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4),
+                modifier = Modifier.fillMaxWidth().height(gridHeight),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                userScrollEnabled = false
+            ) {
+                items(shades, key = { it }) { color ->
+                    ColorSwatch(
+                        color = color,
+                        selected = controller.color == color,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { controller.chooseColor(color) }
                 }
-                Spacer(Modifier.height(8.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .semantics { contentDescription = customToggleDesc }
+                .clickable {
+                    if (!customExpanded) {
+                        hsv = FloatArray(3).also {
+                            android.graphics.Color.colorToHSV(controller.color, it)
+                        }
+                    }
+                    customExpanded = !customExpanded
+                }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.palette_custom_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                currentHex,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(10.dp))
+            Icon(
+                painterResource(R.drawable.ic_chevron_down),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(if (customExpanded) 180f else 0f)
+            )
+        }
+        if (customExpanded) {
+            Column(Modifier.padding(top = 6.dp)) {
                 Text(
                     stringResource(R.string.palette_custom_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -1885,7 +2068,7 @@ private fun PaletteSheet(controller: EditorController) {
                     label = stringResource(R.string.palette_hue),
                     value = hsv[0],
                     valueRange = 0f..360f,
-                    valueText = "${hsv[0].roundToInt()}°"
+                    valueText = "${hsv[0].roundToInt()}\u00b0"
                 ) { value ->
                     hsv = floatArrayOf(value, hsv[1], hsv[2])
                     controller.chooseColor(
@@ -1939,7 +2122,7 @@ private fun PaletteSheet(controller: EditorController) {
                         }
                     }
                 }
-                if (controller.selectedIndices.isNotEmpty()) {
+                if (selectionCount > 0) {
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = { controller.applyCurrentColorToSelection() },

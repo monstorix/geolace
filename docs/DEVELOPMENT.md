@@ -35,11 +35,11 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **76 tests**:
+`./gradlew :app:testDebugUnitTest` runs **80 tests**:
 
-- JVM: `GmmCodecTest` (9), `GeoMathTest` (10), `ShapeBuilderTest` (8),
-  `SvgExporterTest` (5), `InkRendererTest` (5), `InkRulesTest` (4),
-  `EditorControllerTest` (10)
+- JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
+  `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
+  `EditorControllerTest` (11)
 - Robolectric/Compose: `PngExporterTest` (3), `DrawingRepositoryTest` (7),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (1),
   `MainActivitySmokeTest` (7)
@@ -52,8 +52,11 @@ run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass, and the thirteen instrumentation tests
-plus a manual device pass have been verified on a 1440×3200 Android 17 device.
+The unit and Robolectric suites pass. The thirteen instrumentation tests last
+passed on a 1440×3200 Android 17 device before the latest Generator and
+layout-preference changes; rerun them after connecting a device. The
+Generator/transform UI, app color modes and toolbar visibility still need a
+fresh device pass.
 
 ## Assets and helper tools
 
@@ -80,6 +83,7 @@ app/src/main/java/io/github/monstorix/geolace/
   model/Models.kt            # GeoShape, DrawingFile, InkPath/InkStyle, palette/filter models
   geometry/GeoMath.kt        # arc geometry, hit testing, bounds/camera fitting
   geometry/InkRules.kt       # stroke validation, mirroring and lattice snapping rules
+  geometry/GeneratorMath.kt  # mirror/rotation/scale/offset transform helpers
   geometry/StrokeMath.kt     # shared stroke path commands, flattening, bounds and hit tests
   geometry/ShapeBuilder.kt   # tap-based point/arc shape state machine
   geometry/Palettes.kt       # 13-family color library, tonal generator and fused color schemes

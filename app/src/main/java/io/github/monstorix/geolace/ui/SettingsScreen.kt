@@ -23,6 +23,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.monstorix.geolace.R
 import io.github.monstorix.geolace.data.AppSettings
+import io.github.monstorix.geolace.data.AppearanceMode
 import io.github.monstorix.geolace.data.OneHandedMode
 import io.github.monstorix.geolace.data.ThemeMode
 import kotlin.math.roundToInt
@@ -80,6 +82,23 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Text(stringResource(R.string.settings_appearance_colors), style = MaterialTheme.typography.labelLarge)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    AppearanceMode.entries.forEachIndexed { index, mode ->
+                        SegmentedButton(
+                            selected = settings.appearanceMode == mode,
+                            onClick = { onChange(settings.copy(appearanceMode = mode)) },
+                            shape = SegmentedButtonDefaults.itemShape(index, AppearanceMode.entries.size)
+                        ) {
+                            Text(stringResource(appearanceLabel(mode)), maxLines = 1)
+                        }
+                    }
+                }
+                Text(
+                    stringResource(R.string.settings_appearance_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             SettingsCard {
@@ -140,6 +159,28 @@ fun SettingsScreen(
                 )
             }
 
+            SettingsCard {
+                Text(stringResource(R.string.settings_toolbar), style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_toolbar_show),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            stringResource(R.string.settings_toolbar_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = settings.showToolbar,
+                        onCheckedChange = { onChange(settings.copy(showToolbar = it)) }
+                    )
+                }
+            }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -196,6 +237,11 @@ private fun themeLabel(mode: ThemeMode): Int = when (mode) {
     ThemeMode.SYSTEM -> R.string.settings_theme_system
     ThemeMode.LIGHT -> R.string.settings_theme_light
     ThemeMode.DARK -> R.string.settings_theme_dark
+}
+
+private fun appearanceLabel(mode: AppearanceMode): Int = when (mode) {
+    AppearanceMode.BRAND -> R.string.settings_appearance_brand
+    AppearanceMode.SYSTEM -> R.string.settings_appearance_system
 }
 
 private fun oneHandedLabel(mode: OneHandedMode): Int = when (mode) {

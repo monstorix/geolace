@@ -1,21 +1,28 @@
 package io.github.monstorix.geolace.ui
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.monstorix.geolace.data.AppearanceMode
 import io.github.monstorix.geolace.data.ThemeMode
 
 /**
  * Geolace's own visual language: ink navy, warm paper, amber nodes and teal accents.
- * Drawing colours are never themed — a drawing always paints its stored background and colours.
+ * App appearance has exactly two sources: the Geolace brand palette, or the system's
+ * dynamic wallpaper palette (Android 12+). Drawing colours are never themed — a drawing
+ * always paints its stored background and colours.
  */
 private val LightColors = lightColorScheme(
     primary = Color(0xFF24586A),
@@ -102,6 +109,7 @@ private val GeolaceTypography = BaseTypography.copy(
 @Composable
 fun GeolaceTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    appearanceMode: AppearanceMode = AppearanceMode.BRAND,
     content: @Composable () -> Unit
 ) {
     val dark = when (themeMode) {
@@ -109,8 +117,18 @@ fun GeolaceTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    val context = LocalContext.current
+    val useSystemColors = appearanceMode == AppearanceMode.SYSTEM &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorScheme = if (useSystemColors) {
+        runCatching {
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }.getOrElse { if (dark) DarkColors else LightColors }
+    } else {
+        if (dark) DarkColors else LightColors
+    }
     MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
+        colorScheme = colorScheme,
         shapes = GeolaceShapes,
         typography = GeolaceTypography,
         content = content

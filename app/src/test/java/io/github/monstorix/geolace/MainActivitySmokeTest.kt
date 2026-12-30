@@ -70,6 +70,11 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(s(R.string.tool_pick)).assertExists()
         composeRule.onNodeWithContentDescription(s(R.string.tool_erase)).assertExists()
 
+        composeRule.onNodeWithContentDescription(s(R.string.cd_hide_toolbar)).performClick()
+        waitForDescription(s(R.string.cd_show_toolbar))
+        composeRule.onNodeWithContentDescription(s(R.string.cd_show_toolbar)).performClick()
+        waitForDescription(s(R.string.tool_draw))
+
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.untitled))
     }
@@ -82,23 +87,24 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
         waitForText(s(R.string.palette_standard))
         waitForText(s(R.string.palette_shades))
-        val firstFamily = composeRule.activity.resources
-            .getStringArray(R.array.palette_group_names)[0]
-        composeRule.onNodeWithText(firstFamily).performClick()
         val color = Palettes.groups[0][0]
         val hex = String.format(Locale.US, "#%06X", color and 0xFFFFFF)
-        composeRule.onNodeWithContentDescription(hex).performClick()
+        composeRule.onNodeWithContentDescription(hex).performScrollTo().performClick()
         waitForText(s(R.string.palette_recent))
-        composeRule.onNodeWithText(s(R.string.palette_custom)).performClick()
-        waitForText(s(R.string.palette_custom_title))
+        composeRule.onNodeWithContentDescription(s(R.string.palette_custom_title))
+            .performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.palette_hue)).assertExists()
 
-        composeRule.onNodeWithText(s(R.string.palette_palette))
-            .performScrollTo().performClick()
-        composeRule.onNodeWithText(s(R.string.palette_scheme_tones))
+        composeRule.onNodeWithContentDescription(s(R.string.palette_scheme_label))
             .performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.palette_scheme_complement)).performClick()
         waitForText(s(R.string.palette_include_neutrals))
+
+        composeRule.onNodeWithContentDescription(s(R.string.palette_family_label))
+            .performScrollTo().performClick()
+        val secondFamily = composeRule.activity.resources
+            .getStringArray(R.array.palette_group_names)[1]
+        composeRule.onNodeWithText(secondFamily).performClick()
     }
 
     @Test
@@ -198,6 +204,8 @@ class MainActivitySmokeTest {
         waitForText(s(R.string.settings_title))
         composeRule.onNodeWithText(s(R.string.settings_theme_light)).performClick()
         composeRule.onNodeWithText(s(R.string.settings_theme_system)).performClick()
+        composeRule.onNodeWithText(s(R.string.settings_appearance_system)).performClick()
+        composeRule.onNodeWithText(s(R.string.settings_appearance_brand)).performClick()
         composeRule.onNodeWithText(s(R.string.settings_one_handed_left)).performClick()
         composeRule.onNodeWithText(s(R.string.settings_one_handed_off)).performClick()
         composeRule.onNodeWithText(s(R.string.settings_default_width)).assertExists()

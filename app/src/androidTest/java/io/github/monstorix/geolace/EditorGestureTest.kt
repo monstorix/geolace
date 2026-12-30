@@ -255,8 +255,17 @@ class EditorGestureTest {
     @Test
     fun geometryMirrorPlacesTwinAcrossVerticalAxis() {
         val id = openNewDrawing()
-        rule.onNodeWithText(s(R.string.mirror_none)).performClick()
+        rule.onNodeWithText(s(R.string.generator_chip)).performClick()
         waitForText(s(R.string.mirror_x))
+        rule.onNodeWithText(s(R.string.mirror_x)).performClick()
+        waitForText(s(R.string.generator_rotation))
+        waitForText(s(R.string.generator_scale))
+        waitForText(s(R.string.generator_offset_x))
+        waitForText(s(R.string.generator_offset_y))
+        rule.onNodeWithText(s(R.string.generator_done)).performClick()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.generator_rotation)).fetchSemanticsNodes().isEmpty()
+        }
 
         val size = canvasSize()
         val c = center(size)
@@ -477,12 +486,9 @@ class EditorGestureTest {
 
         rule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
         waitForText(s(R.string.palette_standard))
-        val firstFamily = ApplicationProvider.getApplicationContext<android.content.Context>()
-            .resources.getStringArray(R.array.palette_group_names)[0]
-        rule.onNodeWithText(firstFamily).performClick()
         val color = Palettes.groups[0][0]
         val hex = String.format(Locale.US, "#%06X", color and 0xFFFFFF)
-        rule.onNodeWithContentDescription(hex).performClick()
+        rule.onNodeWithContentDescription(hex).performScrollTo().performClick()
         waitForShape(id) { shapes ->
             shapes.size == 4 && shapes.drop(2).all { it.color == color }
         }

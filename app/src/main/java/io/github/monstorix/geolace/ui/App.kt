@@ -93,6 +93,7 @@ fun GeolaceApp(
             repository = repository,
             id = current.id,
             settings = settings,
+            onSettingsChange = onSettingsChange,
             onBack = {
                 homeRefresh++
                 screen = Screen.Home
