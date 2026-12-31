@@ -46,8 +46,9 @@ PNG.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,
   rename, duplicate, trash/restore, share and export as `.gmm`, SVG or PNG,
   and save a 2× viewport image to the gallery.
-- **Built-in help** — a bundled sample drawing with pan/zoom, plus short
-  tutorial clips covering common gestures and tools.
+- **Built-in help** — a bundled sample drawing with pan/zoom and one-tap
+  “Copy to edit”, plus short tutorial clips covering common gestures and
+  tools.
 - **Settings and onboarding** — a first-run welcome screen and a settings
   screen for theme (system/light/dark), app colors (brand or system wallpaper
   palette on Android 12+, app chrome only), default stroke width, default

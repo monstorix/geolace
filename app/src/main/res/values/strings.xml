@@ -268,6 +268,9 @@
     <string name="sample_hint_title">Read-only sample</string>
     <string name="sample_hint_body">Pinch to zoom · Drag to pan</string>
     <string name="sample_load_failed">Unable to load the sample drawing.</string>
+    <string name="sample_copy_editable">Copy to edit</string>
+    <string name="sample_copy_title">%1$s copy</string>
+    <string name="sample_copy_failed">Could not copy the sample drawing.</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>

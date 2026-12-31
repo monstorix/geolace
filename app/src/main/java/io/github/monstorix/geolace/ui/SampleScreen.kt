@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -62,7 +65,10 @@ import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SampleScreen(onBack: () -> Unit) {
+fun SampleScreen(
+    onBack: () -> Unit,
+    onCopyToEditor: (DrawingFile) -> Unit
+) {
     val context = LocalContext.current
     var loadKey by remember { mutableStateOf(0) }
     var drawing by remember { mutableStateOf<DrawingFile?>(null) }
@@ -78,6 +84,9 @@ fun SampleScreen(onBack: () -> Unit) {
         failed = drawing == null
         loading = false
     }
+    val file = drawing
+    val canvasLight = file?.let { Color(it.bgColor).luminance() > 0.5f }
+    SystemBarIconAppearance(lightNavigationBars = canvasLight)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -99,11 +108,24 @@ fun SampleScreen(onBack: () -> Unit) {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                     }
+                },
+                actions = {
+                    if (file != null) {
+                        TextButton(onClick = { onCopyToEditor(file) }) {
+                            Icon(
+                                painterResource(R.drawable.ic_duplicate),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.sample_copy_editable))
+                        }
+                    }
                 }
             )
-        }
+        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        val file = drawing
         when {
             loading -> Box(
                 modifier = Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.background),

@@ -2,7 +2,7 @@
 
 本文记录 2026-12-31 这一轮针对编辑器工具栏、底栏沉浸和全局界面/文案/UX 的连续改造，供后续在其他 IDE 或新会话中继续推进时参考。实现细节、约束和未完成项以本文与 `PARITY.md` 为准。
 
-本轮起点：`a7baf99`（`main`，2026-12-31）；第一梯队完成后提交为 `dfc9462`（2026-12-31）。技术栈为 Kotlin 2.1.20、Jetpack Compose（BOM 2024.12.01）、Material 3、minSdk 24 / targetSdk 36。
+本轮起点：`a7baf99`（`main`，2026-12-31）；第一梯队完成后提交为 `dfc9462`（2026-12-31），第二梯队第 6 项提交为 `75bb21d`（2026-12-31）。技术栈为 Kotlin 2.1.20、Jetpack Compose（BOM 2024.12.01）、Material 3、minSdk 24 / targetSdk 36。
 
 ## 设计方向
 
@@ -51,7 +51,7 @@
 - `ui/Theme.kt` 在 `GeolaceTheme` 中用 `SideEffect` 与 `WindowCompat.getInsetsController` 设置 `isAppearanceLightStatusBars` / `isAppearanceLightNavigationBars = !dark`，因此“系统浅色 + 应用深色”时导航栏图标也会正确变白。
 - 编辑页其他悬浮控件（隐藏工具栏后的恢复按钮、相机模式退出与拍照按钮）都继续使用 `navigationBarsPadding()` / `statusBarsPadding()`。
 
-相关但未完全统一的页面：`SampleScreen` 画布在导航栏上方结束，导航栏区域使用应用底色，存在轻微色差接缝；若要全屏沉浸，需要同时按画布背景亮度处理系统栏图标对比度（见待办）。
+相关页面最初在 `SampleScreen` 画布与导航栏之间存在色差接缝；已在第二梯队第 7 项收口：示例画布通过 `contentWindowInsets=0` 延伸到导航栏下，`Theme.kt` 新增可叠加的系统栏外观覆盖控制器（`SystemBarAppearanceController` / `SystemBarIconAppearance`），示例导航栏与编辑器隐藏工具栏/相机模式按 `Color(bgColor).luminance()` 切换图标明暗，离开页面恢复主题默认值。
 
 ## 3. P0 清单（`2a954ed`）
 
@@ -127,10 +127,11 @@
 
 ## 测试与验证
 
-- 单元/JVM 与 Robolectric/Compose：**83 项**通过（2026-12-31 第二梯队第 6 项改动后的 `./gradlew :app:testDebugUnitTest`）。
+- 单元/JVM 与 Robolectric/Compose：**85 项**通过（2026-12-31 第二梯队第 7 项改动后的 `./gradlew :app:testDebugUnitTest`）。
   - 新增：`pristineUntitledDrawingIsDiscardedOnBack` 烟雾测试；`DrawingRepositoryTest` 对 `archivedAt` 的断言；欢迎页直达编辑器、回收站显式恢复、相机模式隐藏顶栏等断言。
   - 第二梯队第 6 项新增：`tutorialsFeatureMainVideoAndCollapsibleGroups`（推荐教程、分组折叠/展开、无视频静态图示）。
-- 设备手势测试：**15 项**于 2026-12-31 21:03 在第一梯队改动后的构建上全部通过（54 秒，`app/src/androidTest/.../EditorGestureTest.kt`，`22127RK46C`，Android 17，1440×3200）；第二梯队第 6 项改动后再次运行仍为 **15/15** 通过。
+  - 第二梯队第 7 项新增：`sampleCanBeCopiedToEditableDrawing`（示例复制为可编辑绘图并回到首页看到副本）与 `SystemBarAppearanceTest`（系统栏外观覆盖的叠加、过期 token 忽略与恢复）。
+- 设备手势测试：**15 项**于 2026-12-31 21:03 在第一梯队改动后的构建上全部通过（54 秒，`app/src/androidTest/.../EditorGestureTest.kt`，`22127RK46C`，Android 17，1440×3200）；第二梯队第 6 项改动后再次运行仍为 **15/15** 通过；第 7 项改动后再次运行仍为 **15/15** 通过（53 秒）。
 - 构建：`:app:assembleDebug` 与 `:app:assembleRelease` 均成功；调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。
 - 真机/模拟截图检查覆盖：空首页、已有绘图首页、编辑器亮/暗主题底栏、Ink 底栏与重命名 chip、未完成操作按钮、隐藏界面模式、设置页亮色、调色板、分组教程、回收站等；第一梯队后已复核欢迎页中性图标、保存成功浮层、调色板当前色圆点与侧栏新布局；第二梯队第 6 项已复核推荐主视频、分组折叠/展开、静态层级图示与视频进度/暂停/拖动 seek。
 
@@ -154,7 +155,7 @@
 | 视觉系统 | ~90% | 间距令牌、无障碍对比度/焦点全量走查 |
 | 首页与导航 | ~85% | 图库搜索/排序/批量操作、缩略图缓存 |
 | 编辑器/调色板/导出 | ~88% | 大字体/横屏布局、缩略图缓存 |
-| 其余页面 | ~80% | 示例“复制为可编辑”、示例/隐藏工具栏画布系统栏对比度、隐私联系方式 |
+| 其余页面 | ~88% | 隐私联系方式 |
 | 文案与术语 | ~90% | 示范性正文长句、隐私/欢迎页法务文案 |
 | 无障碍/响应式/健壮性 | ~55% | 大字体/横屏/平板/RTL、完整 TalkBack 流程、缩略图缓存、截图回归 |
 
@@ -190,7 +191,8 @@
 
 第二梯队执行记录（2026-12-31）：
 
-1. **第 6 项教程信息架构**：顶部推荐主视频 + 默认折叠的章节组 + 可折叠动画；播放器补时长/进度/可拖动 seek/时间语义；无视频“调整图形层级”改为静态矢量图示；新增 `tutorialsFeatureMainVideoAndCollapsibleGroups` 测试，83 项单测通过、真机验证通过。
+1. **第 6 项教程信息架构**（提交 `75bb21d`）：顶部推荐主视频 + 默认折叠的章节组 + 可折叠动画；播放器补时长/进度/可拖动 seek/时间语义；无视频“调整图形层级”改为静态矢量图示；新增 `tutorialsFeatureMainVideoAndCollapsibleGroups` 测试，83 项单测通过、真机验证通过。
+2. **第 7 项示例页收口 + 画布系统栏对比度**：示例页顶栏新增“复制为可编辑”（`sample_copy_editable`，经 `DrawingRepository.create` 生成“湖畔习作 副本”等本地化标题并进入编辑器）；示例 `Scaffold` 使用零内容 inset 让画布延伸到导航栏下；`Theme.kt` 提供可叠加的 `SystemBarIconAppearance` 覆盖，示例按画布亮度设置导航栏图标，编辑器在相机模式（状态栏+导航栏）与隐藏工具栏（导航栏）按 `bgColor` 亮度覆盖系统栏图标，顶栏/底栏可见时保持应用主题默认；新增 85 项单测覆盖（含 `sampleCanBeCopiedToEditableDrawing`、`SystemBarAppearanceTest`）；15 项设备测试再次全部通过；真机截图复核浅色/深色画布下示例、隐藏工具栏与相机模式的系统栏图标对比度，全部正常。
 
 **第三梯队：P2 工程化与规模化（核心路径稳定后）**
 

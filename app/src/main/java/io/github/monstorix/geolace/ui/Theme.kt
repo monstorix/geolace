@@ -14,8 +14,16 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -28,6 +36,46 @@ import io.github.monstorix.geolace.data.ThemeMode
 val GeolaceCardShape = RoundedCornerShape(20.dp)
 val GeolaceControlShape = RoundedCornerShape(12.dp)
 val GeolaceMediaShape = RoundedCornerShape(16.dp)
+
+@Stable
+class SystemBarAppearanceController {
+    var lightStatusBars by mutableStateOf<Boolean?>(null)
+        private set
+    var lightNavigationBars by mutableStateOf<Boolean?>(null)
+        private set
+    private var activeToken = 0
+    private var nextToken = 0
+
+    fun push(statusLight: Boolean?, navigationLight: Boolean?): Int {
+        nextToken += 1
+        activeToken = nextToken
+        lightStatusBars = statusLight
+        lightNavigationBars = navigationLight
+        return activeToken
+    }
+
+    fun pop(token: Int) {
+        if (token == activeToken) {
+            lightStatusBars = null
+            lightNavigationBars = null
+        }
+    }
+}
+
+val LocalSystemBarAppearance = staticCompositionLocalOf<SystemBarAppearanceController?> { null }
+
+/** Temporarily overrides one or both system bar icon styles; null keeps the app theme default. */
+@Composable
+fun SystemBarIconAppearance(
+    lightStatusBars: Boolean? = null,
+    lightNavigationBars: Boolean? = null
+) {
+    val controller = LocalSystemBarAppearance.current ?: return
+    DisposableEffect(controller, lightStatusBars, lightNavigationBars) {
+        val token = controller.push(lightStatusBars, lightNavigationBars)
+        onDispose { controller.pop(token) }
+    }
+}
 
 /**
  * Geolace's own visual language: ink navy, warm paper, amber nodes and teal accents.
@@ -139,21 +187,26 @@ fun GeolaceTheme(
         if (dark) DarkColors else LightColors
     }
     val view = LocalView.current
+    val systemBars = remember { SystemBarAppearanceController() }
+    val statusLightOverride = systemBars.lightStatusBars
+    val navigationLightOverride = systemBars.lightNavigationBars
     if (!view.isInEditMode) {
         SideEffect {
             val window = view.context.findActivity()?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+                isAppearanceLightStatusBars = statusLightOverride ?: !dark
+                isAppearanceLightNavigationBars = navigationLightOverride ?: !dark
             }
         }
     }
-    MaterialTheme(
-        colorScheme = colorScheme,
-        shapes = GeolaceShapes,
-        typography = GeolaceTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalSystemBarAppearance provides systemBars) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            shapes = GeolaceShapes,
+            typography = GeolaceTypography,
+            content = content
+        )
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

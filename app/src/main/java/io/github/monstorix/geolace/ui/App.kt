@@ -110,7 +110,35 @@ fun GeolaceApp(
             }
         )
         Screen.Tutorials -> TutorialsScreen(onBack = { screen = Screen.Home })
-        Screen.Sample -> SampleScreen(onBack = { screen = Screen.Home })
+        Screen.Sample -> SampleScreen(
+            onBack = { screen = Screen.Home },
+            onCopyToEditor = { drawing ->
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            repository.create(
+                                context.getString(
+                                    R.string.sample_copy_title,
+                                    context.getString(R.string.sample_title)
+                                ),
+                                drawing
+                            )
+                        }
+                    }
+                    val created = result.getOrNull()
+                    if (created != null) {
+                        homeRefresh++
+                        screen = Screen.Editor(created.id)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.sample_copy_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        )
         Screen.About -> AboutScreen(
             onBack = { screen = Screen.Settings },
             onLicenses = { screen = Screen.Licenses },

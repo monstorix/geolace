@@ -35,14 +35,14 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **83 tests**:
+`./gradlew :app:testDebugUnitTest` runs **85 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
   `EditorControllerTest` (12)
 - Robolectric/Compose: `PngExporterTest` (3), `DrawingRepositoryTest` (7),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (1),
-  `MainActivitySmokeTest` (9)
+  `SystemBarAppearanceTest` (1), `MainActivitySmokeTest` (10)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
 resolve the same `CoroutineExceptionHandler` service provider. The fifteen
@@ -54,9 +54,11 @@ and can produce Compose "no compose hierarchies" failures.
 
 The unit and Robolectric suites pass. All fifteen instrumentation tests passed
 on a connected 1440×3200 Android 17 device on 2026-12-31 after the first UX
-tier (palette refinement, terminology, save/transition feedback, blank
-thumbnail and rounded-corner tokens). A manual full-matrix check across every
-theme and one-handed placement remains useful before release.
+tier, the tutorial information-architecture change, and the sample-copy/
+full-screen/system-bar change. Bright and dark canvas screenshots verified the
+adaptive status/navigation bar icons in the sample viewer, hidden-toolbar mode
+and camera mode. A manual full-matrix check across every theme and one-handed
+placement remains useful before release.
 
 ## Assets and helper tools
 
@@ -101,7 +103,7 @@ app/src/main/java/io/github/monstorix/geolace/
   ui/SettingsScreen.kt       # appearance, drawing defaults, one-handed toolbar, replay welcome
   ui/WelcomeScreen.kt        # first-run onboarding
   ui/HomeScreen.kt           # empty-state gallery, import/create/rename/delete, entries
-  ui/SampleScreen.kt         # read-only pan/zoom view of the bundled sample
+  ui/SampleScreen.kt         # read-only pan/zoom sample with copy-to-editable and canvas-aware system bars
   ui/TutorialsScreen.kt      # tutorial cards with bundled clips
   ui/TutorialVideo.kt        # TextureView-backed tutorial player with poster frames
   ui/AboutScreen.kt          # version, feature summary, credits and legal links

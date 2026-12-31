@@ -251,6 +251,11 @@ private fun EditorContent(
     var savedNoticeVisible by remember { mutableStateOf(false) }
     val saveEvent = controller.saveEvent
     val saveFailed = saveEvent?.success == false
+    val canvasLight = Color(controller.bgColor).luminance() > 0.5f
+    SystemBarIconAppearance(
+        lightStatusBars = if (controller.cameraMode) canvasLight else null,
+        lightNavigationBars = if (controller.cameraMode || !showToolbar) canvasLight else null
+    )
     LaunchedEffect(saveEvent) {
         if (saveEvent?.success == true) {
             savedNoticeVisible = true

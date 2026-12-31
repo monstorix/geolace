@@ -157,6 +157,21 @@ class MainActivitySmokeTest {
     }
 
     @Test
+    fun sampleCanBeCopiedToEditableDrawing() {
+        openHome()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_sample_drawing))
+            .performScrollTo().performClick()
+        waitForText(s(R.string.sample_title))
+        waitForDescription(s(R.string.cd_sample_canvas))
+        composeRule.onNodeWithText(s(R.string.sample_copy_editable)).performClick()
+        waitForDescription(s(R.string.cd_drawing_canvas))
+        waitForText(s(R.string.sample_copy_title, s(R.string.sample_title)))
+        composeRule.onNodeWithContentDescription(s(R.string.tool_draw)).assertExists()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        waitForText(s(R.string.sample_copy_title, s(R.string.sample_title)))
+    }
+
+    @Test
     fun longPressBackgroundEntersCameraModeAndTapExits() {
         openHome()
         composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()

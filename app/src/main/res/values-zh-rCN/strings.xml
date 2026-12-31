@@ -260,6 +260,9 @@
     <string name="sample_hint_title">只读示例</string>
     <string name="sample_hint_body">双指缩放 · 拖动平移</string>
     <string name="sample_load_failed">无法加载示例绘图。</string>
+    <string name="sample_copy_editable">复制为可编辑</string>
+    <string name="sample_copy_title">%1$s 副本</string>
+    <string name="sample_copy_failed">无法复制示例绘图。</string>
 
     <string name="trash_title">回收站</string>
     <string name="empty_trash">清空回收站</string>
