@@ -413,7 +413,7 @@ private fun GalleryTools(
             onValueChange = onQueryChange,
             modifier = fieldModifier.heightIn(min = 56.dp),
             singleLine = true,
-            label = { Text(stringResource(R.string.search_drawings)) },
+            placeholder = { Text(stringResource(R.string.search_drawings)) },
             leadingIcon = {
                 Icon(
                     painterResource(R.drawable.ic_search),
