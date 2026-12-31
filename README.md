@@ -36,9 +36,12 @@ PNG.
   Multiple objects can be selected to copy, cut, paste, duplicate, delete or
   recolor as one batch; a single selected object exposes its defining points
   for dragging or deletion. Rotate-left, rotate-right, flip-horizontal and
-  flip-vertical actions sit beside Copy, Paste, Duplicate, Delete and More;
-  More holds cut, depth order and vertex deletion. Selected shapes get a dashed
-  outline, bounding box and a short hint so the active shape is easy to spot.
+  flip-vertical actions sit beside Copy, Duplicate, Delete and More; More
+  holds cut, depth order and vertex deletion. While the clipboard holds
+  content, Paste is available in the selection bar, and a compact Paste chip
+  remains in the tool options after deselecting; pasting consumes the
+  clipboard. Selected shapes get a dashed outline, bounding box and a short
+  hint so the active shape is easy to spot.
 - **Canvas navigation** — pan and pinch zoom, adaptive dot grid spacing and
   reference marks that keep their contrast against the drawing surface. The
   dot grid keeps subdividing as you zoom in; at the maximum zoom a border

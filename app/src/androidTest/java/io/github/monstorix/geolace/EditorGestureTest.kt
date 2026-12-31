@@ -602,4 +602,83 @@ class EditorGestureTest {
         assertEquals(fillLeft, fill.getBoundsInRoot().left.value, 0.5f)
         assertEquals(eraseLeft, erase.getBoundsInRoot().left.value, 0.5f)
     }
+
+    @Test
+    fun generatorPanelClosesAfterStartingShapeAndStaysClosed() {
+        openNewDrawing()
+        rule.onNodeWithText(s(R.string.generator_chip)).performClick()
+        waitForText(s(R.string.generator_rotation))
+        rule.onNodeWithText(s(R.string.mirror_x)).performClick()
+
+        val size = canvasSize()
+        canvas().performTouchInput { click(center(size)) }
+        waitForText(s(R.string.action_clear_points))
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.generator_rotation))
+                .fetchSemanticsNodes().isEmpty()
+        }
+
+        rule.onNodeWithText(s(R.string.action_clear_points)).performClick()
+        rule.waitForIdle()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.generator_rotation))
+                .fetchSemanticsNodes().isEmpty()
+        }
+        waitForDescription(s(R.string.tool_draw))
+    }
+
+    @Test
+    fun paletteOverlayHidesEditorToolbarUntilClosed() {
+        openNewDrawing()
+        waitForDescription(s(R.string.cd_hide_toolbar))
+        rule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
+        waitForText(s(R.string.palette_standard))
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithContentDescription(s(R.string.cd_hide_toolbar))
+                .fetchSemanticsNodes().isEmpty()
+        }
+
+        rule.onNodeWithContentDescription(s(R.string.action_close)).performClick()
+        waitForDescription(s(R.string.cd_hide_toolbar))
+    }
+
+    @Test
+    fun clipboardPasteIsAvailableInOptionsAndClearsAfterPaste() {
+        val id = openNewDrawing()
+        val size = canvasSize()
+        val c = center(size)
+        val step = spacingPx(size)
+        val a = c + Offset(0f, -2 * step)
+        val b = c + Offset(2 * step, -2 * step)
+        val d = c + Offset(0f, 2 * step)
+        listOf(a, b, d, a).forEach { point ->
+            canvas().performTouchInput { click(point) }
+            rule.waitForIdle()
+        }
+        waitForShape(id) { it.isNotEmpty() }
+
+        canvas().performTouchInput { longClick(c) }
+        waitForDescription(s(R.string.action_copy))
+        rule.onNodeWithContentDescription(s(R.string.action_copy)).performClick()
+        val empty = c + Offset(0f, -4 * step)
+        canvas().performTouchInput { click(empty) }
+        rule.waitForIdle()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.action_paste))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText(s(R.string.action_paste)).performClick()
+        waitForShape(id) { it.size == 2 }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.action_paste))
+                .fetchSemanticsNodes().isEmpty()
+        }
+
+        canvas().performTouchInput { click(empty) }
+        rule.waitForIdle()
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(s(R.string.action_paste))
+                .fetchSemanticsNodes().isEmpty()
+        }
+    }
 }

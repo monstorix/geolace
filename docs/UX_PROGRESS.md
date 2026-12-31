@@ -137,6 +137,7 @@
 - 第三梯队第 10 项改动后再次运行仍为 **15/15** 通过（2026-12-31，`./gradlew :app:connectedDebugAndroidTest`）。
 - 第三梯队第 11 项改动后再次运行仍为 **15/15** 通过（2026-12-31，设备 `6a6b6915`，22127RK46C/Android 17）。
 - 第 12 项仅新增 JVM/Robolectric 回归测试、未改动应用代码，设备结果沿用第 11 项最近一次 **15/15**。
+- 2026-12-31 第二轮全界面走查后，设备手势测试更新为 **18 项**并全部通过（新增 Generator 面板自动收起、调色板隐藏底栏、剪贴板一次性粘贴三项回归）。
 - 构建：`:app:assembleDebug` 与 `:app:assembleRelease` 均成功；调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。
 - 真机/模拟截图检查覆盖：空首页、已有绘图首页、编辑器亮/暗主题底栏、Ink 底栏与重命名 chip、未完成操作按钮、隐藏界面模式、设置页亮色、调色板、分组教程、回收站等；第一梯队后已复核欢迎页中性图标、保存成功浮层、调色板当前色圆点与侧栏新布局；第二梯队第 6 项已复核推荐主视频、分组折叠/展开、静态层级图示与视频进度/暂停/拖动 seek。
 
@@ -223,9 +224,20 @@
 5. **第 11 项完整 TalkBack、对比度与动效偏好**（2026-12-31）：统一并去除重复语义标签（编辑器 `ToolButton`/`ThicknessStepButton` 父节点单一标签、`HomeScreen.LearnButton` 父节点单一入口描述、`ActionLabelButton` 使用可见文本语义、工具节点暴露 Selected 状态）；调色板方案 selector 朗读“配色方案：当前方案”，自定义颜色折叠行朗读十六进制色值与展开/折叠状态，`clearAndSetSemantics` 隐藏重复子文本；保留色块“色系 + 明暗 + 十六进制 + 选中”完整描述。对比度审计：品牌亮/暗主题正文、按钮、容器对比度均在 4.5:1 以上、outline 边界 ≥4:1，新增 `ThemeContrastTest` 守护；`CanvasContrast.adaptiveColor` 叠加态非文本对比度 ≥3:1 有测试覆盖。动效审计：现有面板/上下文切换/Tutorials 折叠均为有限时长 tween（120–180ms），无循环动画，`AnimatedVisibility`/`AnimatedContent` 遵循系统 animator duration scale，保存提示 1.5s 属阅读停留；关键自定义按钮触控高度/宽度保持 ≥44dp（工具按钮 52dp、隐藏按钮 48dp、色系圆点与色块 44dp、动作/线宽按钮 44dp 等）。验证：93 项单元/Robolectric 通过，15 项设备测试通过；真机复核 `animator_duration_scale=0` 下打开/关闭调色板与内部面板正常，`uiautomator` 审计首页/编辑器/调色板可点击目标均 ≥44dp；完整 TalkBack 手动逐页流程仍待人工走查。
 6. **第 12 项视觉/行为回归资产**（2026-12-31）：新增 `UiRegressionTest`（3 项 Robolectric/Compose UI 回归，分别配置 `w320dp-h640dp-xhdpi` 亮色、`w360dp-h640dp-night-xhdpi` + `fontScale=2.0`、`w640dp-h360dp-land-xhdpi`）：320dp 下验证首页教程/示例入口、编辑器五个工具、底栏展开 Transform copy 与调色板可达且横向不越界；360dp 暗色 2.0× 字体下验证首页滚动、编辑器工具、侧栏调色板与生成器可达；横屏验证相机模式入口/退出按钮与调色板可达。单元/Robolectric 总数 **96 项**全部通过；应用代码未改，15 项设备测试沿用最近一次通过记录。
 
+### 第二轮全界面走查（refactoring-ui，2026-12-31）
+
+用户反馈 Generator 面板在连续作画后会重新弹出遮挡操作区，要求按 `refactoring-ui` 再走查所有界面。修复与优化：
+
+- **变换副本面板**：紧凑化为两列滑杆布局（同一行显示旋转/缩放，下一行显示水平/垂直偏移，大字体下降级为纵向），不再显示重复标题与冗长提示；开始绘制、进入选区或切换工具时自动收起，上下文结束后不再弹回；重置/完成仍在面板顶部一行可点。
+- **剪贴板**：复制/剪切后不再用剪贴板状态替换整个选项区；在选区操作栏保留粘贴入口，取消选择后在工具选项区显示紧凑粘贴 chip；执行粘贴后清空剪贴板，粘贴入口随之消失；剪切/置底/移除点等低频操作收入“更多”。
+- **调色板**：右侧面板打开时隐藏底部工具栏，避免面板下方残留半截工具栏。
+- **选择操作**：删除按钮改为透明/错误色（destructive）弱化，与复制/更多拉开层级；变换操作仍与对象操作分开。
+- **其他界面**：复核首页/溢出菜单、回收站空态、设置、关于、开源许可、隐私政策；信息层级与间距保持一致，无新增阻断项。
+- **验证**：`./gradlew :app:testDebugUnitTest` 96 项通过；`./gradlew :app:connectedDebugAndroidTest` 18/18 通过（`6a6b6915`，22127RK46C / Android 17）；真机截图复核紧凑 Generator 面板（`analysis/frames/audit_gen_compact.png`）、完成后不弹回（`audit_gen_after_finish_fixed.png`）、剪贴板 chip（`audit_clipboard_options.png`）、调色板无底栏（`audit_palette_no_toolbar.png`）。
+
 执行提示：
 
-- 涉及编辑器的每轮改动完成后，先跑 `EditorGestureTest`（15 项真机手势测试）确认核心绘制流程未回归，再检查 UI 截图；纯界面/布局调整不得改变画布点击、拖拽、缩放手势的语义与命中区域。
+- 涉及编辑器的每轮改动完成后，先跑 `EditorGestureTest`（18 项真机手势测试）确认核心绘制流程未回归，再检查 UI 截图；纯界面/布局调整不得改变画布点击、拖拽、缩放手势的语义与命中区域。
 - 第 1、2 项应在同一轮完成，避免重复改 `PaletteSheet` 和调色板语义。
 - 第 3 项工具/术语改名默认执行，不再需要“是否保留旧称呼”的决策；改名时同步 UI 标签、教程、测试、README 与 `UX_PROGRESS.md`，但不改动对应手势流程。
 - 第 6、8 项完成后重新跑一次全量字符串对齐检查（中英文键一致、无未使用键）并更新教程文案。

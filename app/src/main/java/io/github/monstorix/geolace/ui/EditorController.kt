@@ -939,6 +939,10 @@ class EditorController(
         shapes = shapes + copies
         selectedIndices = (start until shapes.size).toSet()
         selectedVertex = null
+        // Pasting is a one-shot action so the toolbar does not keep a paste
+        // affordance after the clipboard has been placed on the canvas.
+        clipboardShapes = emptyList()
+        hasClipboard = false
         scheduleSave()
     }
 

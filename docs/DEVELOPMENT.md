@@ -46,18 +46,19 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
   `MainActivitySmokeTest` (12), `UiRegressionTest` (3)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The fifteen
+resolve the same `CoroutineExceptionHandler` service provider. The eighteen
 device gesture tests in
 `app/src/androidTest/java/io/github/monstorix/geolace/EditorGestureTest.kt`
 run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass. All fifteen instrumentation tests passed
+The unit and Robolectric suites pass. All eighteen instrumentation tests passed
 on a connected 1440×3200 Android 17 device on 2026-12-31 after the first UX
-tier, the tutorial information-architecture change, and the sample-copy/
-full-screen/system-bar change. Bright and dark canvas screenshots verified the
-adaptive status/navigation bar icons in the sample viewer, hidden-toolbar mode
+tier, the tutorial information-architecture change, the sample-copy/
+full-screen/system-bar change, and the second UI/UX walkthrough. Bright and
+dark canvas screenshots verified the adaptive status/navigation bar icons in
+the sample viewer, hidden-toolbar mode
 and camera mode. A manual full-matrix check across every theme and one-handed
 placement remains useful before release.
 

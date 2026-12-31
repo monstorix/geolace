@@ -22,14 +22,14 @@ implemented.
 | Colour pick | Pick tool reads hit shape colour else background | Done |
 | Erase shape | Delete tool deletes hit shape | Done |
 | Select, multi-select, move, duplicate, reorder | Long-press selects topmost shape; tapping adds or removes objects; drag moves the selection as one undo entry; to back/backward/forward/front, duplicate and delete actions operate on the selection | Done (`EditorControllerTest`; device gesture tests) |
-| Copy, cut, paste and batch recolor | Internal shape clipboard; pasted/duplicated objects are offset by one dot-grid step and selected; choosing a color while objects are selected recolors them together as one undo entry, while schemes only change the visible swatches | Done (`EditorControllerTest`, smoke test, device gesture test; manual device check) |
+| Copy, cut, paste and batch recolor | Internal shape clipboard; pasted/duplicated objects are offset by one dot-grid step and selected; pasting consumes the clipboard so Paste disappears afterward, and while it has content Paste is available in the selection bar or as a chip in the tool options after deselecting; choosing a color while objects are selected recolors them together as one undo entry, while schemes only change the visible swatches | Done (`EditorControllerTest`, smoke test, device gesture test; manual device check) |
 | Point/vertex editing | A single selected polygon, circle, arc or stroke exposes its defining points; drag snaps a point to the dot grid with one undo entry; polygons can drop a vertex when more than three remain, and strokes can drop a segment when more than one remains | Done (`EditorControllerTest`; manual device check) |
 | Per-object style and ordering | One unified z-order list holds geometry and strokes with independent color, Solid/Outline style, width, cap/join and transform-copy settings; reordering never shares or replaces styles, so no separate layer model is needed | Done (`GmmCodecTest`, `EditorControllerTest`) |
 | Undo/redo | Snapshot stack covering geometry edits, point-defined stroke edits, moves, duplication, colour/fill/background and reorder | Done |
 | Unified point-snapped strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive point-grid snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/color and transform-copy settings (mirror 0–3, rotation, scale, offset); shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
 | Transform copies | Geometry and strokes carry `mirrorStyle` 0–3 plus `generatorRotation` (0–359°), `generatorScale` (0.1–10) and `generatorOffsetX/Y` (±10000); draw/export/hit-test/bounds add one mirrored-then-rotated/scaled/translated companion around the world origin while the original remains editable; orthogonal arc transforms flip sweep for single-axis mirrors, other angles sample the arc; v5 codec round-trips the fields with legacy defaults (mirror 0, rotation 0, scale 1, offsets 0) | Done (`GeoMathTest`, `InkRendererTest`, `GmmCodecTest`, `SvgExporterTest`; device gesture test) |
 | Shared Solid/Outline mode | Geometry shapes carry `fill` (legacy default true) and `outlineThickness`; the Shapes and Strokes tools share one closed-style switch. Outline geometry renders and exports as an outline with round caps/joins; selection hit-tests and bounds account for the stroke width | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, `EditorControllerTest`; device gesture test) |
-| Bottom tool panel and selection actions | Shapes and Strokes options sit in `FlowRow` rows; width, line style and Transform copy settings expand inline in the full-width bottom panel rather than modal dialogs, and the toolbar can be collapsed with its chevron; the right-side color panel slides over part of the canvas only. Tool-row icons keep stable anchors across parameter and parameterless tools. Selection exposes rotate-left/right, flip-horizontal/vertical, Copy, Paste, Duplicate, Delete and More; More holds cut, depth order and vertex deletion. Checked in centered and one-handed layouts | Done (15 device gesture tests passed 2026-12-31; manual panel/color-panel/one-handed check) |
+| Bottom tool panel and selection actions | Shapes and Strokes options sit in `FlowRow` rows; width, line style and Transform copy settings expand inline in the full-width bottom panel rather than modal dialogs, and the toolbar can be collapsed with its chevron; an expanded adjustment panel closes as soon as a shape/selection starts and does not pop back when that context ends; the right-side color panel slides over part of the canvas only and hides the bottom toolbar while open. Tool-row icons keep stable anchors across parameter and parameterless tools. Selection exposes rotate-left/right, flip-horizontal/vertical, Copy, Paste when clipboard has content, Duplicate, Delete and More; More holds cut, depth order and vertex deletion. Checked in centered and one-handed layouts | Done (18 device gesture tests passed 2026-12-31; manual panel/color-panel/one-handed check) |
 | Stroke caps, joins and closed-stroke fill | Butt/round/square caps and miter/round/bevel joins; tapping the first point again closes the path, and the shared Solid/Outline switch decides whether the closed stroke is filled or an outline. Finish leaves it open and unfilled. Legacy `fill: true` open strokes are normalized on read/write; closed outlines are preserved; style persists in `.gmm` and renders in editor, PNG and SVG | Done (`EditorControllerTest`, `InkRulesTest`, `SvgExporterTest`, `InkRendererTest`; device gesture test) |
 | Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device inline width test) |
 | Adaptive canvas reference marks | Dot-grid marks, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
@@ -115,14 +115,16 @@ implemented.
   Compose smoke flows including welcome, home empty state, sample, palette and
   side color panel, Settings/About/licence/privacy, Trash, long-press capture
   mode and pristine untitled-discard behavior.
-- `./gradlew :app:connectedDebugAndroidTest` compiles **15 device gesture
+- `./gradlew :app:connectedDebugAndroidTest` compiles **18 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
   long-press reorder, geometry generator companion, width ±1/±5 inline panel,
   plus newly added selected-shape drag/duplicate, ink inline line-style
   cap/join controls, ink
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
   recolor, vertex drag/delete, selected-object rotation/flip, stable tool-row
-  anchors across tool switches, and the maximum-zoom grid notice). All fifteen tests passed together on a connected
+  anchors across tool switches, maximum-zoom grid notice, Generator panel
+  auto-close after starting a shape, palette hiding the toolbar, and one-shot
+  clipboard paste from the options chip). All eighteen tests passed together on a connected
   1440×3200 Android 17 device on 2026-12-31 after the first UX tier. Keep
   the screen awake during the run; a screen timeout stops the activity and
   breaks the Compose test hierarchy.
@@ -212,7 +214,13 @@ implemented.
   configuration-driven Compose UI regressions (320dp light, 360dp dark with
   2.0× font scale, 640×360 landscape camera/palette) asserting key controls
   remain reachable and horizontally unclipped. The 96-test
-  unit/Robolectric suite passes; device results remain the last 15/15 run.
+  unit/Robolectric suite passes.
+- 2026-12-31 second refactoring-ui walkthrough: Generator panel compacted to
+  two-by-two sliders and auto-collapses once drawing starts without returning
+  after the shape ends; clipboard no longer replaces the tool options
+  permanently, Paste appears contextually and pasting consumes it; the bottom
+  toolbar hides while the color panel is open; Delete is visually de-emphasized.
+  The 96-test unit/Robolectric suite and 18-test connected suite passed.
 
 ## Not verified / known gaps
 

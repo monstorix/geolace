@@ -551,7 +551,7 @@ private fun EditorContent(
                     }
                 }
             }
-            if (!controller.cameraMode) {
+            if (!controller.cameraMode && !showPalette) {
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -1255,7 +1255,14 @@ private fun EditorControls(
     val hasPending = controller.pendingPoints.isNotEmpty() || controller.inkPending.isNotEmpty()
     val hasSelection = controller.selectedIndices.isNotEmpty()
     val hasClipboard = controller.hasClipboard
-    val hasContextActions = hasPending || hasSelection || hasClipboard
+    val hasContextActions = hasPending || hasSelection
+    LaunchedEffect(hasPending, hasSelection) {
+        // A panel is a one-shot adjustment surface. Once the user starts a
+        // shape or selects an object it is hidden by context actions and
+        // must stay closed when that context ends, rather than popping back
+        // over the canvas and interrupting continuous drawing.
+        if (hasPending || hasSelection) activePanel = null
+    }
     val visiblePanel = when (activePanel) {
         InlinePanel.Thickness -> if (
             controller.tool == Tool.INK ||
@@ -1604,6 +1611,13 @@ private fun ToolOptions(
                     }
                 )
             }
+            if (controller.hasClipboard) {
+                PanelChip(
+                    label = stringResource(R.string.action_paste),
+                    iconRes = R.drawable.ic_paste,
+                    onClick = { controller.pasteClipboard() }
+                )
+            }
         }
     }
 }
@@ -1703,7 +1717,7 @@ private fun ContextActionShelf(
                 textAlign = TextAlign.Center
             )
         }
-        if (hasPending || (!hasSelection && hasClipboard)) {
+        if (hasPending) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, horizontalAlignment),
@@ -1722,9 +1736,6 @@ private fun ContextActionShelf(
                         label = stringResource(R.string.action_clear_points),
                         onClick = { controller.cancelPending() }
                     )
-                }
-                if (!hasSelection && hasClipboard) {
-                    PasteAction(controller)
                 }
             }
         }
@@ -1823,6 +1834,7 @@ private fun SelectionObjectActions(
     ActionIconButton(
         iconRes = R.drawable.ic_delete,
         description = stringResource(R.string.action_delete),
+        destructive = true,
         onClick = { controller.deleteSelected() }
     )
     Box {
@@ -2091,11 +2103,20 @@ private fun GeneratorControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                stringResource(R.string.generator_chip),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                (0..3).forEach { style ->
+                    PanelChip(
+                        label = inkMirrorLabel(style),
+                        selected = normalized.mirrorStyle == style,
+                        onClick = { onSpecChange(normalized.copy(mirrorStyle = style)) },
+                        role = Role.RadioButton
+                    )
+                }
+            }
             CompactTextAction(
                 label = stringResource(R.string.generator_reset),
                 onClick = { onSpecChange(GeneratorSpec()) }
@@ -2107,52 +2128,80 @@ private fun GeneratorControls(
                 )
             }
         }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            (0..3).forEach { style ->
-                PanelChip(
-                    label = inkMirrorLabel(style),
-                    selected = normalized.mirrorStyle == style,
-                    onClick = { onSpecChange(normalized.copy(mirrorStyle = style)) },
-                    role = Role.RadioButton
-                )
+        val rotationSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
+            GeneratorSliderRow(
+                label = stringResource(R.string.generator_rotation),
+                value = normalized.rotation,
+                valueRange = 0f..359f,
+                valueText = stringResource(
+                    R.string.generator_rotation_value,
+                    normalized.rotation.roundToInt()
+                ),
+                modifier = sliderModifier
+            ) {
+                onSpecChange(normalized.copy(rotation = it.roundToInt().toFloat()))
             }
         }
-        GeneratorSliderRow(
-            label = stringResource(R.string.generator_rotation),
-            value = normalized.rotation,
-            valueRange = 0f..359f,
-            valueText = stringResource(R.string.generator_rotation_value, normalized.rotation.roundToInt())
-        ) {
-            onSpecChange(normalized.copy(rotation = it.roundToInt().toFloat()))
+        val scaleSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
+            GeneratorSliderRow(
+                label = stringResource(R.string.generator_scale),
+                value = normalized.scale,
+                valueRange = MIN_GENERATOR_SCALE..MAX_GENERATOR_SCALE,
+                valueText = stringResource(R.string.generator_scale_value, normalized.scale),
+                modifier = sliderModifier
+            ) {
+                val rounded = (it * 20f).roundToInt() / 20f
+                onSpecChange(normalized.copy(scale = rounded))
+            }
         }
-        GeneratorSliderRow(
-            label = stringResource(R.string.generator_scale),
-            value = normalized.scale,
-            valueRange = MIN_GENERATOR_SCALE..MAX_GENERATOR_SCALE,
-            valueText = stringResource(R.string.generator_scale_value, normalized.scale)
-        ) {
-            val rounded = (it * 20f).roundToInt() / 20f
-            onSpecChange(normalized.copy(scale = rounded))
+        val offsetXSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
+            GeneratorSliderRow(
+                label = stringResource(R.string.generator_offset_x),
+                value = normalized.offsetX,
+                valueRange = -offsetLimit..offsetLimit,
+                valueText = stringResource(
+                    R.string.generator_offset_value,
+                    normalized.offsetX.roundToInt()
+                ),
+                modifier = sliderModifier
+            ) {
+                onSpecChange(normalized.copy(offsetX = it.roundToInt().toFloat()))
+            }
         }
-        GeneratorSliderRow(
-            label = stringResource(R.string.generator_offset_x),
-            value = normalized.offsetX,
-            valueRange = -offsetLimit..offsetLimit,
-            valueText = stringResource(R.string.generator_offset_value, normalized.offsetX.roundToInt())
-        ) {
-            onSpecChange(normalized.copy(offsetX = it.roundToInt().toFloat()))
+        val offsetYSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
+            GeneratorSliderRow(
+                label = stringResource(R.string.generator_offset_y),
+                value = normalized.offsetY,
+                valueRange = -offsetLimit..offsetLimit,
+                valueText = stringResource(
+                    R.string.generator_offset_value,
+                    normalized.offsetY.roundToInt()
+                ),
+                modifier = sliderModifier
+            ) {
+                onSpecChange(normalized.copy(offsetY = it.roundToInt().toFloat()))
+            }
         }
-        GeneratorSliderRow(
-            label = stringResource(R.string.generator_offset_y),
-            value = normalized.offsetY,
-            valueRange = -offsetLimit..offsetLimit,
-            valueText = stringResource(R.string.generator_offset_value, normalized.offsetY.roundToInt())
-        ) {
-            onSpecChange(normalized.copy(offsetY = it.roundToInt().toFloat()))
+        if (isLargeText()) {
+            rotationSlider(Modifier.fillMaxWidth())
+            scaleSlider(Modifier.fillMaxWidth())
+            offsetXSlider(Modifier.fillMaxWidth())
+            offsetYSlider(Modifier.fillMaxWidth())
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rotationSlider(Modifier.weight(1f))
+                scaleSlider(Modifier.weight(1f))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                offsetXSlider(Modifier.weight(1f))
+                offsetYSlider(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -2178,57 +2227,20 @@ private fun GeneratorSliderRow(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     valueText: String,
+    modifier: Modifier = Modifier,
     onChange: (Float) -> Unit
 ) {
-    if (isLargeText()) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    valueText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    maxLines = 2
-                )
-            }
-            Slider(
-                value = value,
-                onValueChange = onChange,
-                valueRange = valueRange,
-                colors = geolaceSliderColors(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    } else {
+    Column(modifier = modifier.padding(vertical = 2.dp)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.width(64.dp)
-            )
-            Slider(
-                value = value,
-                onValueChange = onChange,
-                valueRange = valueRange,
-                colors = geolaceSliderColors(),
+                maxLines = if (isLargeText()) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Text(
@@ -2236,10 +2248,16 @@ private fun GeneratorSliderRow(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
-                maxLines = 1,
-                modifier = Modifier.width(52.dp)
+                maxLines = if (isLargeText()) 2 else 1
             )
         }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = valueRange,
+            colors = geolaceSliderColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -2404,22 +2422,23 @@ private fun ActionIconButton(
     description: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    emphasized: Boolean = false
+    emphasized: Boolean = false,
+    destructive: Boolean = false
 ) {
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
         shape = GeolaceControlShape,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = if (emphasized) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHighest
+            containerColor = when {
+                emphasized -> MaterialTheme.colorScheme.primary
+                destructive -> Color.Transparent
+                else -> MaterialTheme.colorScheme.surfaceContainerHighest
             },
-            contentColor = if (emphasized) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurface
+            contentColor = when {
+                emphasized -> MaterialTheme.colorScheme.onPrimary
+                destructive -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurface
             }
         ),
         modifier = Modifier.size(44.dp)
