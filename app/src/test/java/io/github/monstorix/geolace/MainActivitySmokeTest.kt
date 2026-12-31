@@ -50,6 +50,8 @@ class MainActivitySmokeTest {
         val start = s(R.string.welcome_start)
         if (composeRule.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithText(start).performScrollTo().performClick()
+            waitForDescription(s(R.string.cd_colors))
+            composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         }
         waitForText(s(R.string.empty_home_title))
     }
@@ -76,7 +78,7 @@ class MainActivitySmokeTest {
         waitForDescription(s(R.string.tool_draw))
 
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
-        waitForText(s(R.string.untitled))
+        waitForText(s(R.string.empty_home_title))
     }
 
     @Test
@@ -128,6 +130,8 @@ class MainActivitySmokeTest {
         canvas.performTouchInput { longClick() }
         waitForDescription(s(R.string.cd_take_screenshot))
         composeRule.onNodeWithContentDescription(s(R.string.tool_draw)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_back)).assertDoesNotExist()
+        waitForDescription(s(R.string.cd_exit_camera_mode))
 
         canvas.performTouchInput { click() }
         waitForDescription(s(R.string.tool_draw))
@@ -136,34 +140,45 @@ class MainActivitySmokeTest {
     }
 
     @Test
-    fun drawingsCanBeMovedToTrashRestoredAndDeleted() {
+    fun pristineUntitledDrawingIsDiscardedOnBack() {
         openHome()
         composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
         waitForDescription(s(R.string.cd_colors))
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        waitForText(s(R.string.empty_home_title))
+    }
+
+    @Test
+    fun drawingsCanBeMovedToTrashRestoredAndDeleted() {
+        openHome()
+        composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        val canvas = composeRule.onNodeWithContentDescription(s(R.string.cd_drawing_canvas))
+        canvas.performTouchInput { click() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.untitled))
 
-        composeRule.onNodeWithContentDescription(s(R.string.cd_more)).performClick()
+        val moreForUntitled = s(R.string.cd_drawing_options, s(R.string.untitled))
+        composeRule.onNodeWithContentDescription(moreForUntitled).performClick()
         waitForText(s(R.string.move_to_trash))
         composeRule.onNodeWithText(s(R.string.move_to_trash)).performClick()
         waitForText(s(R.string.empty_home_title))
 
         composeRule.onNodeWithContentDescription(s(R.string.cd_trash)).performClick()
         waitForText(s(R.string.trash_count_one))
-        composeRule.onNodeWithContentDescription(s(R.string.cd_more)).performClick()
-        waitForText(s(R.string.action_restore))
-        composeRule.onNodeWithText(s(R.string.action_restore)).performClick()
+        composeRule.onNodeWithContentDescription(s(R.string.action_restore)).performClick()
         waitForText(s(R.string.trash_empty_title))
 
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.untitled))
-        composeRule.onNodeWithContentDescription(s(R.string.cd_more)).performClick()
+        composeRule.onNodeWithContentDescription(moreForUntitled).performClick()
         waitForText(s(R.string.move_to_trash))
         composeRule.onNodeWithText(s(R.string.move_to_trash)).performClick()
         waitForText(s(R.string.empty_home_title))
         composeRule.onNodeWithContentDescription(s(R.string.cd_trash)).performClick()
         waitForText(s(R.string.trash_count_one))
-        composeRule.onNodeWithContentDescription(s(R.string.cd_more)).performClick()
+        composeRule.onNodeWithContentDescription(moreForUntitled).performClick()
         waitForText(s(R.string.action_delete))
         composeRule.onNodeWithText(s(R.string.action_delete)).performClick()
         waitForText(s(R.string.delete_drawing_title))
@@ -213,6 +228,8 @@ class MainActivitySmokeTest {
             .performScrollTo().performClick()
         waitForText(s(R.string.welcome_title))
         composeRule.onNodeWithText(s(R.string.welcome_start)).performScrollTo().performClick()
+        waitForDescription(s(R.string.cd_colors))
+        composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.empty_home_title))
     }
 }

@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -68,6 +69,7 @@ class EditorController(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val saveMutex = Mutex()
+    private var discardOnClose = false
     private val undoStack = ArrayDeque<EditorSnapshot>()
     private val redoStack = ArrayDeque<EditorSnapshot>()
     private val builder = ShapeBuilder()
@@ -1117,28 +1119,61 @@ class EditorController(
         )
     }
 
+    /** True for a freshly created drawing the user has not drawn on, zoomed or panned. */
+    fun isPristineUntitled(): Boolean =
+        title == repository.context.getString(R.string.untitled) &&
+            shapes.isEmpty() &&
+            pendingPoints.isEmpty() &&
+            inkPending.isEmpty() &&
+            selectedIndices.isEmpty() &&
+            selectedVertex == null &&
+            centerX == 0f &&
+            centerY == 0f &&
+            halfHeight == 100f
+
+    /** Marks an untouched untitled drawing for deletion when the editor closes. */
+    fun discardPristine(): Boolean {
+        if (!isPristineUntitled()) return false
+        discardOnClose = true
+        runBlocking {
+            saveMutex.withLock {
+                withContext(Dispatchers.IO) { runCatching { repository.delete(id) } }
+            }
+        }
+        return true
+    }
+
     fun saveNow() {
+        if (discardOnClose) return
         val file = currentFile()
         scope.launch {
             saveMutex.withLock {
+                if (discardOnClose) return@withLock
                 withContext(Dispatchers.IO) { runCatching { repository.save(id, file) } }
             }
         }
     }
 
     private fun scheduleSave() {
+        if (discardOnClose) return
         val file = currentFile()
         scope.launch {
             saveMutex.withLock {
+                if (discardOnClose) return@withLock
                 withContext(Dispatchers.IO) { runCatching { repository.save(id, file) } }
             }
         }
     }
 
     fun close() {
+        if (discardOnClose) {
+            scope.cancel()
+            return
+        }
         val file = currentFile()
         scope.launch {
             saveMutex.withLock {
+                if (discardOnClose) return@withLock
                 withContext(Dispatchers.IO) { runCatching { repository.save(id, file) } }
             }
             scope.cancel()

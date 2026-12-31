@@ -9,6 +9,7 @@
     <string name="action_restore">恢复</string>
     <string name="action_undo">撤销</string>
     <string name="action_close">关闭</string>
+    <string name="action_retry">重试</string>
     <string name="action_more">更多</string>
     <string name="action_rotate_left">向左旋转</string>
     <string name="action_rotate_right">向右旋转</string>
@@ -18,12 +19,14 @@
     <string name="title_copy">%1$s 副本</string>
     <string name="title_imported">导入的绘图</string>
     <string name="edited_at">编辑于 %1$s</string>
+    <string name="just_now">刚刚</string>
+    <string name="today_at">今天 %1$s</string>
+    <string name="yesterday_at">昨天 %1$s</string>
 
     <string name="cd_trash">打开回收站</string>
     <string name="cd_import">导入绘图</string>
     <string name="cd_tutorials">打开教程</string>
     <string name="cd_sample_drawing">打开示例绘图</string>
-    <string name="cd_about">关于 Geolace</string>
     <string name="cd_settings">设置</string>
     <string name="new_drawing">新建绘图</string>
     <string name="your_drawings">你的绘图</string>
@@ -34,9 +37,10 @@
     <string name="rename_drawing">重命名绘图</string>
     <string name="move_to_trash">移到回收站</string>
     <string name="duplicate">创建副本</string>
-    <string name="cd_more">绘图选项</string>
+    <string name="cd_drawing_options">%1$s 的选项</string>
     <string name="error_cannot_open_file">无法打开此文件</string>
     <string name="toast_could_not_import">无法导入此绘图</string>
+    <string name="toast_import_invalid">此文件不是有效的 .gmm 绘图</string>
     <string name="share_chooser_title">分享 %1$s</string>
 
     <string name="error_drawing_not_found">此绘图已不可用</string>
@@ -52,13 +56,16 @@
     <string name="sharing_failed">分享失败</string>
     <string name="cd_colors">打开颜色选择</string>
     <string name="cd_export_or_share">导出或分享</string>
-    <string name="cd_take_screenshot">截图</string>
+    <string name="cd_take_screenshot">保存无界面画布图片</string>
+    <string name="cd_exit_camera_mode">退出隐藏界面模式</string>
     <string name="menu_save_copy">保存副本 (.gmm)</string>
     <string name="menu_export_svg">导出 SVG</string>
     <string name="menu_export_png">导出 PNG</string>
     <string name="menu_share_gmm">分享 .gmm</string>
     <string name="menu_share_svg">分享 SVG</string>
     <string name="menu_share_png">分享 PNG</string>
+    <string name="menu_section_export">保存与导出</string>
+    <string name="menu_section_share">分享</string>
     <string name="cd_drawing_canvas">绘图画布</string>
     <string name="cd_undo">撤销</string>
     <string name="cd_redo">重做</string>
@@ -68,7 +75,8 @@
     <string name="tool_pick">取色</string>
     <string name="tool_erase">橡皮擦</string>
     <string name="stroke_thickness">线宽 %1$d</string>
-    <string name="thickness_chip_value">%1$d</string>
+    <string name="thickness_chip_value">线宽 %1$d</string>
+    <string name="cd_width_chip">线宽，当前 %1$d</string>
     <string name="thickness_pixels">当前显示：约 %1$.1f 像素</string>
     <string name="thickness_decrease_five">线宽减少 5</string>
     <string name="thickness_decrease_one">线宽减少 1</string>
@@ -89,7 +97,7 @@
     <string name="ink_join_miter">尖角</string>
     <string name="ink_join_round">圆角</string>
     <string name="ink_join_bevel">斜角</string>
-    <string name="ink_style_chip">线型</string>
+    <string name="ink_style_chip">端点/连接</string>
     <string name="ink_cap_section">端点</string>
     <string name="ink_join_section">连接</string>
     <string name="fill_mode_filled">实心</string>
@@ -106,7 +114,6 @@
     <string name="generator_offset_value">%1$d</string>
     <string name="generator_reset">重置</string>
     <string name="generator_done">完成</string>
-    <string name="selection_hint">已选中 · 拖动移动</string>
     <string name="selection_multi_hint">已选 %1$d 个对象 · 拖动移动</string>
     <string name="selection_point_hint">已选中 · 拖动移动 · 点选端点编辑</string>
     <string name="point_selected_hint">已选中端点 · 拖动移动</string>
@@ -195,12 +202,12 @@
     <string name="privacy_title">隐私政策</string>
     <string name="privacy_storage_title">绘图仅保存在本机</string>
     <string name="privacy_storage_body">Geolace 将绘图保存在应用私有存储中。导入、导出与分享仅访问你选择的文件。</string>
-    <string name="privacy_capture_title">相机模式截图</string>
-    <string name="privacy_capture_body">相机模式截图以 PNG 格式保存在本机 Pictures/Geolace 目录中，不会被上传。</string>
+    <string name="privacy_capture_title">画布截图</string>
+    <string name="privacy_capture_body">隐藏界面后拍摄的画布截图以 PNG 格式保存在本机 Pictures/Geolace 目录中，不会被上传。</string>
     <string name="privacy_network_title">无追踪、无网络访问</string>
     <string name="privacy_network_body">Geolace 不包含广告、统计分析、崩溃上报或任何网络功能，可完全离线使用。</string>
     <string name="privacy_permissions_title">权限</string>
-    <string name="privacy_permissions_body">仅在 Android 9 及更早版本中需要存储权限，用于将相机模式截图保存至系统相册；更新的系统采用分区存储，无需此权限。</string>
+    <string name="privacy_permissions_body">仅在 Android 9 及更早版本中需要存储权限，用于将无界面画布截图保存至系统相册；更新的系统采用分区存储，无需此权限。</string>
 
     <string name="tutorials_title">教程</string>
     <string name="tutorials_heading">在点阵上作画</string>
@@ -225,10 +232,10 @@
     <string name="tutorial_extend_line_body">在最后一个顶点之外添加新顶点可延长线段；在已有顶点内侧添加会缩短线段。</string>
     <string name="tutorial_tap_last_title">点击最后一点闭合</string>
     <string name="tutorial_tap_last_body">再次点击最新顶点即可闭合多边形；相交边会被拒绝。</string>
-    <string name="tutorial_capture_title">在相机模式下截图</string>
-    <string name="tutorial_capture_body">长按空白画布可隐藏界面，然后点击相机按钮。点击画布即可返回编辑。</string>
+    <string name="tutorial_capture_title">隐藏界面后截图</string>
+    <string name="tutorial_capture_body">长按空白画布进入隐藏界面模式，然后点击相机按钮；点击画布或关闭按钮即可返回编辑。</string>
     <string name="tutorial_depth_title">调整图形层级</string>
-    <string name="tutorial_depth_body">长按图形即可选中。打开“更多”可剪切并调整层级，复制、生成副本和删除仍在选择栏中。完成后点击空白处取消选择。</string>
+    <string name="tutorial_depth_body">长按图形即可选中。打开“更多”可剪切并调整层级，复制、生成副本和删除仍保留在选择操作区。完成后点击空白处取消选择。</string>
     <string name="video_unavailable">视频不可用</string>
     <string name="tutorial_play_desc">播放 %1$s 教程</string>
     <string name="tutorial_pause_desc">暂停 %1$s 教程</string>
@@ -238,6 +245,7 @@
     <string name="cd_sample_canvas">示例画布</string>
     <string name="sample_hint_title">只读示例</string>
     <string name="sample_hint_body">双指缩放 · 拖动平移</string>
+    <string name="sample_load_failed">无法加载示例绘图。</string>
 
     <string name="trash_title">回收站</string>
     <string name="empty_trash">清空回收站</string>
@@ -246,8 +254,11 @@
     <string name="trash_count_one">回收站中有 1 项</string>
     <string name="trash_count_many">回收站中有 %1$d 项</string>
     <string name="file_restored">已恢复</string>
-    <string name="file_deleted">已删除</string>
-    <string name="cant_open_from_trash">无法从回收站打开此绘图</string>
+    <string name="file_deleted_permanently">已永久删除</string>
+    <string name="trash_emptied">回收站已清空</string>
+    <string name="trash_back_home">返回绘图</string>
+    <string name="cd_trash_options">回收站选项</string>
+    <string name="deleted_at">删除于 %1$s</string>
     <string name="delete_drawing_title">删除绘图？</string>
     <string name="delete_drawing_body">要删除“%1$s”吗？此操作无法撤销。</string>
     <string name="empty_trash_title">清空回收站？</string>
@@ -273,10 +284,10 @@
     <string name="settings_one_handed_off">居中</string>
     <string name="settings_one_handed_left">偏左</string>
     <string name="settings_one_handed_right">偏右</string>
-    <string name="settings_one_handed_desc">将编辑工具栏移到左侧或右侧，方便拇指操作。</string>
-    <string name="settings_toolbar">编辑工具栏</string>
-    <string name="settings_toolbar_show">显示在画布下方</string>
+    <string name="settings_one_handed_desc">将编辑器控件对齐到左侧、居中或右侧，方便拇指操作。</string>
+    <string name="settings_toolbar_show">在画布底部显示工具栏</string>
     <string name="settings_toolbar_desc">隐藏后，画布底部会保留一个小按钮随时恢复；点阵与顶部栏不受影响。</string>
+    <string name="settings_editor">编辑器</string>
     <string name="cd_hide_toolbar">隐藏工具栏</string>
     <string name="cd_show_toolbar">显示工具栏</string>
     <string name="settings_about">关于 Geolace</string>

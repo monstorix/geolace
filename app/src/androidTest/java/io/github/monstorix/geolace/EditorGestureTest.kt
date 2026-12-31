@@ -68,13 +68,15 @@ class EditorGestureTest {
 
     private fun openNewDrawing(): String {
         val welcome = s(R.string.welcome_start)
+        val before = freshList().map { it.id }.toSet()
         if (rule.onAllNodesWithText(welcome).fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText(welcome).performScrollTo().performClick()
+            waitForDescription(s(R.string.cd_colors))
+        } else {
+            waitForDescription(s(R.string.cd_import))
+            rule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+            waitForDescription(s(R.string.cd_colors))
         }
-        waitForDescription(s(R.string.cd_import))
-        val before = freshList().map { it.id }.toSet()
-        rule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
-        waitForDescription(s(R.string.cd_colors))
         var id: String? = null
         rule.waitUntil(10_000) {
             val fresh = freshList().firstOrNull { it.id !in before }
@@ -335,7 +337,7 @@ class EditorGestureTest {
         openNewDrawing()
         rule.onNodeWithContentDescription(s(R.string.tool_ink)).performClick()
         waitForText(s(R.string.thickness_chip_value, 15))
-        rule.onNodeWithText(s(R.string.thickness_chip_value, 15)).performClick()
+        rule.onNodeWithContentDescription(s(R.string.cd_width_chip, 15)).performClick()
         waitForText(s(R.string.stroke_thickness, 15))
 
         rule.onNodeWithContentDescription(s(R.string.thickness_increase_five)).performClick()
@@ -344,9 +346,10 @@ class EditorGestureTest {
         waitForText(s(R.string.stroke_thickness, 21))
         rule.onNodeWithContentDescription(s(R.string.thickness_decrease_one)).performClick()
         waitForText(s(R.string.stroke_thickness, 20))
-        rule.onNodeWithText(s(R.string.thickness_chip_value, 20)).performClick()
+        rule.onNodeWithContentDescription(s(R.string.cd_width_chip, 20)).performClick()
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithText(s(R.string.stroke_thickness, 20)).fetchSemanticsNodes().isEmpty()
+            rule.onAllNodesWithContentDescription(s(R.string.thickness_increase_five))
+                .fetchSemanticsNodes().isEmpty()
         }
         rule.waitForIdle()
     }

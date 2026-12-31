@@ -14,7 +14,7 @@ PNG.
   same grid; line width stored in drawing units and scales with zoom, with
   ±1/±5 steps, an expanding logarithmic slider and a live pixel readout;
   cap, join, Generator transforms and a shared Filled/Outline switch with the
-  geometry tools. Width, line style and Generator settings expand inside the
+  geometry tools. Width, cap/join style and Generator settings expand inside the
   bottom tool panel instead of opening dialogs, so the drawing stays visible
   while adjusting them. Closed strokes can be filled or left as outlines; open
   strokes stay unfilled.

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,9 +24,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,10 +64,19 @@ import kotlin.math.min
 @Composable
 fun SampleScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val drawing by produceState<DrawingFile?>(null, context) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { SampleDrawing.load(context) }.getOrNull()
+    var loadKey by remember { mutableStateOf(0) }
+    var drawing by remember { mutableStateOf<DrawingFile?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(loadKey) {
+        loading = true
+        failed = false
+        val result = withContext(Dispatchers.IO) {
+            runCatching { SampleDrawing.load(context) }
         }
+        drawing = result.getOrNull()
+        failed = drawing == null
+        loading = false
     }
     Scaffold(
         topBar = {
@@ -94,15 +104,30 @@ fun SampleScreen(onBack: () -> Unit) {
         }
     ) { padding ->
         val file = drawing
-        if (file == null) {
-            Box(
-                modifier = Modifier.padding(padding).fillMaxSize().background(Color(0xFF607D8B)),
+        when {
+            loading -> Box(
+                modifier = Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.background),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = Color.White)
+                CircularProgressIndicator()
             }
-        } else {
-            SampleCanvas(file, Modifier.padding(padding).fillMaxSize())
+            failed || file == null -> Column(
+                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+            ) {
+                Text(
+                    stringResource(R.string.sample_load_failed),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.size(16.dp))
+                Button(onClick = { loadKey++ }) {
+                    Text(stringResource(R.string.action_retry))
+                }
+            }
+            else -> SampleCanvas(file, Modifier.padding(padding).fillMaxSize())
         }
     }
 }

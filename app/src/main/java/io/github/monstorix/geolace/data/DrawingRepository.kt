@@ -22,7 +22,8 @@ data class DrawingMeta(
     val title: String,
     val createdAt: Long,
     val editedAt: Long,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val archivedAt: Long = 0L
 )
 
 class DrawingRepository(val context: Context) {
@@ -54,7 +55,8 @@ class DrawingRepository(val context: Context) {
                             title = o.get("title")?.asString ?: context.getString(R.string.untitled),
                             createdAt = o.get("createdAt")?.asLong ?: System.currentTimeMillis(),
                             editedAt = o.get("editedAt")?.asLong ?: System.currentTimeMillis(),
-                            archived = o.get("archived")?.asBoolean ?: false
+                            archived = o.get("archived")?.asBoolean ?: false,
+                            archivedAt = o.get("archivedAt")?.asLong ?: 0L
                         )
                     )
                 }
@@ -82,6 +84,7 @@ class DrawingRepository(val context: Context) {
                 addProperty("createdAt", m.createdAt)
                 addProperty("editedAt", m.editedAt)
                 addProperty("archived", m.archived)
+                addProperty("archivedAt", m.archivedAt)
             })
         }
         val tmp = File(context.filesDir, "index.json.tmp")
@@ -97,7 +100,9 @@ class DrawingRepository(val context: Context) {
     }
 
     fun trash(): List<DrawingMeta> = synchronized(lock) {
-        ArrayList(loadIndexLocked()).filter { it.archived }.sortedByDescending { it.editedAt }
+        ArrayList(loadIndexLocked()).filter { it.archived }.sortedByDescending {
+            if (it.archivedAt > 0L) it.archivedAt else it.editedAt
+        }
     }
 
     fun load(id: String): DrawingFile? = synchronized(lock) {
@@ -188,7 +193,7 @@ class DrawingRepository(val context: Context) {
         val list = loadIndexLocked()
         val idx = list.indexOfFirst { it.id == id }
         if (idx >= 0) {
-            list[idx] = list[idx].copy(archived = true)
+            list[idx] = list[idx].copy(archived = true, archivedAt = System.currentTimeMillis())
             writeIndexLocked()
         }
     }
@@ -197,7 +202,7 @@ class DrawingRepository(val context: Context) {
         val list = loadIndexLocked()
         val idx = list.indexOfFirst { it.id == id }
         if (idx >= 0) {
-            list[idx] = list[idx].copy(archived = false)
+            list[idx] = list[idx].copy(archived = false, archivedAt = 0L)
             writeIndexLocked()
         }
     }

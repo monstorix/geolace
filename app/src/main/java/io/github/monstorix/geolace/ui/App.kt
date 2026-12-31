@@ -8,12 +8,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.monstorix.geolace.R
 import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
+import io.github.monstorix.geolace.io.GmmFormatException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface Screen {
@@ -38,6 +41,7 @@ fun GeolaceApp(
     onIncomingConsumed: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var screen by remember {
         mutableStateOf<Screen>(if (settings.welcomeCompleted) Screen.Home else Screen.Welcome)
     }
@@ -57,7 +61,7 @@ fun GeolaceApp(
 
     LaunchedEffect(incomingUri) {
         val uri = incomingUri ?: return@LaunchedEffect
-        val imported = withContext(Dispatchers.IO) {
+        val result = withContext(Dispatchers.IO) {
             runCatching {
                 val name = uri.lastPathSegment
                     ?.substringAfterLast('/')
@@ -67,13 +71,19 @@ fun GeolaceApp(
                     ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                     ?: error(context.getString(R.string.error_cannot_open_file))
                 repository.importText(text, name)
-            }.getOrNull()
+            }
         }
+        val imported = result.getOrNull()
         if (imported != null) {
             homeRefresh++
             screen = Screen.Editor(imported.id)
         } else {
-            Toast.makeText(context, context.getString(R.string.toast_could_not_import), Toast.LENGTH_LONG).show()
+            val message = if (result.exceptionOrNull() is GmmFormatException) {
+                R.string.toast_import_invalid
+            } else {
+                R.string.toast_could_not_import
+            }
+            Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
         }
         onIncomingConsumed()
     }
@@ -126,7 +136,12 @@ fun GeolaceApp(
                 if (!settings.welcomeCompleted) {
                     onSettingsChange(settings.copy(welcomeCompleted = true))
                 }
-                screen = Screen.Home
+                scope.launch {
+                    val meta = withContext(Dispatchers.IO) {
+                        repository.create(context.getString(R.string.untitled))
+                    }
+                    screen = Screen.Editor(meta.id)
+                }
             }
         )
         Screen.Licenses -> LicensesScreen(onBack = { screen = Screen.About })

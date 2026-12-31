@@ -76,7 +76,8 @@ fun SettingsScreen(
                         SegmentedButton(
                             selected = settings.themeMode == mode,
                             onClick = { onChange(settings.copy(themeMode = mode)) },
-                            shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size)
+                            shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                            colors = geolaceSegmentColors()
                         ) {
                             Text(stringResource(themeLabel(mode)), maxLines = 1)
                         }
@@ -88,7 +89,8 @@ fun SettingsScreen(
                         SegmentedButton(
                             selected = settings.appearanceMode == mode,
                             onClick = { onChange(settings.copy(appearanceMode = mode)) },
-                            shape = SegmentedButtonDefaults.itemShape(index, AppearanceMode.entries.size)
+                            shape = SegmentedButtonDefaults.itemShape(index, AppearanceMode.entries.size),
+                            colors = geolaceSegmentColors()
                         ) {
                             Text(stringResource(appearanceLabel(mode)), maxLines = 1)
                         }
@@ -117,19 +119,22 @@ fun SettingsScreen(
                     onValueChange = {
                         onChange(settings.copy(defaultInkThickness = it.roundToInt().toFloat()))
                     },
-                    valueRange = 1f..100f
+                    valueRange = 1f..100f,
+                    colors = geolaceSliderColors()
                 )
                 Text(stringResource(R.string.settings_default_closed), style = MaterialTheme.typography.labelLarge)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = settings.defaultClosedFilled,
                         onClick = { onChange(settings.copy(defaultClosedFilled = true)) },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        colors = geolaceSegmentColors()
                     ) { Text(stringResource(R.string.fill_mode_filled)) }
                     SegmentedButton(
                         selected = !settings.defaultClosedFilled,
                         onClick = { onChange(settings.copy(defaultClosedFilled = false)) },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        colors = geolaceSegmentColors()
                     ) { Text(stringResource(R.string.fill_mode_outline)) }
                 }
                 Text(
@@ -140,13 +145,15 @@ fun SettingsScreen(
             }
 
             SettingsCard {
-                Text(stringResource(R.string.settings_one_handed), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_editor), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_one_handed), style = MaterialTheme.typography.labelLarge)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     OneHandedMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
                             selected = settings.oneHandedMode == mode,
                             onClick = { onChange(settings.copy(oneHandedMode = mode)) },
-                            shape = SegmentedButtonDefaults.itemShape(index, OneHandedMode.entries.size)
+                            shape = SegmentedButtonDefaults.itemShape(index, OneHandedMode.entries.size),
+                            colors = geolaceSegmentColors()
                         ) {
                             Text(stringResource(oneHandedLabel(mode)), maxLines = 1)
                         }
@@ -157,10 +164,6 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-
-            SettingsCard {
-                Text(stringResource(R.string.settings_toolbar), style = MaterialTheme.typography.titleMedium)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(

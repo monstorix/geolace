@@ -17,12 +17,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,9 +60,6 @@ import io.github.monstorix.geolace.data.DrawingRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +74,7 @@ fun TrashScreen(
     var items by remember { mutableStateOf<List<DrawingMeta>?>(null) }
     var deleteTarget by remember { mutableStateOf<DrawingMeta?>(null) }
     var emptyConfirm by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
 
     fun reload() {
         scope.launch {
@@ -107,7 +107,7 @@ fun TrashScreen(
             withContext(Dispatchers.IO) { repository.delete(meta.id) }
             reload()
             onChanged()
-            snackbarHostState.showSnackbar(context.getString(R.string.file_deleted))
+            snackbarHostState.showSnackbar(context.getString(R.string.file_deleted_permanently))
         }
     }
 
@@ -127,11 +127,33 @@ fun TrashScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { emptyConfirm = true },
-                        enabled = !items.isNullOrEmpty()
-                    ) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.empty_trash))
+                    if (!items.isNullOrEmpty()) {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_more),
+                                    contentDescription = stringResource(R.string.cd_trash_options)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false }
+                            ) {
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.ic_delete),
+                                            contentDescription = null
+                                        )
+                                    },
+                                    text = { Text(stringResource(R.string.empty_trash)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        emptyConfirm = true
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             )
@@ -163,16 +185,6 @@ fun TrashScreen(
                         TrashCard(
                             meta = meta,
                             repository = repository,
-                            onOpen = {
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = context.getString(R.string.cant_open_from_trash),
-                                        actionLabel = context.getString(R.string.action_restore),
-                                        duration = SnackbarDuration.Short
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) restore(meta)
-                                }
-                            },
                             onRestore = { restore(meta) },
                             onDelete = { deleteTarget = meta }
                         )
@@ -213,7 +225,7 @@ fun TrashScreen(
                         withContext(Dispatchers.IO) { repository.emptyTrash() }
                         reload()
                         onChanged()
-                        snackbarHostState.showSnackbar(context.getString(R.string.file_deleted))
+                        snackbarHostState.showSnackbar(context.getString(R.string.trash_emptied))
                     }
                 }) { Text(stringResource(R.string.empty_trash)) }
             },
@@ -231,8 +243,8 @@ private fun EmptyTrash(modifier: Modifier = Modifier, onBack: () -> Unit) {
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(96.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -250,6 +262,15 @@ private fun EmptyTrash(modifier: Modifier = Modifier, onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+        FilledTonalButton(
+            onClick = onBack,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        ) {
+            Text(stringResource(R.string.trash_back_home))
+        }
     }
 }
 
@@ -257,13 +278,12 @@ private fun EmptyTrash(modifier: Modifier = Modifier, onBack: () -> Unit) {
 private fun TrashCard(
     meta: DrawingMeta,
     repository: DrawingRepository,
-    onOpen: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     ElevatedCard(
-        onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.elevatedCardColors(
@@ -277,7 +297,7 @@ private fun TrashCard(
             DrawingThumbnail(
                 repository = repository,
                 id = meta.id,
-                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(20.dp))
+                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(18.dp))
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -289,21 +309,32 @@ private fun TrashCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(R.string.edited_at, formatTrashDate(meta.editedAt)),
+                    stringResource(
+                        R.string.deleted_at,
+                        formatRelativeDate(
+                            context,
+                            if (meta.archivedAt > 0L) meta.archivedAt else meta.editedAt
+                        )
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            IconButton(onClick = onRestore) {
+                Icon(
+                    painterResource(R.drawable.ic_undo),
+                    contentDescription = stringResource(R.string.action_restore),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.cd_more))
+                    Icon(
+                        painterResource(R.drawable.ic_more),
+                        contentDescription = stringResource(R.string.cd_drawing_options, meta.title)
+                    )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_undo), contentDescription = null) },
-                        text = { Text(stringResource(R.string.action_restore)) },
-                        onClick = { menuOpen = false; onRestore() }
-                    )
                     DropdownMenuItem(
                         leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
                         text = { Text(stringResource(R.string.action_delete)) },
@@ -314,6 +345,3 @@ private fun TrashCard(
         }
     }
 }
-
-private fun formatTrashDate(timestamp: Long): String =
-    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))

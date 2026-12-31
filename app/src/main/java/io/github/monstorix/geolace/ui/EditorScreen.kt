@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
@@ -65,12 +66,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -81,7 +84,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -165,9 +167,15 @@ fun EditorScreen(
     onBack: () -> Unit
 ) {
     val controller = remember(id) { EditorController(repository, id, settings) }
-    BackHandler {
-        if (controller.cameraMode) controller.exitCameraMode() else onBack()
+    fun leaveEditor() {
+        if (controller.cameraMode) {
+            controller.exitCameraMode()
+        } else {
+            controller.discardPristine()
+            onBack()
+        }
     }
+    BackHandler { leaveEditor() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, controller) {
@@ -200,7 +208,7 @@ fun EditorScreen(
     } else {
         EditorContent(
             controller = controller,
-            onBack = onBack,
+            onBack = { leaveEditor() },
             oneHandedMode = settings.oneHandedMode,
             showToolbar = settings.showToolbar,
             onShowToolbarChange = { onSettingsChange(settings.copy(showToolbar = it)) }
@@ -320,42 +328,59 @@ private fun EditorContent(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
-                    }
-                },
-                title = {
-                    Text(
-                        controller.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable {
-                            titleDraft = controller.title
-                            showTitleDialog = true
+            if (!controller.cameraMode) {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { if (showPalette) showPalette = false else onBack() }) {
+                            Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                         }
-                    )
-                },
-                actions = {
-                    if (!controller.cameraMode) {
-                        IconButton(onClick = { controller.undo() }, enabled = controller.canUndo) {
+                    },
+                    title = {
+                        Text(
+                            controller.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable(enabled = !showPalette) {
+                                titleDraft = controller.title
+                                showTitleDialog = true
+                            }
+                        )
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { controller.undo() },
+                            enabled = controller.canUndo && !showPalette
+                        ) {
                             Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(R.string.cd_undo))
                         }
-                        IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
+                        IconButton(
+                            onClick = { controller.redo() },
+                            enabled = controller.canRedo && !showPalette
+                        ) {
                             Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(R.string.cd_redo))
                         }
-                        IconButton(onClick = { showPalette = !showPalette }) {
+                        IconButton(
+                            onClick = {
+                                menuOpen = false
+                                showPalette = !showPalette
+                            }
+                        ) {
                             Icon(
                                 painterResource(R.drawable.ic_palette),
                                 contentDescription = stringResource(R.string.cd_colors)
                             )
                         }
                         Box {
-                            IconButton(onClick = { menuOpen = true }) {
+                            IconButton(
+                                onClick = {
+                                    showPalette = false
+                                    menuOpen = true
+                                }
+                            ) {
                                 Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.cd_export_or_share))
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                ExportMenuHeader(stringResource(R.string.menu_section_export))
                                 DropdownMenuItem(
                                     leadingIcon = { Icon(painterResource(R.drawable.ic_save), contentDescription = null) },
                                     text = { Text(stringResource(R.string.menu_save_copy)) },
@@ -380,6 +405,8 @@ private fun EditorContent(
                                         pngLauncher.launch(safeTitle(context, controller.title, "png"))
                                     }
                                 )
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                                ExportMenuHeader(stringResource(R.string.menu_section_share))
                                 DropdownMenuItem(
                                     leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
                                     text = { Text(stringResource(R.string.menu_share_gmm)) },
@@ -398,8 +425,8 @@ private fun EditorContent(
                             }
                         }
                     }
-                }
-            )
+                )
+            }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
@@ -469,6 +496,10 @@ private fun EditorContent(
                     if (!showToolbar) {
                         FilledTonalIconButton(
                             onClick = { onShowToolbarChange(true) },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
                             modifier = Modifier
                                 .align(floatingAlignment)
                                 .navigationBarsPadding()
@@ -536,6 +567,30 @@ private fun EditorContent(
                     }
                 }
             }
+            AnimatedVisibility(
+                visible = controller.cameraMode,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(12.dp),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                FilledTonalIconButton(
+                    onClick = { controller.exitCameraMode() },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_clear),
+                        contentDescription = stringResource(R.string.cd_exit_camera_mode),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
     }
 
@@ -561,6 +616,16 @@ private fun EditorContent(
             }
         )
     }
+}
+
+@Composable
+private fun ExportMenuHeader(text: String) {
+    Text(
+        text,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary
+    )
 }
 
 @Composable
@@ -1168,33 +1233,45 @@ private fun ToolRail(
         Triple(Tool.ERASE, R.drawable.ic_eraser, R.string.tool_erase)
     )
     val mirrorForRightHand = horizontalAlignment == Alignment.End
-    Row(
+    val groupAlignment = when (horizontalAlignment) {
+        Alignment.Start -> Alignment.CenterStart
+        Alignment.End -> Alignment.CenterEnd
+        else -> Alignment.Center
+    }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        contentAlignment = groupAlignment
     ) {
-        if (mirrorForRightHand) {
-            HideToolbarButton(onHideToolbar)
-        }
         Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .widthIn(max = 360.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tools.forEach { (tool, iconRes, labelRes) ->
-                ToolButton(
-                    iconRes = iconRes,
-                    label = stringResource(labelRes),
-                    selected = controller.tool == tool,
-                    onClick = { onChooseTool(tool) },
-                    modifier = Modifier.weight(1f)
-                )
+            if (mirrorForRightHand) {
+                HideToolbarButton(onHideToolbar)
             }
-        }
-        if (!mirrorForRightHand) {
-            HideToolbarButton(onHideToolbar)
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tools.forEach { (tool, iconRes, labelRes) ->
+                    ToolButton(
+                        iconRes = iconRes,
+                        label = stringResource(labelRes),
+                        selected = controller.tool == tool,
+                        onClick = { onChooseTool(tool) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            if (!mirrorForRightHand) {
+                HideToolbarButton(onHideToolbar)
+            }
         }
     }
 }
@@ -1293,6 +1370,10 @@ private fun ToolOptions(
                     ),
                     iconRes = R.drawable.ic_stroke,
                     selected = activePanel == InlinePanel.Thickness,
+                    contentDescription = stringResource(
+                        R.string.cd_width_chip,
+                        controller.activeInkStyle().thickness.roundToInt()
+                    ),
                     onClick = {
                         onPanelChange(
                             if (activePanel == InlinePanel.Thickness) null else InlinePanel.Thickness
@@ -1326,7 +1407,6 @@ private fun ToolOptions(
                 )
                 PanelChip(
                     label = stringResource(R.string.ink_style_chip),
-                    iconRes = R.drawable.ic_join,
                     selected = activePanel == InlinePanel.Style,
                     onClick = {
                         onPanelChange(
@@ -1441,16 +1521,16 @@ private fun ContextActionShelf(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (hasPending) {
-                    ActionIconButton(
+                    ActionLabelButton(
                         iconRes = R.drawable.ic_check,
-                        description = stringResource(R.string.action_finish),
+                        label = stringResource(R.string.action_finish),
                         enabled = controller.canFinishPending(),
                         emphasized = true,
                         onClick = { controller.finishPending() }
                     )
-                    ActionIconButton(
+                    ActionLabelButton(
                         iconRes = R.drawable.ic_clear,
-                        description = stringResource(R.string.action_clear_points),
+                        label = stringResource(R.string.action_clear_points),
                         onClick = { controller.cancelPending() }
                     )
                 }
@@ -1899,15 +1979,6 @@ private fun CompactTextAction(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun dockSliderColors() = SliderDefaults.colors(
-    thumbColor = MaterialTheme.colorScheme.primary,
-    activeTrackColor = MaterialTheme.colorScheme.primary,
-    activeTickColor = Color.Transparent,
-    inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-    inactiveTickColor = Color.Transparent
-)
-
-@Composable
 private fun GeneratorSliderRow(
     label: String,
     value: Float,
@@ -1933,7 +2004,7 @@ private fun GeneratorSliderRow(
             value = value,
             onValueChange = onChange,
             valueRange = valueRange,
-            colors = dockSliderColors(),
+            colors = geolaceSliderColors(),
             modifier = Modifier.weight(1f)
         )
         Text(
@@ -2013,7 +2084,7 @@ private fun ThicknessControls(
                     )
                 },
                 valueRange = 0f..1f,
-                colors = dockSliderColors(),
+                colors = geolaceSliderColors(),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -2044,6 +2115,56 @@ private fun ThicknessStepButton(
             maxLines = 1
         )
     }
+}
+
+@Composable
+private fun ActionLabelButton(
+    iconRes: Int,
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    emphasized: Boolean = false
+) {
+    val modifier = Modifier
+        .height(44.dp)
+        .semantics { contentDescription = label }
+    val contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+    if (emphasized) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = contentPadding
+        ) {
+            ActionLabelContent(iconRes, label)
+        }
+    } else {
+        FilledTonalButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ),
+            contentPadding = contentPadding
+        ) {
+            ActionLabelContent(iconRes, label)
+        }
+    }
+}
+
+@Composable
+private fun ActionLabelContent(iconRes: Int, label: String) {
+    Icon(
+        painterResource(iconRes),
+        contentDescription = null,
+        modifier = Modifier.size(18.dp)
+    )
+    Spacer(Modifier.width(6.dp))
+    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
 }
 
 @Composable
@@ -2167,7 +2288,7 @@ private fun PaletteSheet(
             )
             if (onClose != null) {
                 Spacer(Modifier.width(6.dp))
-                IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                     Icon(
                         painterResource(R.drawable.ic_clear),
                         contentDescription = stringResource(R.string.action_close),
@@ -2198,7 +2319,7 @@ private fun PaletteSheet(
                     ColorSwatch(
                         color = color,
                         selected = controller.color == color,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(44.dp)
                     ) { controller.chooseColor(color) }
                 }
             }
@@ -2352,6 +2473,7 @@ private fun PaletteSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .semantics { contentDescription = customToggleDesc }
                 .clickable {
@@ -2442,7 +2564,7 @@ private fun PaletteSheet(
                         ColorSwatch(
                             color = color,
                             selected = controller.color == color,
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(44.dp)
                         ) {
                             controller.chooseColor(color, applyToSelection = false)
                             hsv = FloatArray(3).also {
@@ -2483,6 +2605,7 @@ private fun ColorSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
+            colors = geolaceSliderColors(),
             modifier = Modifier.weight(1f)
         )
         Text(

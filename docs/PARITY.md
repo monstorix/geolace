@@ -97,11 +97,11 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **81 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **82 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (7),
   `EditorControllerTest` (12), `PalettesTest` (5), `CanvasContrastTest` (2),
-  `AppSettingsTest` (1), `MainActivitySmokeTest` (7).
+  `AppSettingsTest` (1), `MainActivitySmokeTest` (8).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
   geometry and containment, unified stroke path rules/mirroring/bounds/hit testing,
@@ -109,7 +109,8 @@ implemented.
   validity, repository persistence/trash/export, palette uniqueness/filtering/
   schemes, multi-select/clipboard/vertex editing, settings persistence, and
   Compose smoke flows including welcome, home empty state, sample, palette and
-  side color panel, Settings/About/licence/privacy, Trash and long-press camera mode.
+  side color panel, Settings/About/licence/privacy, Trash, long-press capture
+  mode and pristine untitled-discard behavior.
 - `./gradlew :app:connectedDebugAndroidTest` compiles **15 device gesture
   tests** (polygon close, drag-created semicircle, pinch zoom persistence,
   long-press reorder, geometry generator companion, width ±1/±5 inline panel,
@@ -118,7 +119,7 @@ implemented.
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
   recolor, vertex drag/delete, selected-object rotation/flip, stable tool-row
   anchors across tool switches, and the maximum-zoom grid notice). All fifteen tests passed together on a connected
-  1440×3200 Android 17 device after the bottom-panel/side-panel update. Keep
+  1440×3200 Android 17 device after the bottom-panel/side-panel and P0 dock/capture updates. Keep
   the screen awake during the run; a screen timeout stops the activity and
   breaks the Compose test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show

@@ -11,6 +11,7 @@
     <string name="action_restore">Restore</string>
     <string name="action_undo">Undo</string>
     <string name="action_close">Close</string>
+    <string name="action_retry">Retry</string>
     <string name="action_more">More</string>
     <string name="action_rotate_left">Rotate left</string>
     <string name="action_rotate_right">Rotate right</string>
@@ -20,13 +21,15 @@
     <string name="title_copy">%1$s copy</string>
     <string name="title_imported">Imported drawing</string>
     <string name="edited_at">Edited %1$s</string>
+    <string name="just_now">just now</string>
+    <string name="today_at">today, %1$s</string>
+    <string name="yesterday_at">yesterday, %1$s</string>
 
     <!-- Home -->
     <string name="cd_trash">Open trash</string>
     <string name="cd_import">Import a drawing</string>
     <string name="cd_tutorials">Open tutorials</string>
     <string name="cd_sample_drawing">Open the sample drawing</string>
-    <string name="cd_about">About Geolace</string>
     <string name="cd_settings">Settings</string>
     <string name="new_drawing">New drawing</string>
     <string name="your_drawings">Your drawings</string>
@@ -37,9 +40,10 @@
     <string name="rename_drawing">Rename drawing</string>
     <string name="move_to_trash">Move to trash</string>
     <string name="duplicate">Duplicate</string>
-    <string name="cd_more">Drawing options</string>
+    <string name="cd_drawing_options">Options for %1$s</string>
     <string name="error_cannot_open_file">Unable to open this file</string>
     <string name="toast_could_not_import">Unable to import this drawing</string>
+    <string name="toast_import_invalid">This file is not a valid .gmm drawing</string>
     <string name="share_chooser_title">Share %1$s</string>
 
     <!-- Editor -->
@@ -56,13 +60,16 @@
     <string name="sharing_failed">Sharing failed</string>
     <string name="cd_colors">Open colors</string>
     <string name="cd_export_or_share">Export or share</string>
-    <string name="cd_take_screenshot">Take a screenshot</string>
+    <string name="cd_take_screenshot">Save clean canvas image</string>
+    <string name="cd_exit_camera_mode">Exit capture mode</string>
     <string name="menu_save_copy">Save a copy (.gmm)</string>
     <string name="menu_export_svg">Export SVG</string>
     <string name="menu_export_png">Export PNG</string>
     <string name="menu_share_gmm">Share .gmm</string>
     <string name="menu_share_svg">Share SVG</string>
     <string name="menu_share_png">Share PNG</string>
+    <string name="menu_section_export">Save &amp; export</string>
+    <string name="menu_section_share">Share</string>
     <string name="cd_drawing_canvas">Drawing canvas</string>
     <string name="cd_undo">Undo</string>
     <string name="cd_redo">Redo</string>
@@ -72,7 +79,8 @@
     <string name="tool_pick">Pick</string>
     <string name="tool_erase">Erase</string>
     <string name="stroke_thickness">Width %1$d</string>
-    <string name="thickness_chip_value">%1$d</string>
+    <string name="thickness_chip_value">Width %1$d</string>
+    <string name="cd_width_chip">Width, current %1$d</string>
     <string name="thickness_pixels">On screen: about %1$.1f px</string>
     <string name="thickness_decrease_five">Decrease width by 5</string>
     <string name="thickness_decrease_one">Decrease width by 1</string>
@@ -93,7 +101,7 @@
     <string name="ink_join_miter">Miter</string>
     <string name="ink_join_round">Round</string>
     <string name="ink_join_bevel">Bevel</string>
-    <string name="ink_style_chip">Style</string>
+    <string name="ink_style_chip">Cap/Join</string>
     <string name="ink_cap_section">Cap</string>
     <string name="ink_join_section">Join</string>
     <string name="fill_mode_filled">Filled</string>
@@ -110,7 +118,6 @@
     <string name="generator_offset_value">%1$d</string>
     <string name="generator_reset">Reset</string>
     <string name="generator_done">Done</string>
-    <string name="selection_hint">Selected · drag to move</string>
     <string name="selection_multi_hint">%1$d selected · drag to move</string>
     <string name="selection_point_hint">Selected · drag to move · tap a point to edit</string>
     <string name="point_selected_hint">Point selected · drag to move</string>
@@ -201,12 +208,12 @@
     <string name="privacy_title">Privacy Policy</string>
     <string name="privacy_storage_title">Drawings are stored on this device</string>
     <string name="privacy_storage_body">Geolace stores drawings in its private app storage. Import, export and sharing only access the files you select.</string>
-    <string name="privacy_capture_title">Camera-mode captures</string>
-    <string name="privacy_capture_body">Camera-mode captures are saved as PNG files in Pictures/Geolace on this device. They are not uploaded.</string>
+    <string name="privacy_capture_title">Canvas captures</string>
+    <string name="privacy_capture_body">Captures taken with the UI hidden are saved as PNG files in Pictures/Geolace on this device. They are not uploaded.</string>
     <string name="privacy_network_title">No tracking or network access</string>
     <string name="privacy_network_body">Geolace contains no ads, analytics, crash reporting or network features, and works entirely offline.</string>
     <string name="privacy_permissions_title">Permissions</string>
-    <string name="privacy_permissions_body">Storage permission is required only on Android 9 and earlier, so camera-mode captures can be saved to the gallery. Newer versions use scoped storage and do not need this permission.</string>
+    <string name="privacy_permissions_body">Storage permission is required only on Android 9 and earlier, so hidden-UI captures can be saved to the gallery. Newer versions use scoped storage and do not need this permission.</string>
 
     <!-- Tutorials -->
     <string name="tutorials_title">Tutorials</string>
@@ -219,7 +226,7 @@
     <string name="tutorial_zoom_title">Zoom with a pinch</string>
     <string name="tutorial_zoom_body">Pinch to zoom. The dot grid subdivides as you zoom in, down to the finest level at maximum zoom.</string>
     <string name="tutorial_ink_title">Draw a lattice stroke</string>
-    <string name="tutorial_ink_body">Choose a stroke type—line, arc or curve—then tap lattice points. Tap the first point again to close the stroke; use Filled or Outline to decide whether a closed stroke is filled or an outline. Select Finish to keep it open.</string>
+    <string name="tutorial_ink_body">Choose a stroke type: line, arc or curve. Then tap lattice points. Tap the first point again to close the stroke; use Filled or Outline to decide whether a closed stroke is filled or an outline. Select Finish to keep it open.</string>
     <string name="tutorial_mirror_title">Mirror and transform while drawing</string>
     <string name="tutorial_mirror_body">In Draw or Ink, open Generator to add a mirrored, rotated, scaled or offset companion copy. The original shape stays in place.</string>
     <string name="tutorial_thickness_title">Set an exact stroke width</string>
@@ -232,10 +239,10 @@
     <string name="tutorial_extend_line_body">Add a point beyond the last one to extend the segment, or inside it to shorten the segment.</string>
     <string name="tutorial_tap_last_title">Tap the last point to close</string>
     <string name="tutorial_tap_last_body">Tap the most recent point again to close the polygon. Crossing edges are not allowed.</string>
-    <string name="tutorial_capture_title">Capture from camera mode</string>
-    <string name="tutorial_capture_body">Long-press empty canvas to hide the interface, then tap the camera button. Tap the canvas to return to editing.</string>
+    <string name="tutorial_capture_title">Capture with the UI hidden</string>
+    <string name="tutorial_capture_body">Long-press empty canvas to enter capture mode, then tap the camera button. Tap the canvas or the close button to return to editing.</string>
     <string name="tutorial_depth_title">Change shape depth</string>
-    <string name="tutorial_depth_body">Long-press a shape to select it. Open More for Cut and depth order, while Copy, Duplicate and Delete stay in the selection row. Tap empty canvas to deselect.</string>
+    <string name="tutorial_depth_body">Long-press a shape to select it. Open More for Cut and depth order, while Copy, Duplicate and Delete stay in the selection actions. Tap empty canvas to deselect.</string>
     <string name="video_unavailable">Video unavailable</string>
     <string name="tutorial_play_desc">Play %1$s tutorial</string>
     <string name="tutorial_pause_desc">Pause %1$s tutorial</string>
@@ -246,6 +253,7 @@
     <string name="cd_sample_canvas">Sample canvas</string>
     <string name="sample_hint_title">Read-only sample</string>
     <string name="sample_hint_body">Pinch to zoom · Drag to pan</string>
+    <string name="sample_load_failed">Unable to load the sample drawing.</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
@@ -255,8 +263,11 @@
     <string name="trash_count_one">1 item in trash</string>
     <string name="trash_count_many">%1$d items in trash</string>
     <string name="file_restored">Restored</string>
-    <string name="file_deleted">Deleted</string>
-    <string name="cant_open_from_trash">Unable to open this drawing from trash</string>
+    <string name="file_deleted_permanently">Deleted permanently</string>
+    <string name="trash_emptied">Trash emptied</string>
+    <string name="trash_back_home">Back to drawings</string>
+    <string name="cd_trash_options">Trash options</string>
+    <string name="deleted_at">Deleted %1$s</string>
     <string name="delete_drawing_title">Delete drawing?</string>
     <string name="delete_drawing_body">\"%1$s\" will be deleted permanently. This action cannot be undone.</string>
     <string name="empty_trash_title">Empty trash?</string>
@@ -282,10 +293,10 @@
     <string name="settings_one_handed_off">Center</string>
     <string name="settings_one_handed_left">Left</string>
     <string name="settings_one_handed_right">Right</string>
-    <string name="settings_one_handed_desc">Places the editor toolbar toward the left or right side for thumb reach.</string>
-    <string name="settings_toolbar">Editor toolbar</string>
-    <string name="settings_toolbar_show">Show beneath the canvas</string>
+    <string name="settings_one_handed_desc">Aligns editor controls to the left, center, or right for thumb reach.</string>
+    <string name="settings_toolbar_show">Show at the bottom of the canvas</string>
     <string name="settings_toolbar_desc">When hidden, a small button at the bottom restores it. The dot grid and top bar are unaffected.</string>
+    <string name="settings_editor">Editor</string>
     <string name="cd_hide_toolbar">Hide toolbar</string>
     <string name="cd_show_toolbar">Show toolbar</string>
     <string name="settings_about">About Geolace</string>

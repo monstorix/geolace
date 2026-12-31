@@ -159,11 +159,13 @@ class DrawingRepositoryTest {
 
         val reopened = DrawingRepository(context)
         assertEquals(listOf(trashed.id), reopened.trash().map { it.id })
+        assertTrue(reopened.trash().single().archivedAt > 0L)
         assertNotNull(reopened.load(trashed.id))
 
         reopened.restore(trashed.id)
         assertEquals(2, reopened.list().size)
         assertTrue(reopened.trash().isEmpty())
+        assertEquals(0L, reopened.list().first { it.id == trashed.id }.archivedAt)
     }
 
     @Test

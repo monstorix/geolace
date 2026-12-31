@@ -1,5 +1,7 @@
 package io.github.monstorix.geolace.ui
 
+import android.text.format.DateFormat
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,6 +73,7 @@ import io.github.monstorix.geolace.data.DrawingMeta
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.geometry.GeoMath
 import io.github.monstorix.geolace.geometry.InkRules
+import io.github.monstorix.geolace.io.GmmFormatException
 import io.github.monstorix.geolace.model.InkLineCap
 import io.github.monstorix.geolace.model.InkLineJoin
 import io.github.monstorix.geolace.model.DrawingFile
@@ -80,9 +83,7 @@ import io.github.monstorix.geolace.render.ShapeRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,7 +135,7 @@ fun HomeScreen(
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val meta = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val name = uri.lastPathSegment
                         ?.substringAfterLast('/')
@@ -144,13 +145,19 @@ fun HomeScreen(
                         ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                         ?: error(context.getString(R.string.error_cannot_open_file))
                     repository.importText(text, name)
-                }.getOrNull()
+                }
             }
+            val meta = result.getOrNull()
             if (meta != null) {
                 reload()
                 openEditor(meta.id)
             } else {
-                Toast.makeText(context, context.getString(R.string.toast_could_not_import), Toast.LENGTH_LONG).show()
+                val message = if (result.exceptionOrNull() is GmmFormatException) {
+                    R.string.toast_import_invalid
+                } else {
+                    R.string.toast_could_not_import
+                }
+                Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -339,6 +346,7 @@ private fun DrawingCard(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     ElevatedCard(
         onClick = onClick,
@@ -367,14 +375,17 @@ private fun DrawingCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(R.string.edited_at, formatDate(meta.editedAt)),
+                    stringResource(R.string.edited_at, formatRelativeDate(context, meta.editedAt)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
-                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.cd_more))
+                    Icon(
+                        painterResource(R.drawable.ic_more),
+                        contentDescription = stringResource(R.string.cd_drawing_options, meta.title)
+                    )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
@@ -463,5 +474,17 @@ fun DrawingThumbnail(
     }
 }
 
-private fun formatDate(timestamp: Long): String =
-    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
+internal fun formatRelativeDate(context: android.content.Context, timestamp: Long): String {
+    val now = System.currentTimeMillis()
+    val time = DateFormat.getTimeFormat(context).format(Date(timestamp))
+    return when {
+        now - timestamp in 0 until DateUtils.MINUTE_IN_MILLIS ->
+            context.getString(R.string.just_now)
+        DateUtils.isToday(timestamp) ->
+            context.getString(R.string.today_at, time)
+        DateUtils.isToday(timestamp + DateUtils.DAY_IN_MILLIS) ->
+            context.getString(R.string.yesterday_at, time)
+        else ->
+            "${DateFormat.getMediumDateFormat(context).format(Date(timestamp))} $time"
+    }
+}
