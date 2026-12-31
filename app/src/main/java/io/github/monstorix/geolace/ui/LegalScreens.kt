@@ -2,6 +2,7 @@ package io.github.monstorix.geolace.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,8 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,28 +87,38 @@ fun LicensesScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
             licenseEntries.forEach { entry ->
-                ElevatedCard(
+                Card(
                     onClick = { selected = entry },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.elevatedCardColors(
+                    shape = GeolaceCardShape,
+                    colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     )
                 ) {
-                    Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                        Text(
-                            entry.title,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            stringResource(
-                                R.string.license_line,
-                                stringResource(if (entry.apache) R.string.license_apache else R.string.license_mit),
-                                entry.year,
-                                entry.holder
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                entry.title,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.license_line,
+                                    stringResource(if (entry.apache) R.string.license_apache else R.string.license_mit),
+                                    entry.year,
+                                    entry.holder
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            painterResource(R.drawable.ic_chevron_right),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -170,8 +181,13 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(PaddingValues(horizontal = 20.dp, vertical = 16.dp)),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)
         ) {
+            Text(
+                stringResource(R.string.privacy_updated),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             PrivacySection(
                 stringResource(R.string.privacy_storage_title),
                 stringResource(R.string.privacy_storage_body)
@@ -194,7 +210,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
 
 @Composable
 private fun PrivacySection(title: String, body: String) {
-    Column {
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,

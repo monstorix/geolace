@@ -18,11 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -283,10 +283,10 @@ private fun TrashCard(
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(
+        shape = GeolaceCardShape,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
@@ -297,7 +297,7 @@ private fun TrashCard(
             DrawingThumbnail(
                 repository = repository,
                 id = meta.id,
-                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(18.dp))
+                modifier = Modifier.size(80.dp).clip(GeolaceMediaShape)
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

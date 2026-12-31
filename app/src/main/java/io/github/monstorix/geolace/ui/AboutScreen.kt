@@ -14,8 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,8 +88,8 @@ fun AboutScreen(
             )
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
             ) {
                 Text(
                     stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
@@ -102,34 +102,20 @@ fun AboutScreen(
                     stringResource(R.string.about_intro),
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    stringResource(R.string.about_body),
+                    stringResource(R.string.about_summary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             AboutCard {
-                AboutRow(R.drawable.ic_folder, stringResource(R.string.about_feature_gmm))
-                Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_ink, stringResource(R.string.about_feature_ink))
-                Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_palette, stringResource(R.string.about_feature_palette))
-                Spacer(Modifier.height(10.dp))
-                AboutRow(R.drawable.ic_share, stringResource(R.string.about_feature_export))
-            }
-            AboutCard {
-                Text(
-                    stringResource(R.string.about_more),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(4.dp))
                 AboutLink(
                     iconRes = R.drawable.ic_file,
                     text = stringResource(R.string.about_licenses),
                     onClick = onLicenses
                 )
+                Spacer(Modifier.height(6.dp))
                 AboutLink(
                     iconRes = R.drawable.ic_lock,
                     text = stringResource(R.string.about_privacy),
@@ -155,34 +141,14 @@ fun AboutScreen(
 
 @Composable
 private fun AboutCard(content: @Composable () -> Unit) {
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(
+        shape = GeolaceCardShape,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Column(Modifier.padding(18.dp)) { content() }
-    }
-}
-
-@Composable
-private fun AboutRow(iconRes: Int, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(
-                painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.padding(7.dp)
-            )
-        }
-        Spacer(Modifier.size(10.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -196,13 +162,13 @@ private fun AboutLink(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.size(32.dp)
         ) {
             Icon(

@@ -119,7 +119,7 @@ implemented.
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
   recolor, vertex drag/delete, selected-object rotation/flip, stable tool-row
   anchors across tool switches, and the maximum-zoom grid notice). All fifteen tests passed together on a connected
-  1440×3200 Android 17 device after the bottom-panel/side-panel and P0 dock/capture updates. Keep
+  1440×3200 Android 17 device after the bottom-panel/side-panel and P0/P1 UI updates. Keep
   the screen awake during the run; a screen timeout stops the activity and
   breaks the Compose test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show

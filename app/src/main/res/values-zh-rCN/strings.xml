@@ -24,10 +24,11 @@
     <string name="yesterday_at">昨天 %1$s</string>
 
     <string name="cd_trash">打开回收站</string>
-    <string name="cd_import">导入绘图</string>
     <string name="cd_tutorials">打开教程</string>
     <string name="cd_sample_drawing">打开示例绘图</string>
     <string name="cd_settings">设置</string>
+    <string name="cd_home_options">主页选项</string>
+    <string name="sample_entry">示例</string>
     <string name="new_drawing">新建绘图</string>
     <string name="your_drawings">你的绘图</string>
     <string name="empty_home_title">从一张空白画布开始</string>
@@ -136,8 +137,8 @@
     <string name="palette_current_color">当前颜色</string>
     <string name="palette_recent">最近使用</string>
     <string name="palette_standard">标准色板</string>
-    <string name="palette_family_label">配色族</string>
-    <string name="palette_family_chip">配色：%1$s</string>
+    <string name="palette_family_label">色系</string>
+    <string name="palette_family_chip">色系：%1$s</string>
     <string name="palette_scheme_chip">方案：%1$s</string>
     <string name="palette_shades">色调</string>
     <string name="palette_custom_title">自选颜色</string>
@@ -158,7 +159,7 @@
     <string name="palette_scheme_triad">三角配色</string>
     <string name="palette_scheme_square">四角配色</string>
     <string name="palette_include_neutrals">包含中性色</string>
-    <string name="palette_final_colors_hint">方案只改变下方色块；点选色块才会使用该颜色。</string>
+    <string name="palette_family_strip">色系</string>
     <string name="palette_selection_hint">已选 %1$d 个对象：色块会批量改色，自选颜色需点“应用到所选”</string>
     <string name="palette_apply_to_selection">应用到所选</string>
     <string name="error_write_file">无法写入文件</string>
@@ -183,12 +184,7 @@
     <string name="about_title">关于 Geolace</string>
     <string name="about_version">版本 %1$s</string>
     <string name="about_intro">一款围绕点、圆弧与多边形构建的几何绘图应用。</string>
-    <string name="about_body">画布基于会随缩放变化的点阵。点选位置即可绘制图形，可调整线宽、用生成器添加镜像或变换副本，也可在同一网格上添加贴合点阵的笔画。作品保存在单个 .gmm 文件中，可导出为 SVG 或 PNG，也可保存为图片至相册。</string>
-    <string name="about_feature_gmm">一个 .gmm 文件保存图形、笔画与画布视角</string>
-    <string name="about_feature_ink">贴合点阵的笔画，线宽可调，并可用生成器生成镜像、旋转、缩放或偏移副本</string>
-    <string name="about_feature_palette">内置 104 种颜色，并提供自定义色相与明暗色阶</string>
-    <string name="about_feature_export">支持导出或分享为 .gmm、SVG、PNG，也可将作品保存至相册</string>
-    <string name="about_more">更多</string>
+    <string name="about_summary">在点阵上绘制图形与笔画，作品以 .gmm 保存在本机，也可导出为 SVG 或 PNG。</string>
     <string name="about_licenses">开源许可</string>
     <string name="about_privacy">隐私政策</string>
     <string name="about_credits">致谢</string>
@@ -200,6 +196,7 @@
     <string name="license_mit">MIT 许可证</string>
     <string name="license_line">%1$s · %2$d %3$s</string>
     <string name="privacy_title">隐私政策</string>
+    <string name="privacy_updated">最后更新：2026年12月</string>
     <string name="privacy_storage_title">绘图仅保存在本机</string>
     <string name="privacy_storage_body">Geolace 将绘图保存在应用私有存储中。导入、导出与分享仅访问你选择的文件。</string>
     <string name="privacy_capture_title">画布截图</string>
@@ -211,7 +208,10 @@
 
     <string name="tutorials_title">教程</string>
     <string name="tutorials_heading">在点阵上作画</string>
-    <string name="tutorials_subtitle">几段短片，介绍笔画、生成器、选择与线宽设置。</string>
+    <string name="tutorials_subtitle">按基础绘制、笔画与编辑分组的小短片。</string>
+    <string name="tutorial_group_basics">基础绘制</string>
+    <string name="tutorial_group_ink">笔画与样式</string>
+    <string name="tutorial_group_editing">编辑与截图</string>
     <string name="tutorial_close_polygon_title">闭合多边形</string>
     <string name="tutorial_close_polygon_body">依次点击至少三个顶点，再点击第一个顶点即可闭合图形。可通过“实心”或“线框”切换填充方式。边线不能相交。</string>
     <string name="tutorial_circle_title">从圆心绘制圆</string>

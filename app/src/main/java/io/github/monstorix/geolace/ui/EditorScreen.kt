@@ -2415,12 +2415,61 @@ private fun PaletteSheet(
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
         Text(
-            stringResource(R.string.palette_final_colors_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp)
+            stringResource(R.string.palette_family_strip),
+            style = MaterialTheme.typography.titleSmall
         )
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            itemsIndexed(groupNames) { index, name ->
+                val selected = familyIndex == index
+                val ramp = Palettes.groups[index]
+                val swatchColor = Color(ramp[ramp.size / 3])
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(swatchColor)
+                        .border(
+                            width = if (selected) 3.dp else 1.dp,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            },
+                            shape = CircleShape
+                        )
+                        .semantics { contentDescription = name }
+                        .clickable {
+                            familyIndex = index
+                            val isGraphite = index == Palettes.groups.lastIndex
+                            controller.choosePalette(
+                                controller.palette.copy(
+                                    hue = index,
+                                    scheme = if (isGraphite) {
+                                        Palettes.TONES_SCHEME
+                                    } else {
+                                        controller.palette.scheme
+                                    }
+                                )
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Icon(
+                            painterResource(R.drawable.ic_check),
+                            contentDescription = null,
+                            tint = if (swatchColor.luminance() > 0.55f) Color.Black else Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
         if (!graphite && scheme != Palettes.TONES_SCHEME) {
             FilterChip(
                 selected = withNeutrals,

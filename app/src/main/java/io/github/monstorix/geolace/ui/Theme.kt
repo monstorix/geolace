@@ -25,6 +25,10 @@ import androidx.core.view.WindowCompat
 import io.github.monstorix.geolace.data.AppearanceMode
 import io.github.monstorix.geolace.data.ThemeMode
 
+val GeolaceCardShape = RoundedCornerShape(20.dp)
+val GeolaceControlShape = RoundedCornerShape(12.dp)
+val GeolaceMediaShape = RoundedCornerShape(16.dp)
+
 /**
  * Geolace's own visual language: ink navy, warm paper, amber nodes and teal accents.
  * App appearance has exactly two sources: the Geolace brand palette, or the system's

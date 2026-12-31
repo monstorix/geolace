@@ -21,14 +21,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
@@ -102,6 +105,7 @@ fun HomeScreen(
     var items by remember { mutableStateOf<List<DrawingMeta>?>(null) }
     var renameTarget by remember { mutableStateOf<DrawingMeta?>(null) }
     var renameText by remember { mutableStateOf("") }
+    var homeMenuOpen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     fun reload() {
@@ -168,28 +172,39 @@ fun HomeScreen(
                 title = {
                     Text(
                         stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 actions = {
-                    IconButton(onClick = openTrash) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.cd_trash))
-                    }
-                    IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-                        Icon(
-                            painterResource(R.drawable.ic_folder),
-                            contentDescription = stringResource(R.string.cd_import)
-                        )
-                    }
-                    IconButton(onClick = openTutorials) {
-                        Icon(painterResource(R.drawable.ic_play), contentDescription = stringResource(R.string.cd_tutorials))
-                    }
-                    IconButton(onClick = openSample) {
-                        Icon(
-                            painterResource(R.drawable.ic_image),
-                            contentDescription = stringResource(R.string.cd_sample_drawing)
-                        )
+                    Box {
+                        IconButton(onClick = { homeMenuOpen = true }) {
+                            Icon(
+                                painterResource(R.drawable.ic_more),
+                                contentDescription = stringResource(R.string.cd_home_options)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = homeMenuOpen,
+                            onDismissRequest = { homeMenuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+                                text = { Text(stringResource(R.string.import_drawing)) },
+                                onClick = {
+                                    homeMenuOpen = false
+                                    importLauncher.launch(arrayOf("*/*"))
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+                                text = { Text(stringResource(R.string.cd_trash)) },
+                                onClick = {
+                                    homeMenuOpen = false
+                                    openTrash()
+                                }
+                            )
+                        }
                     }
                     IconButton(onClick = openSettings) {
                         Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.cd_settings))
@@ -208,7 +223,7 @@ fun HomeScreen(
                 },
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                 text = { Text(stringResource(R.string.new_drawing)) },
-                shape = RoundedCornerShape(22.dp),
+                shape = GeolaceCardShape,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
@@ -219,8 +234,10 @@ fun HomeScreen(
             when {
                 list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 list.isEmpty() -> EmptyHome(
-                    modifier = Modifier.align(Alignment.Center),
-                    onImport = { importLauncher.launch(arrayOf("*/*")) }
+                    modifier = Modifier.align(Alignment.Center).fillMaxSize().padding(bottom = 88.dp),
+                    onImport = { importLauncher.launch(arrayOf("*/*")) },
+                    onTutorials = openTutorials,
+                    onSample = openSample
                 )
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -239,8 +256,8 @@ fun HomeScreen(
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ) {
                                 Text(
                                     list.size.toString(),
@@ -249,6 +266,13 @@ fun HomeScreen(
                                 )
                             }
                         }
+                    }
+                    item {
+                        LearnStrip(
+                            onTutorials = openTutorials,
+                            onSample = openSample,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
                     }
                     items(list, key = { it.id }) { meta ->
                         DrawingCard(
@@ -302,20 +326,27 @@ fun HomeScreen(
 }
 
 @Composable
-private fun EmptyHome(modifier: Modifier = Modifier, onImport: () -> Unit) {
+private fun EmptyHome(
+    modifier: Modifier = Modifier,
+    onImport: () -> Unit,
+    onTutorials: () -> Unit,
+    onSample: () -> Unit
+) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
     ) {
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(96.dp)
+            modifier = Modifier.size(84.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_ink), contentDescription = null, modifier = Modifier.size(40.dp))
+                Icon(painterResource(R.drawable.ic_ink), contentDescription = null, modifier = Modifier.size(36.dp))
             }
         }
         Text(
@@ -329,11 +360,70 @@ private fun EmptyHome(modifier: Modifier = Modifier, onImport: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        FilledTonalButton(onClick = onImport) {
+        FilledTonalButton(
+            onClick = onImport,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
             Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.import_drawing))
         }
+        Spacer(Modifier.height(4.dp))
+        LearnStrip(onTutorials = onTutorials, onSample = onSample)
+    }
+}
+
+@Composable
+private fun LearnStrip(
+    onTutorials: () -> Unit,
+    onSample: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        LearnButton(
+            iconRes = R.drawable.ic_play,
+            label = stringResource(R.string.tutorials_title),
+            description = stringResource(R.string.cd_tutorials),
+            onClick = onTutorials,
+            modifier = Modifier.weight(1f)
+        )
+        LearnButton(
+            iconRes = R.drawable.ic_image,
+            label = stringResource(R.string.sample_entry),
+            description = stringResource(R.string.cd_sample_drawing),
+            onClick = onSample,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun LearnButton(
+    iconRes: Int,
+    label: String,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.height(48.dp),
+        shape = GeolaceControlShape,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp)
+    ) {
+        Icon(painterResource(iconRes), contentDescription = description, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 
@@ -348,11 +438,11 @@ private fun DrawingCard(
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
-    ElevatedCard(
+    Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.elevatedCardColors(
+        shape = GeolaceCardShape,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
@@ -363,7 +453,7 @@ private fun DrawingCard(
             DrawingThumbnail(
                 repository = repository,
                 id = meta.id,
-                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(20.dp))
+                modifier = Modifier.size(88.dp).clip(GeolaceMediaShape)
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

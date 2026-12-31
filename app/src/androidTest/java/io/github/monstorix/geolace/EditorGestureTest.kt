@@ -73,7 +73,7 @@ class EditorGestureTest {
             rule.onNodeWithText(welcome).performScrollTo().performClick()
             waitForDescription(s(R.string.cd_colors))
         } else {
-            waitForDescription(s(R.string.cd_import))
+            waitForDescription(s(R.string.cd_home_options))
             rule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
             waitForDescription(s(R.string.cd_colors))
         }
@@ -185,7 +185,7 @@ class EditorGestureTest {
         }
         rule.waitForIdle()
         rule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
-        waitForDescription(s(R.string.cd_import))
+        waitForDescription(s(R.string.cd_home_options))
         val deadline = System.currentTimeMillis() + 10_000
         var zoom = 0f
         while (System.currentTimeMillis() < deadline) {

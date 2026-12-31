@@ -149,6 +149,22 @@ fun TutorialVideo(
                             modifier = Modifier.padding(14.dp)
                         )
                     }
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.55f),
+                        contentColor = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp)
+                            .size(40.dp)
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_pause),
+                            contentDescription = null,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                 }
             }
         }

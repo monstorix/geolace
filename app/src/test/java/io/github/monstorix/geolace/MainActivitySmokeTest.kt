@@ -46,6 +46,11 @@ class MainActivitySmokeTest {
         }
     }
 
+    private fun openTrashFromHome() {
+        composeRule.onNodeWithContentDescription(s(R.string.cd_home_options)).performClick()
+        composeRule.onNodeWithText(s(R.string.cd_trash)).performClick()
+    }
+
     private fun openHome() {
         val start = s(R.string.welcome_start)
         if (composeRule.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty()) {
@@ -62,7 +67,8 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithText(s(R.string.app_name)).assertExists()
         composeRule.onNodeWithContentDescription(s(R.string.cd_sample_drawing)).assertExists()
         composeRule.onNodeWithContentDescription(s(R.string.cd_tutorials)).assertExists()
-        composeRule.onNodeWithContentDescription(s(R.string.cd_import)).assertExists()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_home_options)).assertExists()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_settings)).assertExists()
 
         composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
         waitForDescription(s(R.string.cd_colors))
@@ -112,7 +118,8 @@ class MainActivitySmokeTest {
     @Test
     fun sampleEntryOpensReadOnlyDrawing() {
         openHome()
-        composeRule.onNodeWithContentDescription(s(R.string.cd_sample_drawing)).performClick()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_sample_drawing))
+            .performScrollTo().performClick()
         waitForText(s(R.string.sample_title))
         waitForDescription(s(R.string.cd_sample_canvas))
         composeRule.onNodeWithText(s(R.string.sample_subtitle)).assertExists()
@@ -165,7 +172,7 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithText(s(R.string.move_to_trash)).performClick()
         waitForText(s(R.string.empty_home_title))
 
-        composeRule.onNodeWithContentDescription(s(R.string.cd_trash)).performClick()
+        openTrashFromHome()
         waitForText(s(R.string.trash_count_one))
         composeRule.onNodeWithContentDescription(s(R.string.action_restore)).performClick()
         waitForText(s(R.string.trash_empty_title))
@@ -176,7 +183,7 @@ class MainActivitySmokeTest {
         waitForText(s(R.string.move_to_trash))
         composeRule.onNodeWithText(s(R.string.move_to_trash)).performClick()
         waitForText(s(R.string.empty_home_title))
-        composeRule.onNodeWithContentDescription(s(R.string.cd_trash)).performClick()
+        openTrashFromHome()
         waitForText(s(R.string.trash_count_one))
         composeRule.onNodeWithContentDescription(moreForUntitled).performClick()
         waitForText(s(R.string.action_delete))
