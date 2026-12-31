@@ -127,14 +127,16 @@
 
 ## 测试与验证
 
-- 单元/JVM 与 Robolectric/Compose：**93 项**通过（2026-12-31 第三梯队第 11 项改动后的 `./gradlew :app:testDebugUnitTest`）。
+- 单元/JVM 与 Robolectric/Compose：**96 项**通过（2026-12-31 第三梯队第 12 项改动后的 `./gradlew :app:testDebugUnitTest`）。
   - 新增：`pristineUntitledDrawingIsDiscardedOnBack` 烟雾测试；`DrawingRepositoryTest` 对 `archivedAt` 的断言；欢迎页直达编辑器、回收站显式恢复、相机模式隐藏顶栏等断言。
   - 第二梯队第 6 项新增：`tutorialsFeatureMainVideoAndCollapsibleGroups`（推荐教程、分组折叠/展开、无视频静态图示）。
   - 第二梯队第 7 项新增：`sampleCanBeCopiedToEditableDrawing`（示例复制为可编辑绘图并回到首页看到副本）与 `SystemBarAppearanceTest`（系统栏外观覆盖的叠加、过期 token 忽略与恢复）。
   - 第三梯队第 11 项新增：`ThemeContrastTest`（品牌亮/暗方案的正文、按钮、容器与轮廓对比度，以及 `CanvasContrast.adaptiveColor` 叠加态非文本对比度）与 `MainActivitySmokeTest.primaryActionsExposeOneLabelAndSelectedToolsReportState`（首页入口与编辑器工具的唯一语义标签、工具选中状态），并扩展调色板 smoke test 对方案描述与自定义颜色折叠状态语义的断言。
+  - 第三梯队第 12 项新增：`UiRegressionTest`（3 项配置化 Compose UI 回归：320dp 亮色、360dp 暗色+2.0× 字体、横屏相机模式；覆盖首页入口、编辑器工具、底栏展开的 Transform copy、调色板可达与横向不越界）。
 - 设备手势测试：**15 项**于 2026-12-31 21:03 在第一梯队改动后的构建上全部通过（54 秒，`app/src/androidTest/.../EditorGestureTest.kt`，`22127RK46C`，Android 17，1440×3200）；第二梯队第 6 项改动后再次运行仍为 **15/15** 通过；第 7 项改动后再次运行仍为 **15/15** 通过（53 秒）。
 - 第三梯队第 10 项改动后再次运行仍为 **15/15** 通过（2026-12-31，`./gradlew :app:connectedDebugAndroidTest`）。
 - 第三梯队第 11 项改动后再次运行仍为 **15/15** 通过（2026-12-31，设备 `6a6b6915`，22127RK46C/Android 17）。
+- 第 12 项仅新增 JVM/Robolectric 回归测试、未改动应用代码，设备结果沿用第 11 项最近一次 **15/15**。
 - 构建：`:app:assembleDebug` 与 `:app:assembleRelease` 均成功；调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。
 - 真机/模拟截图检查覆盖：空首页、已有绘图首页、编辑器亮/暗主题底栏、Ink 底栏与重命名 chip、未完成操作按钮、隐藏界面模式、设置页亮色、调色板、分组教程、回收站等；第一梯队后已复核欢迎页中性图标、保存成功浮层、调色板当前色圆点与侧栏新布局；第二梯队第 6 项已复核推荐主视频、分组折叠/展开、静态层级图示与视频进度/暂停/拖动 seek。
 
@@ -155,12 +157,12 @@
 
 | 分块 | 覆盖度 | 主要剩余 |
 |---|---:|---|
-| 视觉系统 | ~95% | 间距细节、极端字号/截图回归 |
-| 首页与导航 | ~97% | 批量操作、截图回归 |
-| 编辑器/调色板/导出 | ~97% | 完整 TalkBack/截图回归 |
+| 视觉系统 | ~96% | 真机手动对比度走查、截图资产留档 |
+| 首页与导航 | ~98% | 批量操作 |
+| 编辑器/调色板/导出 | ~98% | 真机完整 TalkBack 走查 |
 | 其余页面 | ~94% | 隐私联系方式、第 8 项文案收口 |
 | 文案与术语 | ~94% | 示范性正文长句、隐私/欢迎页法务文案 |
-| 无障碍/响应式/健壮性 | ~86% | 真机手动 TalkBack 全流程、自动截图回归（第 12 项） |
+| 无障碍/响应式/健壮性 | ~92% | 真机手动 TalkBack 全流程、动画缩放走查 |
 
 ### 第二轮覆盖度复盘（2026-12-31，进入第三梯队前）
 
@@ -218,7 +220,8 @@
 2. **第 9 项真机验证**：设备 `6a6b6915`（Android 17 / 22127RK46C）上以 `font_scale=2.0` 验证首页、设置、编辑器与调色板（`analysis/frames/r9_home_font2.png`、`r9_settings_font2.png`、`r9_editor_font2.png`、`r9_palette_font2.png`、修复后的 `r9_palette_font2_fixed.png`）；以 `user_rotation=1` + `accelerometer_rotation=0` 验证首页、设置、编辑器与调色板横屏（`r9_home_landscape2.png`、`r9_settings_landscape2.png`、`r9_editor_landscape.png`、`r9_palette_landscape.png`）；通过 per-app locale `ar-EG` 验证 RTL（`r9_home_rtl3.png`、`r9_settings_rtl3.png`、`r9_editor_rtl3.png`）。验证后已恢复 `font_scale=1.0`、`user_rotation=0`、清空 app locale，并删除 `debug_layout_rtl` / 关闭 `debug.force_rtl`。
 3. **验证记录**：85 项单元/Robolectric 通过，15 项设备手势测试通过，`assembleRelease` 成功；大字体/横屏/RTL 使用真机截图与语义树复核（宽限 640dp/720dp、无省略号截断、方向图标镜像、触摸目标仍 ≥44dp）。完整 TalkBack、缩略图缓存与自动截图回归仍留待第 10–12 项。
 4. **第 10 项首页图库可扩展性**（2026-12-31）：`DrawingRepository` 新增线程安全的有界 LRU `thumbnail(id)` 缓存（24 项），`save`/`delete`/`emptyTrash` 主动失效；首页与回收站缩略图改走缓存并按 `meta.editedAt` 触发刷新，加载中显示中性点阵占位，空白绘图继续显示“空白”占位；首页新增搜索与排序（最近编辑/名称）纯逻辑与 UI，大字体下搜索与排序纵向堆叠，查询时显示匹配/总数徽章，无匹配显示空状态与清除搜索入口；新增自绘 `ic_search`/`ic_sort`、EN/ZH 文案及中英文键同步。新增 `HomeScreenLogicTest`（2 项）、`DrawingRepositoryTest` 缓存复用/保存失效/删除与清空回收站失效测试；`MainActivitySmokeTest.homeSearchFiltersClearsAndSortMenuOpens` 覆盖搜索、清空与排序菜单。90 项单元/Robolectric 通过、15 项设备测试再次通过、`assembleRelease` 成功；真机截图复核搜索无结果态、清除搜索、排序菜单与按名称排序（`analysis/frames/item10_home_list.png`、`item10_search_after_space.png`、`item10_sort_menu.png`、`item10_sorted_name.png`）。
-5. **第 11 项完整 TalkBack、对比度与动效偏好**（2026-12-31）：统一并去除重复语义标签（编辑器 `ToolButton`/`ThicknessStepButton` 父节点单一标签、`HomeScreen.LearnButton` 父节点单一入口描述、`ActionLabelButton` 使用可见文本语义、工具节点暴露 Selected 状态）；调色板方案 selector 朗读“配色方案：当前方案”，自定义颜色折叠行朗读十六进制色值与展开/折叠状态，`clearAndSetSemantics` 隐藏重复子文本；保留色块“色系 + 明暗 + 十六进制 + 选中”完整描述。对比度审计：品牌亮/暗主题正文、按钮、容器对比度均在 4.5:1 以上、outline 边界 ≥4:1，新增 `ThemeContrastTest` 守护；`CanvasContrast.adaptiveColor` 叠加态非文本对比度 ≥3:1 有测试覆盖。动效审计：现有面板/上下文切换/Tutorials 折叠均为有限时长 tween（120–180ms），无循环动画，`AnimatedVisibility`/`AnimatedContent` 遵循系统 animator duration scale，保存提示 1.5s 属阅读停留；关键自定义按钮触控高度/宽度保持 ≥44dp（工具按钮 52dp、隐藏按钮 48dp、色系圆点与色块 44dp、动作/线宽按钮 44dp 等）。验证：93 项单元/Robolectric 通过，15 项设备测试通过；真机设备手动全流程 TalkBack 与 animator_duration_scale=0 走查仍需设备重连后补做。
+5. **第 11 项完整 TalkBack、对比度与动效偏好**（2026-12-31）：统一并去除重复语义标签（编辑器 `ToolButton`/`ThicknessStepButton` 父节点单一标签、`HomeScreen.LearnButton` 父节点单一入口描述、`ActionLabelButton` 使用可见文本语义、工具节点暴露 Selected 状态）；调色板方案 selector 朗读“配色方案：当前方案”，自定义颜色折叠行朗读十六进制色值与展开/折叠状态，`clearAndSetSemantics` 隐藏重复子文本；保留色块“色系 + 明暗 + 十六进制 + 选中”完整描述。对比度审计：品牌亮/暗主题正文、按钮、容器对比度均在 4.5:1 以上、outline 边界 ≥4:1，新增 `ThemeContrastTest` 守护；`CanvasContrast.adaptiveColor` 叠加态非文本对比度 ≥3:1 有测试覆盖。动效审计：现有面板/上下文切换/Tutorials 折叠均为有限时长 tween（120–180ms），无循环动画，`AnimatedVisibility`/`AnimatedContent` 遵循系统 animator duration scale，保存提示 1.5s 属阅读停留；关键自定义按钮触控高度/宽度保持 ≥44dp（工具按钮 52dp、隐藏按钮 48dp、色系圆点与色块 44dp、动作/线宽按钮 44dp 等）。验证：93 项单元/Robolectric 通过，15 项设备测试通过；真机复核 `animator_duration_scale=0` 下打开/关闭调色板与内部面板正常，`uiautomator` 审计首页/编辑器/调色板可点击目标均 ≥44dp；完整 TalkBack 手动逐页流程仍待人工走查。
+6. **第 12 项视觉/行为回归资产**（2026-12-31）：新增 `UiRegressionTest`（3 项 Robolectric/Compose UI 回归，分别配置 `w320dp-h640dp-xhdpi` 亮色、`w360dp-h640dp-night-xhdpi` + `fontScale=2.0`、`w640dp-h360dp-land-xhdpi`）：320dp 下验证首页教程/示例入口、编辑器五个工具、底栏展开 Transform copy 与调色板可达且横向不越界；360dp 暗色 2.0× 字体下验证首页滚动、编辑器工具、侧栏调色板与生成器可达；横屏验证相机模式入口/退出按钮与调色板可达。单元/Robolectric 总数 **96 项**全部通过；应用代码未改，15 项设备测试沿用最近一次通过记录。
 
 执行提示：
 

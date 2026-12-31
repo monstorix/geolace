@@ -98,13 +98,14 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **93 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **96 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (9),
   `HomeScreenLogicTest` (2),
   `EditorControllerTest` (12), `PalettesTest` (5), `CanvasContrastTest` (2),
   `AppSettingsTest` (1), `SystemBarAppearanceTest` (1),
-  `MainActivitySmokeTest` (11).
+  `ThemeContrastTest` (2), `MainActivitySmokeTest` (12),
+  `UiRegressionTest` (3).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
   geometry and containment, unified stroke path rules/mirroring/bounds/hit testing,
@@ -187,9 +188,7 @@ implemented.
   landscape and RTL without ellipsis/clipping. The fixed `CenteredContentFrame`
   modifier order and large-font palette header were validated with device
   screenshots (`r9_*_font2*`, `r9_*_landscape*`, `r9_*_rtl3`). The 85-test
-  unit/Robolectric suite, 15-test connected suite and `assembleRelease` pass;
-  automatic screenshot regression and a final manual TalkBack pass remain for
-  items 11–12.
+  unit/Robolectric suite, 15-test connected suite and `assembleRelease` pass.
 - 2026-12-31 UX third-tier item 10: `DrawingRepository.thumbnail(id)` keeps a
   24-entry LRU of decoded `DrawingFile` thumbnails and invalidates on
   `save`/`delete`/`emptyTrash`; Home and Trash thumbnails use the cached path
@@ -201,6 +200,19 @@ implemented.
   90-test unit/Robolectric suite, 15-test connected suite and
   `assembleRelease` pass; search/no-results/clear/sort were spot-checked on
   the physical device.
+- 2026-12-31 UX third-tier item 11: duplicate accessibility labels were
+  removed (`ToolButton`, `LearnButton`, `ThicknessStepButton`,
+  `ActionLabelButton` and `PaletteSchemePicker`), palette scheme and custom
+  expanded/collapsed state are announced, and `ThemeContrastTest` checks
+  brand light/dark contrast plus adaptive canvas overlay contrast. The
+  93-test unit/Robolectric suite and 15-test connected suite passed;
+  device `animator_duration_scale=0` operation and touch-target audit passed;
+  the full manual TalkBack walk-through remains pending device hands-on time.
+- 2026-12-31 UX third-tier item 12: `UiRegressionTest` adds three
+  configuration-driven Compose UI regressions (320dp light, 360dp dark with
+  2.0× font scale, 640×360 landscape camera/palette) asserting key controls
+  remain reachable and horizontally unclipped. The 96-test
+  unit/Robolectric suite passes; device results remain the last 15/15 run.
 
 ## Not verified / known gaps
 
