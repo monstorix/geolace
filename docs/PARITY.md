@@ -29,7 +29,7 @@ implemented.
 | Unified point-snapped strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive point-grid snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/color and transform-copy settings (mirror 0–3, rotation, scale, offset); shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
 | Transform copies | Geometry and strokes carry `mirrorStyle` 0–3 plus `generatorRotation` (0–359°), `generatorScale` (0.1–10) and `generatorOffsetX/Y` (±10000); draw/export/hit-test/bounds add one mirrored-then-rotated/scaled/translated companion around the world origin while the original remains editable; orthogonal arc transforms flip sweep for single-axis mirrors, other angles sample the arc; v5 codec round-trips the fields with legacy defaults (mirror 0, rotation 0, scale 1, offsets 0) | Done (`GeoMathTest`, `InkRendererTest`, `GmmCodecTest`, `SvgExporterTest`; device gesture test) |
 | Shared Solid/Outline mode | Geometry shapes carry `fill` (legacy default true) and `outlineThickness`; the Shapes and Strokes tools share one closed-style switch. Outline geometry renders and exports as an outline with round caps/joins; selection hit-tests and bounds account for the stroke width | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, `EditorControllerTest`; device gesture test) |
-| Bottom tool panel and selection actions | Shapes and Strokes options sit in `FlowRow` rows; width, line style and Transform copy settings expand inline in the full-width bottom panel rather than modal dialogs, and the toolbar can be collapsed with its chevron; the right-side color panel slides over part of the canvas only. Tool-row icons keep stable anchors across parameter and parameterless tools. Selection exposes rotate-left/right, flip-horizontal/vertical, Copy, Paste, Duplicate, Delete and More; More holds cut, depth order and vertex deletion. Checked in centered and one-handed layouts | Done (device gesture tests; manual panel/color-panel/one-handed check; current UX round awaiting device rerun) |
+| Bottom tool panel and selection actions | Shapes and Strokes options sit in `FlowRow` rows; width, line style and Transform copy settings expand inline in the full-width bottom panel rather than modal dialogs, and the toolbar can be collapsed with its chevron; the right-side color panel slides over part of the canvas only. Tool-row icons keep stable anchors across parameter and parameterless tools. Selection exposes rotate-left/right, flip-horizontal/vertical, Copy, Paste, Duplicate, Delete and More; More holds cut, depth order and vertex deletion. Checked in centered and one-handed layouts | Done (15 device gesture tests passed 2026-12-31; manual panel/color-panel/one-handed check) |
 | Stroke caps, joins and closed-stroke fill | Butt/round/square caps and miter/round/bevel joins; tapping the first point again closes the path, and the shared Solid/Outline switch decides whether the closed stroke is filled or an outline. Finish leaves it open and unfilled. Legacy `fill: true` open strokes are normalized on read/write; closed outlines are preserved; style persists in `.gmm` and renders in editor, PNG and SVG | Done (`EditorControllerTest`, `InkRulesTest`, `SvgExporterTest`, `InkRendererTest`; device gesture test) |
 | Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device inline width test) |
 | Adaptive canvas reference marks | Dot-grid marks, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
@@ -54,10 +54,10 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; the right-side color panel uses 44dp family dots (no duplicate family dropdown), a scheme dropdown (tonal scale, open hues, analogous, monochrome, complement, split complement, rectangle, triad, square), 8 directly selectable shades, current-color injection/selection, recent colors and a folded custom editor; Graphite hides the scheme selector; height wraps content and the panel has no dead space when custom is folded; the top-bar palette button shows a current-color dot | Done (`PalettesTest`, smoke test, manual device check before the 2026-12-31 palette refinements; device rerun pending) |
+| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; the right-side color panel uses 44dp family dots (no duplicate family dropdown), a scheme dropdown (tonal scale, open hues, analogous, monochrome, complement, split complement, rectangle, triad, square), 8 directly selectable shades, current-color injection/selection, recent colors and a folded custom editor; Graphite hides the scheme selector; height wraps content and the panel has no dead space when custom is folded; the top-bar palette button shows a current-color dot | Done (`PalettesTest`, smoke test, manual 2026-12-31 device check) |
 | Direct color picking | The side color panel shows family dots, the color scheme selector, optional neutrals and the final colors directly; schemes only change the swatches, and tapping a swatch applies its color (or recolors the current selection); recent picks are kept for quick reuse; the current color is always present in the displayed shade grid | Done (smoke test + device review; current color injection covered by smoke test) |
 | Custom colors | Tonal scale generated from the current hue/saturation, alongside hue/saturation/brightness sliders; with a selection active the custom tab applies through an explicit button | Done (`PalettesTest` tonal-scale test + device review) |
-| Palette accessibility and focus | Swatches expose family, shade index and full hex in `contentDescription`, plus selected/state description; opening the color panel clears background semantics and moves initial focus to the close button; closing returns focus to the palette trigger button; 44dp family-dot touch targets | Done (smoke test; current UX round awaiting device/TalkBack pass) |
+| Palette accessibility and focus | Swatches expose family, shade index and full hex in `contentDescription`, plus selected/state description; opening the color panel clears background semantics and moves initial focus to the close button; closing returns focus to the palette trigger button; 44dp family-dot touch targets | Done (smoke test and 2026-12-31 device pass; full TalkBack matrix remains a later walkthrough) |
 | Persist palette/filter/background/colour | `.gmm` semantic and short palette keys, `colorFilter.a`, `bgColor`, `color` | Done |
 | Day/night themes and app colors | Explicit light and dark brand Material 3 schemes, System/Light/Dark theme modes, and an independent Brand/System app-color source (dynamic wallpaper palette on Android 12+, brand fallback on older versions); app chrome only, drawing colors never change; forced system dark opt-out; MIUI metadata opt-out | Done (`AppSettingsTest`, smoke test, manual device check) |
 
@@ -65,7 +65,7 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete; blank drawings show a neutral dot-grid placeholder instead of a full bright thumbnail | Done (smoke test; placeholder awaiting device review) |
+| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete; blank drawings show a neutral dot-grid placeholder instead of a full bright thumbnail | Done (smoke test; placeholder visual spot-check remains) |
 | Settings | Local settings apply immediately: theme, app colors, default stroke width, default filled/outline closed paths, one-handed toolbar placement, editor toolbar visibility and replaying the first-run welcome; no feedback entry is shown | Done (`AppSettingsTest`, smoke test, manual device check) |
 | Welcome/onboarding | First-run welcome with start action; feature icons use neutral surface backgrounds; skipping after first completion, replayable from Settings; no analytics | Done (smoke test, manual device check) |
 | One-handed toolbar | Editor toolbar can be centered or moved left/right for thumb reach; a small bottom button restores it when the toolbar is hidden, without hiding the dot grid or top bar | Done (smoke test; manual device check) |
@@ -120,7 +120,7 @@ implemented.
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
   recolor, vertex drag/delete, selected-object rotation/flip, stable tool-row
   anchors across tool switches, and the maximum-zoom grid notice). All fifteen tests passed together on a connected
-  1440×3200 Android 17 device before the 2026-12-31 UX round; the current round's changes have unit coverage but need a device rerun. Keep
+  1440×3200 Android 17 device on 2026-12-31 after the first UX tier. Keep
   the screen awake during the run; a screen timeout stops the activity and
   breaks the Compose test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show
@@ -163,9 +163,8 @@ implemented.
   dot-grid terminology; save success/failure feedback driven by
   `EditorController.saveEvent`; 180ms inline-panel/content transitions keeping
   the tool rail fixed; blank-drawing dot-grid placeholder, neutral welcome
-  feature icons and rounded-corner token unification. The connected device
-  suite was not rerun after these changes because no device was attached; this
-  is the remaining verification gap.
+  feature icons and rounded-corner token unification. The full connected
+  device suite passed 15/15 on 2026-12-31 after the first UX tier.
 
 ## Not verified / known gaps
 

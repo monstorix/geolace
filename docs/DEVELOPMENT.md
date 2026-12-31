@@ -52,13 +52,11 @@ run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass. All fifteen instrumentation tests last
-passed on a connected 1440×3200 Android 17 device before the 2026-12-31 UX
-round; the current round (palette refinement, terminology, save/transition
-feedback, blank thumbnail and rounded-corner tokens) has unit/Robolectric
-coverage but still needs a connected-device rerun. The remaining device gap is
-that rerun plus a manual full-matrix check across every theme and one-handed
-placement.
+The unit and Robolectric suites pass. All fifteen instrumentation tests passed
+on a connected 1440×3200 Android 17 device on 2026-12-31 after the first UX
+tier (palette refinement, terminology, save/transition feedback, blank
+thumbnail and rounded-corner tokens). A manual full-matrix check across every
+theme and one-handed placement remains useful before release.
 
 ## Assets and helper tools
 
