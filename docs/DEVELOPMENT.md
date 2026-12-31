@@ -100,6 +100,7 @@ app/src/main/java/io/github/monstorix/geolace/
   data/SampleDrawing.kt      # bundled sample loaded on demand
   ui/EditorController.kt     # editor state, undo/redo, stroke and geometry state, saving
   ui/EditorScreen.kt         # canvas, gestures, bottom tool panel, inline panels, side color panel
+  ui/Responsive.kt           # width caps, large-text detection, centered frames, RTL glyph mirroring
   ui/SettingsScreen.kt       # appearance, drawing defaults, one-handed toolbar, replay welcome
   ui/WelcomeScreen.kt        # first-run onboarding
   ui/HomeScreen.kt           # empty-state gallery, import/create/rename/delete, entries

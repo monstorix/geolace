@@ -3,6 +3,8 @@ package io.github.monstorix.geolace.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,48 +58,38 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
+                        Icon(
+                            painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.cd_back),
+                            modifier = Modifier.mirrorInRtl()
+                        )
                     }
                 }
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        CenteredContentFrame(Modifier.padding(padding), maxWidth = ReadingMaxWidth) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             SettingsCard {
                 Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.labelLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    ThemeMode.entries.forEachIndexed { index, mode ->
-                        SegmentedButton(
-                            selected = settings.themeMode == mode,
-                            onClick = { onChange(settings.copy(themeMode = mode)) },
-                            shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                            colors = geolaceSegmentColors()
-                        ) {
-                            Text(stringResource(themeLabel(mode)), maxLines = 1)
-                        }
-                    }
-                }
+                AdaptiveChoiceRow(
+                    options = ThemeMode.entries.map { it to stringResource(themeLabel(it)) },
+                    selected = settings.themeMode,
+                    onSelect = { onChange(settings.copy(themeMode = it)) }
+                )
                 Text(stringResource(R.string.settings_appearance_colors), style = MaterialTheme.typography.labelLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    AppearanceMode.entries.forEachIndexed { index, mode ->
-                        SegmentedButton(
-                            selected = settings.appearanceMode == mode,
-                            onClick = { onChange(settings.copy(appearanceMode = mode)) },
-                            shape = SegmentedButtonDefaults.itemShape(index, AppearanceMode.entries.size),
-                            colors = geolaceSegmentColors()
-                        ) {
-                            Text(stringResource(appearanceLabel(mode)), maxLines = 1)
-                        }
-                    }
-                }
+                AdaptiveChoiceRow(
+                    options = AppearanceMode.entries.map { it to stringResource(appearanceLabel(it)) },
+                    selected = settings.appearanceMode,
+                    onSelect = { onChange(settings.copy(appearanceMode = it)) }
+                )
                 Text(
                     stringResource(R.string.settings_appearance_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -123,20 +117,14 @@ fun SettingsScreen(
                     colors = geolaceSliderColors()
                 )
                 Text(stringResource(R.string.settings_default_closed), style = MaterialTheme.typography.labelLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = settings.defaultClosedFilled,
-                        onClick = { onChange(settings.copy(defaultClosedFilled = true)) },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        colors = geolaceSegmentColors()
-                    ) { Text(stringResource(R.string.fill_mode_filled)) }
-                    SegmentedButton(
-                        selected = !settings.defaultClosedFilled,
-                        onClick = { onChange(settings.copy(defaultClosedFilled = false)) },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        colors = geolaceSegmentColors()
-                    ) { Text(stringResource(R.string.fill_mode_outline)) }
-                }
+                AdaptiveChoiceRow(
+                    options = listOf(
+                        true to stringResource(R.string.fill_mode_filled),
+                        false to stringResource(R.string.fill_mode_outline)
+                    ),
+                    selected = settings.defaultClosedFilled,
+                    onSelect = { onChange(settings.copy(defaultClosedFilled = it)) }
+                )
                 Text(
                     stringResource(R.string.settings_default_closed_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -147,18 +135,11 @@ fun SettingsScreen(
             SettingsCard {
                 Text(stringResource(R.string.settings_editor), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.settings_one_handed), style = MaterialTheme.typography.labelLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    OneHandedMode.entries.forEachIndexed { index, mode ->
-                        SegmentedButton(
-                            selected = settings.oneHandedMode == mode,
-                            onClick = { onChange(settings.copy(oneHandedMode = mode)) },
-                            shape = SegmentedButtonDefaults.itemShape(index, OneHandedMode.entries.size),
-                            colors = geolaceSegmentColors()
-                        ) {
-                            Text(stringResource(oneHandedLabel(mode)), maxLines = 1)
-                        }
-                    }
-                }
+                AdaptiveChoiceRow(
+                    options = OneHandedMode.entries.map { it to stringResource(oneHandedLabel(it)) },
+                    selected = settings.oneHandedMode,
+                    onSelect = { onChange(settings.copy(oneHandedMode = it)) }
+                )
                 Text(
                     stringResource(R.string.settings_one_handed_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -203,6 +184,51 @@ fun SettingsScreen(
                 }
             }
         }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> AdaptiveChoiceRow(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    if (isLargeText()) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { (value, label) ->
+                FilterChip(
+                    selected = value == selected,
+                    onClick = { onSelect(value) },
+                    label = { Text(label, maxLines = 2) },
+                    shape = GeolaceControlShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        labelColor = MaterialTheme.colorScheme.onSurface
+                    )
+                )
+            }
+        }
+    } else {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (value, label) ->
+                SegmentedButton(
+                    selected = value == selected,
+                    onClick = { onSelect(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    colors = geolaceSegmentColors()
+                ) {
+                    Text(label, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -234,7 +260,11 @@ private fun SettingsLink(icon: Int, label: String, onClick: () -> Unit) {
         Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+        Icon(
+            painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            modifier = Modifier.mirrorInRtl()
+        )
     }
 }
 

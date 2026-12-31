@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -229,7 +230,7 @@ fun HomeScreen(
             )
         }
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        CenteredContentFrame(Modifier.padding(padding), maxWidth = GalleryMaxWidth) {
             val list = items
             when {
                 list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -382,24 +383,41 @@ private fun LearnStrip(
     onSample: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    val largeText = isLargeText()
+    val tutorials: @Composable (Modifier) -> Unit = { itemModifier ->
         LearnButton(
             iconRes = R.drawable.ic_play,
             label = stringResource(R.string.tutorials_title),
             description = stringResource(R.string.cd_tutorials),
             onClick = onTutorials,
-            modifier = Modifier.weight(1f)
+            modifier = itemModifier
         )
+    }
+    val sample: @Composable (Modifier) -> Unit = { itemModifier ->
         LearnButton(
             iconRes = R.drawable.ic_image,
             label = stringResource(R.string.sample_entry),
             description = stringResource(R.string.cd_sample_drawing),
             onClick = onSample,
-            modifier = Modifier.weight(1f)
+            modifier = itemModifier
         )
+    }
+    if (largeText) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            tutorials(Modifier.fillMaxWidth())
+            sample(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            tutorials(Modifier.weight(1f))
+            sample(Modifier.weight(1f))
+        }
     }
 }
 
@@ -413,17 +431,22 @@ private fun LearnButton(
 ) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.height(48.dp),
+        modifier = modifier.heightIn(min = 48.dp),
         shape = GeolaceControlShape,
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        contentPadding = PaddingValues(horizontal = 12.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Icon(painterResource(iconRes), contentDescription = description, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = if (isLargeText()) 2 else 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

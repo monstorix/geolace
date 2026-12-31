@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -40,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -171,17 +169,22 @@ fun TutorialsScreen(onBack: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
+                        Icon(
+                            painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.cd_back),
+                            modifier = Modifier.mirrorInRtl()
+                        )
                     }
                 }
             )
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        CenteredContentFrame(Modifier.padding(padding), maxWidth = GalleryMaxWidth) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -230,6 +233,7 @@ fun TutorialsScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            }
         }
     }
 }
@@ -241,11 +245,6 @@ private fun TutorialGroupHeader(
     expanded: Boolean,
     onToggle: () -> Unit
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
-        animationSpec = tween(180),
-        label = "tutorial_group_chevron"
-    )
     val actionLabel = stringResource(
         if (expanded) R.string.tutorial_group_collapse else R.string.tutorial_group_expand,
         title
@@ -276,13 +275,13 @@ private fun TutorialGroupHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Icon(
-            painterResource(R.drawable.ic_chevron_right),
+            painterResource(if (expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_right),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .padding(start = 6.dp)
                 .size(20.dp)
-                .rotate(rotation)
+                .then(if (expanded) Modifier else Modifier.mirrorInRtl())
         )
     }
 }

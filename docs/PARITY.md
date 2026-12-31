@@ -179,6 +179,16 @@ implemented.
   `SystemBarAppearanceTest`; the 15-test connected suite passes again and
   `assembleRelease` succeeds. Bright/dark canvas screenshots verified the
   sample viewer, hidden-toolbar and camera-mode system-bar icon contrast.
+- 2026-12-31 UX third-tier item 9: added `ui/Responsive.kt` width caps
+  (640dp reading / 720dp gallery), large-text detection and RTL glyph
+  mirroring; Home/Settings/About/Welcome/Legal/Tutorials/Trash/Sample and the
+  editor tool rail, chips, inline panels and palette adapt to 2.0× font scale,
+  landscape and RTL without ellipsis/clipping. The fixed `CenteredContentFrame`
+  modifier order and large-font palette header were validated with device
+  screenshots (`r9_*_font2*`, `r9_*_landscape*`, `r9_*_rtl3`). The 85-test
+  unit/Robolectric suite, 15-test connected suite and `assembleRelease` pass;
+  full TalkBack coverage and automatic screenshot regression remain for
+  items 11–12.
 
 ## Not verified / known gaps
 

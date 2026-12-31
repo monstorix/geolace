@@ -123,7 +123,11 @@ fun TrashScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
+                        Icon(
+                            painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.cd_back),
+                            modifier = Modifier.mirrorInRtl()
+                        )
                     }
                 },
                 actions = {
@@ -160,7 +164,7 @@ fun TrashScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        CenteredContentFrame(Modifier.padding(padding), maxWidth = GalleryMaxWidth) {
             val list = items
             when {
                 list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -324,7 +328,8 @@ private fun TrashCard(
                 Icon(
                     painterResource(R.drawable.ic_undo),
                     contentDescription = stringResource(R.string.action_restore),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.mirrorInRtl()
                 )
             }
             Box {

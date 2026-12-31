@@ -124,6 +124,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -382,7 +383,11 @@ private fun EditorContent(
                     modifier = if (showPalette) Modifier.clearAndSetSemantics {} else Modifier,
                     navigationIcon = {
                         IconButton(onClick = { if (showPalette) closePalette() else onBack() }) {
-                            Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
+                            Icon(
+                                painterResource(R.drawable.ic_back),
+                                contentDescription = stringResource(R.string.cd_back),
+                                modifier = Modifier.mirrorInRtl()
+                            )
                         }
                     },
                     title = {
@@ -401,13 +406,21 @@ private fun EditorContent(
                             onClick = { controller.undo() },
                             enabled = controller.canUndo && !showPalette
                         ) {
-                            Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(R.string.cd_undo))
+                            Icon(
+                                painterResource(R.drawable.ic_undo),
+                                contentDescription = stringResource(R.string.cd_undo),
+                                modifier = Modifier.mirrorInRtl()
+                            )
                         }
                         IconButton(
                             onClick = { controller.redo() },
                             enabled = controller.canRedo && !showPalette
                         ) {
-                            Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(R.string.cd_redo))
+                            Icon(
+                                painterResource(R.drawable.ic_redo),
+                                contentDescription = stringResource(R.string.cd_redo),
+                                modifier = Modifier.mirrorInRtl()
+                            )
                         }
                         IconButton(
                             onClick = {
@@ -492,7 +505,11 @@ private fun EditorContent(
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
-            val paletteWidth = minOf(maxWidth * 0.82f, 320.dp)
+            val paletteWidth = if (isLargeText()) {
+                minOf(maxWidth * 0.94f, 440.dp)
+            } else {
+                minOf(maxWidth * 0.82f, 320.dp)
+            }
             val backgroundSemantics =
                 if (showPalette) Modifier.clearAndSetSemantics {} else Modifier
             DrawingCanvas(controller, Modifier.fillMaxSize().then(backgroundSemantics))
@@ -1367,6 +1384,8 @@ private fun EditorControls(
 
 @Composable
 private fun InspectorTray(content: @Composable () -> Unit) {
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val maxHeight = (screenHeight * 0.30f).coerceIn(140.dp, 340.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -1377,7 +1396,7 @@ private fun InspectorTray(content: @Composable () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 340.dp)
+                .heightIn(max = maxHeight)
                 .verticalScroll(rememberScrollState())
         ) {
             content()
@@ -1474,7 +1493,7 @@ private fun ToolButton(
     }
     Column(
         modifier = modifier
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .clip(GeolaceControlShape)
             .background(containerColor)
             .selectable(
@@ -1482,7 +1501,7 @@ private fun ToolButton(
                 onClick = onClick,
                 role = Role.Button
             )
-            .padding(horizontal = 2.dp),
+            .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -1498,8 +1517,9 @@ private fun ToolButton(
             style = MaterialTheme.typography.labelSmall,
             color = contentColor,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = if (isLargeText()) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -1596,7 +1616,7 @@ private fun InkTypeSelector(controller: EditorController) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .clip(GeolaceControlShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .padding(3.dp),
@@ -1613,7 +1633,7 @@ private fun InkTypeSelector(controller: EditorController) {
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .heightIn(min = 38.dp)
                     .clip(GeolaceControlShape)
                     .background(
                         if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
@@ -1623,7 +1643,7 @@ private fun InkTypeSelector(controller: EditorController) {
                         onClick = { controller.chooseInkType(type) },
                         role = Role.RadioButton
                     )
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1639,7 +1659,7 @@ private fun InkTypeSelector(controller: EditorController) {
                     style = MaterialTheme.typography.labelMedium,
                     color = contentColor,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = if (isLargeText()) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1938,7 +1958,7 @@ private fun PanelChip(
     }
     Row(
         modifier = modifier
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .clip(GeolaceControlShape)
             .background(containerColor)
             .then(descriptionModifier)
@@ -1947,7 +1967,7 @@ private fun PanelChip(
                 onClick = onClick,
                 role = role
             )
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -1964,7 +1984,7 @@ private fun PanelChip(
             style = MaterialTheme.typography.labelMedium,
             color = contentColor,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1
+            maxLines = if (isLargeText()) 2 else 1
         )
         if (badge) {
             Box(
@@ -1995,6 +2015,7 @@ private fun InkStyleControls(
     onCap: (InkLineCap) -> Unit,
     onJoin: (InkLineJoin) -> Unit
 ) {
+    val labelWidth = if (isLargeText()) 64.dp else 40.dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2010,7 +2031,7 @@ private fun InkStyleControls(
                 stringResource(R.string.ink_cap_section),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(40.dp)
+                modifier = Modifier.width(labelWidth)
             )
             InkLineCap.entries.forEach { cap ->
                 val label = inkCapLabel(cap)
@@ -2032,7 +2053,7 @@ private fun InkStyleControls(
                 stringResource(R.string.ink_join_section),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(40.dp)
+                modifier = Modifier.width(labelWidth)
             )
             InkLineJoin.entries.forEach { join ->
                 val label = inkJoinLabel(join)
@@ -2138,10 +2159,14 @@ private fun GeneratorControls(
 private fun CompactTextAction(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.height(40.dp),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+        modifier = Modifier.heightIn(min = 40.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = if (isLargeText()) 2 else 1
+        )
     }
 }
 
@@ -2153,35 +2178,66 @@ private fun GeneratorSliderRow(
     valueText: String,
     onChange: (Float) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.width(64.dp)
-        )
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = valueRange,
-            colors = geolaceSliderColors(),
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            valueText,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            modifier = Modifier.width(52.dp)
-        )
+    if (isLargeText()) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    valueText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    maxLines = 2
+                )
+            }
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                valueRange = valueRange,
+                colors = geolaceSliderColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.width(64.dp)
+            )
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                valueRange = valueRange,
+                colors = geolaceSliderColors(),
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                valueText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier.width(52.dp)
+            )
+        }
     }
 }
 
@@ -2212,13 +2268,15 @@ private fun ThicknessControls(
                 stringResource(R.string.stroke_thickness, current),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 stringResource(R.string.thickness_pixels, pixelWidth),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 2,
+                textAlign = TextAlign.End
             )
         }
         Row(
@@ -2293,9 +2351,9 @@ private fun ActionLabelButton(
     emphasized: Boolean = false
 ) {
     val modifier = Modifier
-        .height(44.dp)
+        .heightIn(min = 44.dp)
         .semantics { contentDescription = label }
-    val contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+    val contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
     if (emphasized) {
         Button(
             onClick = onClick,
@@ -2331,7 +2389,12 @@ private fun ActionLabelContent(iconRes: Int, label: String) {
         modifier = Modifier.size(18.dp)
     )
     Spacer(Modifier.width(6.dp))
-    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = if (isLargeText()) 2 else 1,
+        textAlign = TextAlign.Center
+    )
 }
 
 @Composable
@@ -2365,6 +2428,48 @@ private fun ActionIconButton(
             contentDescription = description,
             modifier = Modifier.size(20.dp)
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun PaletteSchemePicker(
+    label: String,
+    description: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    entries: List<Pair<Int, Int>>,
+    onSelect: (Int) -> Unit
+) {
+    Box {
+        AssistChip(
+            onClick = { onExpandedChange(true) },
+            label = {
+                Text(
+                    label,
+                    maxLines = if (isLargeText()) 2 else 1
+                )
+            },
+            trailingIcon = {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_down),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            modifier = Modifier.semantics { contentDescription = description }
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) }
+        ) {
+            entries.forEach { (value, labelRes) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(labelRes)) },
+                    onClick = { onSelect(value) }
+                )
+            }
+        }
     }
 }
 
@@ -2431,47 +2536,64 @@ private fun PaletteSheet(
             .fillMaxWidth()
             .navigationBarsPadding()
     ) {
-        Row(
+        val largeText = isLargeText()
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 12.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(start = 16.dp, end = 12.dp, top = 8.dp)
         ) {
-            Text(
-                stringResource(R.string.palette_colors),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Color(controller.color))
-                    .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "${stringResource(R.string.palette_current_color)} $currentHex",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (onClose != null) {
-                IconButton(
-                    onClick = onClose,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.palette_colors),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .focusRequester(closeFocusRequester)
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_clear),
-                        contentDescription = stringResource(R.string.action_close),
-                        modifier = Modifier.size(18.dp)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color(controller.color))
+                        .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                )
+                if (!largeText) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "${stringResource(R.string.palette_current_color)} $currentHex",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
+                if (onClose != null) {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .focusRequester(closeFocusRequester)
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_clear),
+                            contentDescription = stringResource(R.string.action_close),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+            if (largeText) {
+                Text(
+                    "${stringResource(R.string.palette_current_color)} $currentHex",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
             }
         }
         if (selectionCount > 0) {
@@ -2515,49 +2637,51 @@ private fun PaletteSheet(
         Spacer(Modifier.height(4.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                stringResource(R.string.palette_standard),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-            if (!graphite) {
-                Box {
-                    AssistChip(
-                        onClick = { schemeMenu = true },
-                        label = {
-                            Text(
-                                stringResource(R.string.palette_scheme_chip, stringResource(schemeLabel)),
-                                maxLines = 1
-                            )
-                        },
-                        trailingIcon = {
-                            Icon(
-                                painterResource(R.drawable.ic_chevron_down),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.semantics { contentDescription = schemeDesc }
-                    )
-                    DropdownMenu(
+        if (isLargeText()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.palette_standard),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (!graphite) {
+                    Spacer(Modifier.height(6.dp))
+                    PaletteSchemePicker(
+                        label = stringResource(R.string.palette_scheme_chip, stringResource(schemeLabel)),
+                        description = schemeDesc,
                         expanded = schemeMenu,
-                        onDismissRequest = { schemeMenu = false }
-                    ) {
-                        schemeEntries.forEach { (value, labelRes) ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(labelRes)) },
-                                onClick = {
-                                    schemeMenu = false
-                                    controller.choosePalette(controller.palette.copy(scheme = value))
-                                }
-                            )
+                        onExpandedChange = { schemeMenu = it },
+                        entries = schemeEntries,
+                        onSelect = { value ->
+                            schemeMenu = false
+                            controller.choosePalette(controller.palette.copy(scheme = value))
                         }
-                    }
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.palette_standard),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!graphite) {
+                    PaletteSchemePicker(
+                        label = stringResource(R.string.palette_scheme_chip, stringResource(schemeLabel)),
+                        description = schemeDesc,
+                        expanded = schemeMenu,
+                        onExpandedChange = { schemeMenu = it },
+                        entries = schemeEntries,
+                        onSelect = { value ->
+                            schemeMenu = false
+                            controller.choosePalette(controller.palette.copy(scheme = value))
+                        }
+                    )
                 }
             }
         }

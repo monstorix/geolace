@@ -66,20 +66,24 @@ fun LicensesScreen(onBack: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
+                        Icon(
+                            painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.cd_back),
+                            modifier = Modifier.mirrorInRtl()
+                        )
                     }
                 }
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
-        ) {
+        CenteredContentFrame(Modifier.padding(padding), maxWidth = ReadingMaxWidth) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+            ) {
             Text(
                 stringResource(R.string.licenses_intro),
                 style = MaterialTheme.typography.bodyMedium,
@@ -118,10 +122,12 @@ fun LicensesScreen(onBack: () -> Unit) {
                         Icon(
                             painterResource(R.drawable.ic_chevron_right),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.mirrorInRtl()
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -169,20 +175,24 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
+                        Icon(
+                            painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.cd_back),
+                            modifier = Modifier.mirrorInRtl()
+                        )
                     }
                 }
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(PaddingValues(horizontal = 20.dp, vertical = 16.dp)),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)
-        ) {
+        CenteredContentFrame(Modifier.padding(padding), maxWidth = ReadingMaxWidth) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(PaddingValues(horizontal = 20.dp, vertical = 16.dp)),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)
+            ) {
             Text(
                 stringResource(R.string.privacy_updated),
                 style = MaterialTheme.typography.bodySmall,
@@ -204,6 +214,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 stringResource(R.string.privacy_permissions_title),
                 stringResource(R.string.privacy_permissions_body)
             )
+            }
         }
     }
 }
