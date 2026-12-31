@@ -10,6 +10,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -263,5 +267,35 @@ class MainActivitySmokeTest {
         waitForDescription(s(R.string.cd_colors))
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.empty_home_title))
+    }
+
+    @Test
+    fun tutorialsFeatureMainVideoAndCollapsibleGroups() {
+        openHome()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_tutorials)).performClick()
+        waitForText(s(R.string.tutorials_heading))
+        composeRule.onNodeWithText(s(R.string.tutorial_featured)).assertExists()
+        composeRule.onNodeWithText(s(R.string.tutorial_close_polygon_title)).assertExists()
+
+        val list = composeRule.onNode(hasScrollAction())
+        list.performScrollToNode(hasText(s(R.string.tutorial_group_basics)))
+        composeRule.onNodeWithText(s(R.string.tutorial_group_basics)).performClick()
+        composeRule.waitForIdle()
+        list.performScrollToNode(hasText(s(R.string.tutorial_circle_title)))
+        composeRule.onNodeWithText(s(R.string.tutorial_circle_title)).assertExists()
+
+        list.performScrollToNode(hasText(s(R.string.tutorial_group_basics)))
+        composeRule.onNodeWithText(s(R.string.tutorial_group_basics)).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(s(R.string.tutorial_circle_title))
+                .fetchSemanticsNodes().isEmpty()
+        }
+
+        list.performScrollToNode(hasText(s(R.string.tutorial_group_editing)))
+        composeRule.onNodeWithText(s(R.string.tutorial_group_editing)).performClick()
+        composeRule.waitForIdle()
+        val diagramDescription = s(R.string.tutorial_depth_diagram_desc)
+        list.performScrollToNode(hasContentDescription(diagramDescription))
+        composeRule.onNodeWithContentDescription(diagramDescription).assertExists()
     }
 }

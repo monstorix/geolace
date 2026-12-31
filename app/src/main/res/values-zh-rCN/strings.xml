@@ -214,6 +214,12 @@
     <string name="tutorials_title">教程</string>
     <string name="tutorials_heading">在点阵上作画</string>
     <string name="tutorials_subtitle">按基础绘制、笔画与编辑分组的小短片。</string>
+    <string name="tutorial_featured">推荐教程</string>
+    <string name="tutorial_group_count">%1$d 个短片</string>
+    <string name="tutorial_group_expand">展开%1$s</string>
+    <string name="tutorial_group_collapse">收起%1$s</string>
+    <string name="tutorial_group_expanded">已展开</string>
+    <string name="tutorial_group_collapsed">已收起</string>
     <string name="tutorial_group_basics">基础绘制</string>
     <string name="tutorial_group_ink">笔画与样式</string>
     <string name="tutorial_group_editing">编辑与截图</string>
@@ -241,9 +247,12 @@
     <string name="tutorial_capture_body">长按空白画布进入隐藏界面模式，然后点击相机按钮；点击画布或关闭按钮即可返回编辑。</string>
     <string name="tutorial_depth_title">调整图形层级</string>
     <string name="tutorial_depth_body">长按图形即可选中。打开“更多”可剪切并调整层级，复制、生成副本和删除仍保留在选择操作区。完成后点击空白处取消选择。</string>
+    <string name="tutorial_depth_diagram_desc">叠放图形与层级菜单示意图</string>
     <string name="video_unavailable">视频不可用</string>
     <string name="tutorial_play_desc">播放 %1$s 教程</string>
     <string name="tutorial_pause_desc">暂停 %1$s 教程</string>
+    <string name="tutorial_progress_desc">%1$s 教程进度</string>
+    <string name="tutorial_time_range">%1$s / %2$s</string>
 
     <string name="sample_title">湖畔习作</string>
     <string name="sample_subtitle">用 Geolace 绘制的示例风景</string>

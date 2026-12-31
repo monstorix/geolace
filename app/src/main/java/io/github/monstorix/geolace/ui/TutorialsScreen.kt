@@ -3,15 +3,26 @@ package io.github.monstorix.geolace.ui
 import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,9 +33,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.monstorix.geolace.R
@@ -119,7 +141,7 @@ private val tutorials = listOf(
         R.string.tutorial_depth_title,
         R.string.tutorial_depth_body,
         null,
-        null
+        R.drawable.tutorial_depth
     ),
     Tutorial(
         TutorialGroup.EDITING,
@@ -133,6 +155,10 @@ private val tutorials = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorialsScreen(onBack: () -> Unit) {
+    var expandedGroups by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val featured = tutorials.first()
+    val sectionTutorials = tutorials.drop(1)
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -170,19 +196,37 @@ fun TutorialsScreen(onBack: () -> Unit) {
                     )
                 }
             }
+            item(key = "featured_tutorial") {
+                TutorialCard(featured, featured = true)
+            }
             TutorialGroup.entries.forEach { group ->
-                val groupItems = tutorials.filter { it.group == group }
+                val groupItems = sectionTutorials.filter { it.group == group }
                 if (groupItems.isNotEmpty()) {
+                    val expanded = group.name in expandedGroups
                     item(key = "header_${group.name}") {
-                        Text(
-                            stringResource(group.titleRes),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
+                        TutorialGroupHeader(
+                            title = stringResource(group.titleRes),
+                            count = groupItems.size,
+                            expanded = expanded,
+                            onToggle = {
+                                expandedGroups = if (expanded) {
+                                    expandedGroups - group.name
+                                } else {
+                                    expandedGroups + group.name
+                                }
+                            }
                         )
                     }
-                    items(groupItems, key = { it.titleRes }) { tutorial ->
-                        TutorialCard(tutorial)
+                    item(key = "items_${group.name}") {
+                        AnimatedVisibility(
+                            visible = expanded,
+                            enter = expandVertically(animationSpec = tween(180)) + fadeIn(tween(180)),
+                            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(120))
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                groupItems.forEach { tutorial -> TutorialCard(tutorial) }
+                            }
+                        }
                     }
                 }
             }
@@ -191,15 +235,83 @@ fun TutorialsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun TutorialCard(tutorial: Tutorial) {
+private fun TutorialGroupHeader(
+    title: String,
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = tween(180),
+        label = "tutorial_group_chevron"
+    )
+    val actionLabel = stringResource(
+        if (expanded) R.string.tutorial_group_collapse else R.string.tutorial_group_expand,
+        title
+    )
+    val stateLabel = stringResource(
+        if (expanded) R.string.tutorial_group_expanded else R.string.tutorial_group_collapsed
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(GeolaceControlShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(role = Role.Button, onClickLabel = actionLabel, onClick = onToggle)
+            .semantics(mergeDescendants = true) { stateDescription = stateLabel }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            stringResource(R.string.tutorial_group_count, count),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Icon(
+            painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(start = 6.dp)
+                .size(20.dp)
+                .rotate(rotation)
+        )
+    }
+}
+
+@Composable
+private fun TutorialCard(tutorial: Tutorial, featured: Boolean = false) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = GeolaceCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = if (featured) {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
         )
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.padding(if (featured) 18.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (featured) {
+                Text(
+                    stringResource(R.string.tutorial_featured),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(
                 stringResource(tutorial.titleRes),
                 style = MaterialTheme.typography.titleMedium,
@@ -211,12 +323,23 @@ private fun TutorialCard(tutorial: Tutorial) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val resource = tutorial.videoResource
-            if (resource != null) {
-                TutorialVideo(
+            val poster = tutorial.posterResource
+            when {
+                resource != null -> TutorialVideo(
                     videoResource = resource,
-                    posterResource = tutorial.posterResource,
+                    posterResource = poster,
                     title = stringResource(tutorial.titleRes),
                     modifier = Modifier.fillMaxWidth()
+                )
+                poster != null -> Image(
+                    painter = painterResource(poster),
+                    contentDescription = stringResource(R.string.tutorial_depth_diagram_desc),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .clip(GeolaceMediaShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 )
             }
         }

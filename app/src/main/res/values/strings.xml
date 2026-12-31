@@ -221,6 +221,12 @@
     <string name="tutorials_title">Tutorials</string>
     <string name="tutorials_heading">Drawing on the dot grid</string>
     <string name="tutorials_subtitle">Short clips grouped by drawing basics, ink and editing.</string>
+    <string name="tutorial_featured">Featured tutorial</string>
+    <string name="tutorial_group_count">%1$d clips</string>
+    <string name="tutorial_group_expand">Show %1$s</string>
+    <string name="tutorial_group_collapse">Hide %1$s</string>
+    <string name="tutorial_group_expanded">Expanded</string>
+    <string name="tutorial_group_collapsed">Collapsed</string>
     <string name="tutorial_group_basics">Drawing basics</string>
     <string name="tutorial_group_ink">Strokes and style</string>
     <string name="tutorial_group_editing">Editing and capture</string>
@@ -248,9 +254,12 @@
     <string name="tutorial_capture_body">Long-press empty canvas to enter capture mode, then tap the camera button. Tap the canvas or the close button to return to editing.</string>
     <string name="tutorial_depth_title">Change shape depth</string>
     <string name="tutorial_depth_body">Long-press a shape to select it. Open More for Cut and depth order, while Copy, Duplicate and Delete stay in the selection actions. Tap empty canvas to deselect.</string>
+    <string name="tutorial_depth_diagram_desc">Illustration of stacked shapes and the depth-order menu</string>
     <string name="video_unavailable">Video unavailable</string>
     <string name="tutorial_play_desc">Play %1$s tutorial</string>
     <string name="tutorial_pause_desc">Pause %1$s tutorial</string>
+    <string name="tutorial_progress_desc">%1$s tutorial progress</string>
+    <string name="tutorial_time_range">%1$s / %2$s</string>
 
     <!-- Sample -->
     <string name="sample_title">Lakeside study</string>

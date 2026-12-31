@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.Surface
 import android.view.TextureView
@@ -13,26 +15,34 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -40,12 +50,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.monstorix.geolace.R
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Compose tutorial player.
@@ -67,6 +80,10 @@ fun TutorialVideo(
     var started by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var playerView by remember { mutableStateOf<TutorialVideoView?>(null) }
+    var durationMs by remember { mutableIntStateOf(0) }
+    var positionMs by remember { mutableIntStateOf(0) }
+    var scrubbing by remember { mutableStateOf(false) }
+    var scrubPositionMs by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner, playerView) {
@@ -84,7 +101,7 @@ fun TutorialVideo(
     Box(
         modifier = modifier
             .aspectRatio(16f / 9f)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(GeolaceMediaShape)
             .background(Color.Black)
     ) {
         AndroidView(
@@ -95,6 +112,10 @@ fun TutorialVideo(
                         if (nowPlaying) started = true
                     }
                     onError = { failed = true }
+                    onProgress = { position, duration ->
+                        durationMs = duration
+                        if (!scrubbing) positionMs = position
+                    }
                     setVideoResource(videoResource)
                     playerView = this
                 }
@@ -156,7 +177,7 @@ fun TutorialVideo(
                         color = Color.Black.copy(alpha = 0.55f),
                         contentColor = Color.White,
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
+                            .align(Alignment.TopEnd)
                             .padding(10.dp)
                             .size(40.dp)
                     ) {
@@ -164,6 +185,73 @@ fun TutorialVideo(
                             painterResource(R.drawable.ic_pause),
                             contentDescription = null,
                             modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+
+            if (durationMs > 0) {
+                val shownPosition = if (scrubbing) scrubPositionMs else positionMs
+                val timeText = stringResource(
+                    R.string.tutorial_time_range,
+                    formatDuration(shownPosition),
+                    formatDuration(durationMs)
+                )
+                val progressDescription = stringResource(R.string.tutorial_progress_desc, title)
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))
+                            )
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Slider(
+                        value = shownPosition.toFloat().coerceIn(0f, durationMs.toFloat()),
+                        onValueChange = { value ->
+                            scrubbing = true
+                            scrubPositionMs = value.roundToInt().coerceIn(0, durationMs)
+                        },
+                        onValueChangeFinished = {
+                            if (durationMs > 0) {
+                                playerView?.seekTo(scrubPositionMs)
+                                positionMs = scrubPositionMs
+                            }
+                            scrubbing = false
+                        },
+                        valueRange = 0f..durationMs.toFloat(),
+                        enabled = durationMs > 0,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(32.dp)
+                            .semantics {
+                                contentDescription = progressDescription
+                                stateDescription = timeText
+                            },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+                            activeTickColor = Color.Transparent,
+                            inactiveTickColor = Color.Transparent
+                        )
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            formatDuration(shownPosition),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
+                            formatDuration(durationMs),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
                         )
                     }
                 }
@@ -183,6 +271,7 @@ class TutorialVideoView @JvmOverloads constructor(
 
     var onPlayingChanged: ((Boolean) -> Unit)? = null
     var onError: (() -> Unit)? = null
+    var onProgress: ((positionMs: Int, durationMs: Int) -> Unit)? = null
 
     private var resourceId = 0
     private var player: MediaPlayer? = null
@@ -193,6 +282,15 @@ class TutorialVideoView @JvmOverloads constructor(
     private var userPaused = false
     private var hostPaused = false
     private var resumeAfterHostPause = false
+    private val progressHandler = Handler(Looper.getMainLooper())
+    private val progressTicker = object : Runnable {
+        override fun run() {
+            publishProgress()
+            if (playing && player != null) {
+                progressHandler.postDelayed(this, 250L)
+            }
+        }
+    }
 
     private val textureListener = object : SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
@@ -243,6 +341,7 @@ class TutorialVideoView @JvmOverloads constructor(
             mediaPlayer.setOnPreparedListener { mp ->
                 if (mp !== player) return@setOnPreparedListener
                 prepared = true
+                publishProgress()
                 if (playRequested && !userPaused && !hostPaused) {
                     playRequested = false
                     startPlayback()
@@ -304,9 +403,18 @@ class TutorialVideoView @JvmOverloads constructor(
         if (shouldResume) startPlayback()
     }
 
+    fun seekTo(positionMs: Int) {
+        val mp = player ?: return
+        if (!prepared) return
+        runCatching { mp.seekTo(positionMs.coerceAtLeast(0)) }
+        publishProgress()
+    }
+
     fun release() {
         onPlayingChanged = null
         onError = null
+        onProgress = null
+        stopProgressUpdates()
         releasePlayer(notify = false)
     }
 
@@ -328,9 +436,16 @@ class TutorialVideoView @JvmOverloads constructor(
         if (playing == value) return
         playing = value
         onPlayingChanged?.invoke(value)
+        if (value) {
+            startProgressUpdates()
+        } else {
+            stopProgressUpdates()
+            publishProgress()
+        }
     }
 
     private fun releasePlayer(notify: Boolean) {
+        stopProgressUpdates()
         val mp = player
         player = null
         if (mp != null) {
@@ -349,8 +464,30 @@ class TutorialVideoView @JvmOverloads constructor(
         if (notify) onPlayingChanged?.invoke(false)
     }
 
+    private fun startProgressUpdates() {
+        progressHandler.removeCallbacks(progressTicker)
+        progressHandler.post(progressTicker)
+    }
+
+    private fun stopProgressUpdates() {
+        progressHandler.removeCallbacks(progressTicker)
+    }
+
+    private fun publishProgress() {
+        val mp = player ?: return
+        if (!prepared) return
+        val duration = runCatching { mp.duration }.getOrDefault(0).coerceAtLeast(0)
+        val position = runCatching { mp.currentPosition }.getOrDefault(0).coerceAtLeast(0)
+        onProgress?.invoke(position, duration)
+    }
+
     override fun onDetachedFromWindow() {
         releasePlayer(notify = false)
         super.onDetachedFromWindow()
     }
+}
+
+private fun formatDuration(durationMs: Int): String {
+    val totalSeconds = durationMs.coerceAtLeast(0) / 1000
+    return String.format(Locale.US, "%d:%02d", totalSeconds / 60, totalSeconds % 60)
 }
