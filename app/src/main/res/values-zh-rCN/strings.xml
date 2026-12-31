@@ -20,6 +20,7 @@
     <string name="title_imported">导入的绘图</string>
     <string name="edited_at">编辑于 %1$s</string>
     <string name="just_now">刚刚</string>
+    <string name="home_blank_thumbnail">空白</string>
     <string name="today_at">今天 %1$s</string>
     <string name="yesterday_at">昨天 %1$s</string>
 
@@ -47,6 +48,7 @@
     <string name="error_drawing_not_found">此绘图已不可用</string>
     <string name="editor_go_back">返回</string>
     <string name="saved_drawing">绘图已保存</string>
+    <string name="save_failed">无法保存绘图</string>
     <string name="saved_svg">SVG 已保存</string>
     <string name="saved_png">PNG 已保存</string>
     <string name="could_not_capture">无法截取绘图</string>
@@ -70,7 +72,7 @@
     <string name="cd_drawing_canvas">绘图画布</string>
     <string name="cd_undo">撤销</string>
     <string name="cd_redo">重做</string>
-    <string name="tool_draw">绘制</string>
+    <string name="tool_draw">图形</string>
     <string name="tool_ink">笔画</string>
     <string name="tool_fill">填充</string>
     <string name="tool_pick">取色</string>
@@ -105,7 +107,7 @@
     <string name="fill_mode_outline">线框</string>
     <string name="ink_close_fill_hint">再次点击起点可闭合路径并填充</string>
     <string name="ink_close_outline_hint">再次点击起点可闭合路径</string>
-    <string name="generator_chip">生成器</string>
+    <string name="generator_chip">变换副本</string>
     <string name="generator_rotation">旋转</string>
     <string name="generator_scale">缩放</string>
     <string name="generator_offset_x">水平偏移</string>
@@ -140,14 +142,17 @@
     <string name="palette_family_label">色系</string>
     <string name="palette_family_chip">色系：%1$s</string>
     <string name="palette_scheme_chip">方案：%1$s</string>
-    <string name="palette_shades">色调</string>
+    <string name="palette_shades">明暗色阶</string>
     <string name="palette_custom_title">自选颜色</string>
-    <string name="palette_custom_hint">调整色相、饱和度与明度，也可在下方色阶中直接选择明暗。</string>
+    <string name="palette_custom_hint">调整色相、饱和度与明度；下方明暗色阶可直接选择颜色。</string>
     <string name="palette_hue">色相</string>
     <string name="palette_saturation">饱和度</string>
     <string name="palette_brightness">明度</string>
     <string name="palette_tones">明暗色阶</string>
     <string name="palette_selected_color">已选颜色</string>
+    <string name="palette_swatch_selected">已选中</string>
+    <string name="palette_shade_number">明暗 %1$d</string>
+    <string name="palette_swatch_description">%1$s · %2$s · %3$s</string>
     <string name="palette_scheme_label">配色方案</string>
     <string name="palette_scheme_tones">明暗色阶</string>
     <string name="palette_scheme_open_hues">开放色相</string>
@@ -221,7 +226,7 @@
     <string name="tutorial_ink_title">用点阵绘制笔画</string>
     <string name="tutorial_ink_body">先选择笔画类型：直线、圆弧或曲线，再依次点选点阵顶点。再次点击起点即可闭合路径，并用“实心”或“线框”决定闭合笔画的填充方式；点击“完成”则保留开放笔画。</string>
     <string name="tutorial_mirror_title">绘制时镜像与变换</string>
-    <string name="tutorial_mirror_body">在“绘制”或“笔画”工具中打开生成器，可以为新对象额外生成镜像、旋转、缩放或平移后的副本，原件保持不变。</string>
+    <string name="tutorial_mirror_body">在“图形”或“笔画”工具中打开“变换副本”，可以为新对象额外添加镜像、旋转、缩放或平移后的副本，原件保持不变。</string>
     <string name="tutorial_thickness_title">精确设置笔画线宽</string>
     <string name="tutorial_thickness_body">点击线宽按钮打开滑杆。可按 1 或 5 调整，也可拖动滑杆；画布缩小时可选范围会随之扩大。线宽同时用于笔画与线框图形的轮廓。</string>
     <string name="tutorial_segment_title">拉出弓形</string>
@@ -293,7 +298,7 @@
     <string name="settings_about">关于 Geolace</string>
     <string name="settings_show_welcome">再次查看欢迎页</string>
     <string name="welcome_title">欢迎使用 Geolace</string>
-    <string name="welcome_body">在随视角缩放的点阵上，用点、圆弧和多边形绘图。添加贴合点阵的笔画，用生成器生成镜像或变换副本，线宽可从细如发丝调到醒目粗线。</string>
+    <string name="welcome_body">在随视角缩放的点阵上，用点、圆弧和多边形绘图。添加贴合点阵的笔画与镜像、变换副本，线宽可从细如发丝调到醒目粗线。</string>
     <string name="welcome_feature_grid">随缩放变化并自动吸附的点阵</string>
     <string name="welcome_feature_ink">带线宽、端点与连接样式的点阵笔画</string>
     <string name="welcome_feature_selection">选择、移动、复制对象并编辑端点</string>

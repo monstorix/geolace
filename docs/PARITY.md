@@ -22,17 +22,17 @@ implemented.
 | Colour pick | Pick tool reads hit shape colour else background | Done |
 | Erase shape | Delete tool deletes hit shape | Done |
 | Select, multi-select, move, duplicate, reorder | Long-press selects topmost shape; tapping adds or removes objects; drag moves the selection as one undo entry; to back/backward/forward/front, duplicate and delete actions operate on the selection | Done (`EditorControllerTest`; device gesture tests) |
-| Copy, cut, paste and batch recolor | Internal shape clipboard; pasted/duplicated objects are offset by one lattice step and selected; choosing a color while objects are selected recolors them together as one undo entry, while schemes only change the visible swatches | Done (`EditorControllerTest`, smoke test, device gesture test; manual device check) |
-| Point/vertex editing | A single selected polygon, circle, arc or stroke exposes its defining points; drag snaps a point to the lattice with one undo entry; polygons can drop a vertex when more than three remain, and strokes can drop a segment when more than one remains | Done (`EditorControllerTest`; manual device check) |
-| Per-object style and ordering | One unified z-order list holds geometry and strokes with independent color, fill/outline, width, cap/join and generator settings; reordering never shares or replaces styles, so no separate layer model is needed | Done (`GmmCodecTest`, `EditorControllerTest`) |
+| Copy, cut, paste and batch recolor | Internal shape clipboard; pasted/duplicated objects are offset by one dot-grid step and selected; choosing a color while objects are selected recolors them together as one undo entry, while schemes only change the visible swatches | Done (`EditorControllerTest`, smoke test, device gesture test; manual device check) |
+| Point/vertex editing | A single selected polygon, circle, arc or stroke exposes its defining points; drag snaps a point to the dot grid with one undo entry; polygons can drop a vertex when more than three remain, and strokes can drop a segment when more than one remains | Done (`EditorControllerTest`; manual device check) |
+| Per-object style and ordering | One unified z-order list holds geometry and strokes with independent color, Solid/Outline style, width, cap/join and transform-copy settings; reordering never shares or replaces styles, so no separate layer model is needed | Done (`GmmCodecTest`, `EditorControllerTest`) |
 | Undo/redo | Snapshot stack covering geometry edits, point-defined stroke edits, moves, duplication, colour/fill/background and reorder | Done |
-| Unified lattice strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive lattice snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/color and generator transforms (mirror 0–3, rotation, scale, offset); shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
-| Generator transforms | Geometry and strokes carry `mirrorStyle` 0–3 plus `generatorRotation` (0–359°), `generatorScale` (0.1–10) and `generatorOffsetX/Y` (±10000); draw/export/hit-test/bounds add one mirrored-then-rotated/scaled/translated companion around the world origin while the original remains editable; orthogonal arc transforms flip sweep for single-axis mirrors, other angles sample the arc; v5 codec round-trips the fields with legacy defaults (mirror 0, rotation 0, scale 1, offsets 0) | Done (`GeoMathTest`, `InkRendererTest`, `GmmCodecTest`, `SvgExporterTest`; device gesture test) |
-| Shared filled/outline mode | Geometry shapes carry `fill` (legacy default true) and `outlineThickness`; the Draw and Ink tools share one closed-style switch. Outline geometry renders and exports as an outline with round caps/joins; selection hit-tests and bounds account for the stroke width | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, `EditorControllerTest`; device gesture test) |
-| Bottom tool panel and selection actions | Draw and Ink options sit in `FlowRow` rows; width, line style and Generator settings expand inline in the full-width bottom panel rather than modal dialogs, and the toolbar can be collapsed with its chevron; the right-side color panel slides over part of the canvas only. Selection exposes rotate-left/right, flip-horizontal/vertical, Copy, Paste, Duplicate, Delete and More; More holds cut, depth order and vertex deletion. Checked in centered and one-handed layouts | Done (device gesture tests; manual panel/color-panel/one-handed check) |
-| Stroke caps, joins and closed-stroke fill | Butt/round/square caps and miter/round/bevel joins; tapping the first point again closes the path, and the shared Filled/Outline switch decides whether the closed stroke is filled or an outline. Finish leaves it open and unfilled. Legacy `fill: true` open strokes are normalized on read/write; closed outlines are preserved; style persists in `.gmm` and renders in editor, PNG and SVG | Done (`EditorControllerTest`, `InkRulesTest`, `SvgExporterTest`, `InkRendererTest`; device gesture test) |
+| Unified point-snapped strokes | `GeoShape` with `shapeType` 3 and `InkPath` (segments + style); same Y-up world coordinates and adaptive point-grid snapping as geometry; line, quarter/full arcs, bezier (3/5/7/9 points) and close segments; thickness/cap/join/color and transform-copy settings (mirror 0–3, rotation, scale, offset); shared Finish/Clear, pick, erase, select, reorder, undo/redo, persistence and export | Done (`InkRulesTest`, `InkRendererTest`, `GmmCodecTest`, `DrawingRepositoryTest`) |
+| Transform copies | Geometry and strokes carry `mirrorStyle` 0–3 plus `generatorRotation` (0–359°), `generatorScale` (0.1–10) and `generatorOffsetX/Y` (±10000); draw/export/hit-test/bounds add one mirrored-then-rotated/scaled/translated companion around the world origin while the original remains editable; orthogonal arc transforms flip sweep for single-axis mirrors, other angles sample the arc; v5 codec round-trips the fields with legacy defaults (mirror 0, rotation 0, scale 1, offsets 0) | Done (`GeoMathTest`, `InkRendererTest`, `GmmCodecTest`, `SvgExporterTest`; device gesture test) |
+| Shared Solid/Outline mode | Geometry shapes carry `fill` (legacy default true) and `outlineThickness`; the Shapes and Strokes tools share one closed-style switch. Outline geometry renders and exports as an outline with round caps/joins; selection hit-tests and bounds account for the stroke width | Done (`GeoMathTest`, `GmmCodecTest`, `SvgExporterTest`, `EditorControllerTest`; device gesture test) |
+| Bottom tool panel and selection actions | Shapes and Strokes options sit in `FlowRow` rows; width, line style and Transform copy settings expand inline in the full-width bottom panel rather than modal dialogs, and the toolbar can be collapsed with its chevron; the right-side color panel slides over part of the canvas only. Tool-row icons keep stable anchors across parameter and parameterless tools. Selection exposes rotate-left/right, flip-horizontal/vertical, Copy, Paste, Duplicate, Delete and More; More holds cut, depth order and vertex deletion. Checked in centered and one-handed layouts | Done (device gesture tests; manual panel/color-panel/one-handed check; current UX round awaiting device rerun) |
+| Stroke caps, joins and closed-stroke fill | Butt/round/square caps and miter/round/bevel joins; tapping the first point again closes the path, and the shared Solid/Outline switch decides whether the closed stroke is filled or an outline. Finish leaves it open and unfilled. Legacy `fill: true` open strokes are normalized on read/write; closed outlines are preserved; style persists in `.gmm` and renders in editor, PNG and SVG | Done (`EditorControllerTest`, `InkRulesTest`, `SvgExporterTest`, `InkRendererTest`; device gesture test) |
 | Precise stroke width | Viewport-aware picker range (starts at 100 and grows as the canvas zooms out, up to 200000 drawing units), ±1/±5 steps, logarithmic slider and live pixel readout; stored width scales with zoom and is preserved by exports; previews keep a 1.2px hairline floor | Done (`InkRulesTest`, `EditorControllerTest`, `SvgExporterTest`; device inline width test) |
-| Adaptive canvas reference marks | Lattice dots, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
+| Adaptive canvas reference marks | Dot-grid marks, pending points, arc handles and stroke vertices pick a contrasting light/dark ink from the surface underneath; active handles get a halo | Done (`CanvasContrastTest`, device review) |
 | Pan and pinch zoom, no fling inertia | Compose transform gestures over a Y-up world camera | Partial |
 | Adaptive dot grid and snap | Grid spacing derived from camera height and subdivides as the view zooms in; a border and notice mark the maximum-zoom limit; tap snapping uses the current grid; hidden in camera mode | Done (`EditorControllerTest`; device zoom-limit test) |
 | Read-only sample view | Own 10-shape sample (6 filled shapes + 4 point-defined stroke objects, 7 segments) with thinner 2–4 unit strokes, pan/zoom and fitted camera | Done (`DrawingRepositoryTest`, smoke test) |
@@ -54,9 +54,10 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; the right-side color panel holds a family chip and a scheme chip (tonal scale, open hues, analogous, monochrome, complement, split complement, rectangle, triad, square) above the final-color grid, with the custom color editor folded underneath; Graphite hides the scheme selector | Done (`PalettesTest`, smoke test, manual device check) |
-| Direct color picking | The side color panel shows family chips, the color scheme selector, optional neutrals and the final colors directly; schemes only change the swatches, and tapping a swatch applies its color (or recolors the current selection); recent picks are kept for quick reuse | Done (smoke test + device review) |
+| Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; the right-side color panel uses 44dp family dots (no duplicate family dropdown), a scheme dropdown (tonal scale, open hues, analogous, monochrome, complement, split complement, rectangle, triad, square), 8 directly selectable shades, current-color injection/selection, recent colors and a folded custom editor; Graphite hides the scheme selector; height wraps content and the panel has no dead space when custom is folded; the top-bar palette button shows a current-color dot | Done (`PalettesTest`, smoke test, manual device check before the 2026-12-31 palette refinements; device rerun pending) |
+| Direct color picking | The side color panel shows family dots, the color scheme selector, optional neutrals and the final colors directly; schemes only change the swatches, and tapping a swatch applies its color (or recolors the current selection); recent picks are kept for quick reuse; the current color is always present in the displayed shade grid | Done (smoke test + device review; current color injection covered by smoke test) |
 | Custom colors | Tonal scale generated from the current hue/saturation, alongside hue/saturation/brightness sliders; with a selection active the custom tab applies through an explicit button | Done (`PalettesTest` tonal-scale test + device review) |
+| Palette accessibility and focus | Swatches expose family, shade index and full hex in `contentDescription`, plus selected/state description; opening the color panel clears background semantics and moves initial focus to the close button; closing returns focus to the palette trigger button; 44dp family-dot touch targets | Done (smoke test; current UX round awaiting device/TalkBack pass) |
 | Persist palette/filter/background/colour | `.gmm` semantic and short palette keys, `colorFilter.a`, `bgColor`, `color` | Done |
 | Day/night themes and app colors | Explicit light and dark brand Material 3 schemes, System/Light/Dark theme modes, and an independent Brand/System app-color source (dynamic wallpaper palette on Android 12+, brand fallback on older versions); app chrome only, drawing colors never change; forced system dark opt-out; MIUI metadata opt-out | Done (`AppSettingsTest`, smoke test, manual device check) |
 
@@ -64,13 +65,13 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete | Done (smoke test) |
+| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete; blank drawings show a neutral dot-grid placeholder instead of a full bright thumbnail | Done (smoke test; placeholder awaiting device review) |
 | Settings | Local settings apply immediately: theme, app colors, default stroke width, default filled/outline closed paths, one-handed toolbar placement, editor toolbar visibility and replaying the first-run welcome; no feedback entry is shown | Done (`AppSettingsTest`, smoke test, manual device check) |
-| Welcome/onboarding | First-run welcome with start action; skipping after first completion, replayable from Settings; no analytics | Done (smoke test, manual device check) |
-| One-handed toolbar | Editor toolbar can be centered or moved left/right for thumb reach; a small bottom button restores it when the toolbar is hidden, without hiding the lattice or top bar | Done (smoke test; manual device check) |
-| Tutorials | Twelve cards: eleven MP4 clips with posters plus one text card, including lattice ink, the Generator, precise width and depth editing; copy matches the current Filled/Outline chip and More menu; TextureView player; posters and videos use the hooked-G mark | Done (Robolectric; regenerated clips device playback checked) |
+| Welcome/onboarding | First-run welcome with start action; feature icons use neutral surface backgrounds; skipping after first completion, replayable from Settings; no analytics | Done (smoke test, manual device check) |
+| One-handed toolbar | Editor toolbar can be centered or moved left/right for thumb reach; a small bottom button restores it when the toolbar is hidden, without hiding the dot grid or top bar | Done (smoke test; manual device check) |
+| Tutorials | Twelve cards: eleven MP4 clips with posters plus one text card, including point-snapped strokes, Transform copies, precise width and depth editing; copy matches the current Solid/Outline chip, Shapes/Strokes labels and More menu; TextureView player; posters and videos use the hooked-G mark | Done (Robolectric; regenerated clips device playback checked) |
 | Sample drawing | `res/raw/sample_meadow.gmm` (“Lakeside study”), generated by `tools/generate_sample.py`; 10 shapes (6 filled shapes + 4 world-space stroke shapes, 7 segments) with 2–4 unit strokes; read-only viewer | Done |
-| Tutorial clips and posters | Generated by `tools/generate_tutorials.py`; every control point, handle and cursor lands on the centred 48 px dot lattice | Done (asset generation + contact-sheet visual check) |
+| Tutorial clips and posters | Generated by `tools/generate_tutorials.py`; every control point, handle and cursor lands on the centred 48 px dot grid | Done (asset generation + contact-sheet visual check) |
 | Brand/UI icons | Hooked-G mark (ivory open ring + amber riser on ink-blue gradient); adaptive, monochrome and density fallback launcher icons; complete UI vector set; generated by `tools/generate_icons.py` | Done (asset generation + preview check) |
 | About, licences, privacy | Local screens; licence list covers AndroidX/Compose, Kotlin, Gson and Dotgrid (creative inspiration, MIT); credits thank Geomme as the starting inspiration; privacy states no analytics/network/permissions and `Pictures/Geolace` captures | Done (smoke test) |
 | Wallpaper / notification actions | Not implemented | Not yet |
@@ -119,11 +120,11 @@ implemented.
   close-to-fill/outline, shared fill/outline mode, multi-select copy/paste/batch
   recolor, vertex drag/delete, selected-object rotation/flip, stable tool-row
   anchors across tool switches, and the maximum-zoom grid notice). All fifteen tests passed together on a connected
-  1440×3200 Android 17 device after the bottom-panel/side-panel and P0/P1 UI updates. Keep
+  1440×3200 Android 17 device before the 2026-12-31 UX round; the current round's changes have unit coverage but need a device rerun. Keep
   the screen awake during the run; a screen timeout stops the activity and
   breaks the Compose test hierarchy.
 - Manual device pass on the unified v5 build: old v4 files migrate and show
-  their strokes; a new lattice line stroke is saved as `version: 5` with
+  their strokes; a new dot-grid line stroke is saved as `version: 5` with
   `shapeType: 3`; sample drawing renders the 10 unified shapes; regenerated
   grid-aligned tutorial posters and video playback were confirmed.
 - The Geolace rename, direct color side panel, rewritten About/privacy/tutorial
@@ -145,16 +146,26 @@ implemented.
   swatch selection), multi-select hint, batch recolor, copy/paste, and
   polygon vertex handle drag/delete.
 - Manual device pass after the bottom-panel/side-panel update: the full-width
-  Draw/Ink tool rows fit in one-handed left mode; the width panel expands
+  Shapes/Strokes tool rows fit in one-handed left mode; the width panel expands
   inline inside the bottom panel with its slider and step buttons; the color
   panel slides in from the right with its close button, family/scheme chips
-  and folded custom section; the Generator mirror/rotation/scale/offset
+  and folded custom section; the Transform copy mirror/rotation/scale/offset
   controls open in the same bottom panel; object rotation and flips pass the
   connected gesture test.
 - P3 app-color modes, single-page palette, toolbar show/hide button and
-  Generator controls are covered by the smoke/unit suites and the connected
+  Transform copy controls are covered by the smoke/unit suites and the connected
   device pass; the remaining device gap is a manual full-matrix pass across
   every theme/one-handed combination.
+- 2026-12-31 UX round (first-tier items 1–5): unit/Robolectric suite passes
+  **82 tests** and `assembleDebug` succeeds. Additions: palette re-layout with
+  current-color dot/injection, 44dp family dots, swatch/accessibility labels
+  and panel focus isolation; Shapes/Strokes, Solid/Outline, Transform copy and
+  dot-grid terminology; save success/failure feedback driven by
+  `EditorController.saveEvent`; 180ms inline-panel/content transitions keeping
+  the tool rail fixed; blank-drawing dot-grid placeholder, neutral welcome
+  feature icons and rounded-corner token unification. The connected device
+  suite was not rerun after these changes because no device was attached; this
+  is the remaining verification gap.
 
 ## Not verified / known gaps
 

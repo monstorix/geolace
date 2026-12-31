@@ -511,7 +511,38 @@ fun DrawingThumbnail(
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         val drawing = file
         if (drawing != null) {
-            Canvas(Modifier.fillMaxSize()) {
+            val hasContent = drawing.shapes.any { !it.deleted }
+            if (!hasContent) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    Canvas(Modifier.size(32.dp)) {
+                        val radius = 1.3.dp.toPx()
+                        val step = size.width / 3f
+                        for (column in 0..2) {
+                            for (row in 0..2) {
+                                drawCircle(
+                                    color = dotColor,
+                                    radius = radius,
+                                    center = Offset(
+                                        x = step * (column + 0.5f),
+                                        y = step * (row + 0.5f)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.home_blank_thumbnail),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else Canvas(Modifier.fillMaxSize()) {
                 drawRect(Color(drawing.bgColor))
                 val bounds = GeoMath.bounds(drawing.shapes) ?: return@Canvas
                 val fit = GeoMath.fitCamera(bounds, size.width / size.height)

@@ -237,7 +237,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            shape = RoundedCornerShape(22.dp),
+            shape = GeolaceCardShape,
             color = Color(0xD91B1F22),
             contentColor = Color.White
         ) {

@@ -52,11 +52,12 @@ run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass. All fifteen instrumentation tests pass
-on a connected 1440×3200 Android 17 device after the bottom-panel and
-side-panel update. The Generator/transform UI, app color modes, toolbar
-visibility and the color side panel are covered by that pass; the remaining
-device gap is a manual full-matrix check across every theme and one-handed
+The unit and Robolectric suites pass. All fifteen instrumentation tests last
+passed on a connected 1440×3200 Android 17 device before the 2026-12-31 UX
+round; the current round (palette refinement, terminology, save/transition
+feedback, blank thumbnail and rounded-corner tokens) has unit/Robolectric
+coverage but still needs a connected-device rerun. The remaining device gap is
+that rerun plus a manual full-matrix check across every theme and one-handed
 placement.
 
 ## Assets and helper tools
@@ -83,8 +84,8 @@ app/src/main/java/io/github/monstorix/geolace/
   MainActivity.kt
   model/Models.kt            # GeoShape, DrawingFile, InkPath/InkStyle, palette/filter models
   geometry/GeoMath.kt        # arc geometry, hit testing, bounds/camera fitting
-  geometry/InkRules.kt       # stroke validation, mirroring and lattice snapping rules
-  geometry/GeneratorMath.kt  # mirror/rotation/scale/offset transform helpers
+  geometry/InkRules.kt       # stroke validation, mirroring and dot-grid snapping rules
+  geometry/GeneratorMath.kt  # mirror/rotation/scale/offset transform-copy helpers
   geometry/StrokeMath.kt     # shared stroke path commands, flattening, bounds and hit tests
   geometry/ShapeBuilder.kt   # tap-based point/arc shape state machine
   geometry/Palettes.kt       # 13-family color library, tonal generator and fused color schemes

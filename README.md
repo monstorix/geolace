@@ -1,32 +1,32 @@
 # Geolace
 
-Geolace is an Android drawing app built around a point lattice. Shapes are
+Geolace is an Android drawing app built around a dot grid. Shapes are
 placed by tapping grid points, point-snapped strokes share the same grid as
 polygons and arcs, and drawings can be exported or shared as `.gmm`, SVG or
 PNG.
 
 ## Features
 
-- **Lattice construction** — polygons, circles and quarter/half
+- **Dot grid construction** — polygons, circles and quarter/half
   circular-segment arcs from taps, with duplicate, collinear and
   self-intersection safeguards.
 - **Unified point-snapped strokes** — line, arc and bezier strokes on the
   same grid; line width stored in drawing units and scales with zoom, with
   ±1/±5 steps, an expanding logarithmic slider and a live pixel readout;
-  cap, join, Generator transforms and a shared Filled/Outline switch with the
-  geometry tools. Width, cap/join style and Generator settings expand inside the
+  cap, join, transform copies and a shared Solid/Outline switch with the
+  geometry tools. Width, cap/join style and transform settings expand inside the
   bottom tool panel instead of opening dialogs, so the drawing stays visible
   while adjusting them. Closed strokes can be filled or left as outlines; open
   strokes stay unfilled.
-- **Generator transforms** — shapes and point-snapped strokes can carry one
+- **Transform copies** — shapes and point-snapped strokes can carry one
   generated companion copy, mirrored across the X/Y axes and then rotated,
-  scaled and offset around the world origin. Open Generator in Draw or Ink to
+  scaled and offset around the world origin. Open Transform copy in Shapes or Strokes to
   adjust it; the original stays editable in place and the companion follows.
 - **Color selection** — a right-side color panel keeps part of the canvas in
   view; 104 colors across 13 families, with final shades shown directly;
   recent colors; custom hue, saturation and brightness
-  sliders with a tonal scale. A color-scheme selector adds the useful older
-  palette logic (tonal scale, open hues, analogous, monochrome, complement,
+  sliders with a shade scale. A color-scheme selector adds the useful older
+  palette logic (shades, open hues, analogous, monochrome, complement,
   split complement, rectangle, triad and square) without changing the direct
   swatch flow: a scheme only changes the swatches below, and tapping a
   swatch is what applies its final color.
@@ -39,9 +39,9 @@ PNG.
   flip-vertical actions sit beside Copy, Paste, Duplicate, Delete and More;
   More holds cut, depth order and vertex deletion. Selected shapes get a dashed
   outline, bounding box and a short hint so the active shape is easy to spot.
-- **Canvas navigation** — pan and pinch zoom, adaptive lattice spacing and
+- **Canvas navigation** — pan and pinch zoom, adaptive dot grid spacing and
   reference marks that keep their contrast against the drawing surface. The
-  dot lattice keeps subdividing as you zoom in; at the maximum zoom a border
+  dot grid keeps subdividing as you zoom in; at the maximum zoom a border
   and a notice confirm that the finest grid has been reached.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,
   rename, duplicate, trash/restore, share and export as `.gmm`, SVG or PNG,
@@ -51,7 +51,7 @@ PNG.
 - **Settings and onboarding** — a first-run welcome screen and a settings
   screen for theme (system/light/dark), app colors (brand or system wallpaper
   palette on Android 12+, app chrome only), default stroke width, default
-  filled/outline closed paths, one-handed toolbar placement, showing or
+  solid/outline closed paths, one-handed toolbar placement, showing or
   hiding the editor toolbar, and replaying the welcome page. Preferences stay
   on the device.
 - **Offline by design** — no ads, analytics, crash reporting or network

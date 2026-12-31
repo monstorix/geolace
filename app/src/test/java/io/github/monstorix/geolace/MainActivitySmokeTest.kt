@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.geometry.Palettes
 import org.junit.Rule
@@ -30,6 +32,15 @@ class MainActivitySmokeTest {
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithContentDescription(description)
                 .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForFocus(description: String) {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithContentDescription(description)
+                .fetchSemanticsNodes().any {
+                    it.config.getOrNull(SemanticsProperties.Focused) == true
+                }
         }
     }
 
@@ -95,9 +106,13 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
         waitForText(s(R.string.palette_standard))
         waitForText(s(R.string.palette_shades))
+        composeRule.onNodeWithContentDescription(s(R.string.cd_drawing_canvas)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_colors)).assertDoesNotExist()
+        waitForFocus(s(R.string.action_close))
         val color = Palettes.groups[0][0]
         val hex = String.format(Locale.US, "#%06X", color and 0xFFFFFF)
-        composeRule.onNodeWithContentDescription(hex).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(hex, substring = true)
+            .performScrollTo().performClick()
         waitForText(s(R.string.palette_recent))
         composeRule.onNodeWithContentDescription(s(R.string.palette_custom_title))
             .performScrollTo().performClick()
@@ -108,11 +123,21 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithText(s(R.string.palette_scheme_complement)).performClick()
         waitForText(s(R.string.palette_include_neutrals))
 
-        composeRule.onNodeWithContentDescription(s(R.string.palette_family_label))
-            .performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(s(R.string.palette_family_label)).assertDoesNotExist()
         val secondFamily = composeRule.activity.resources
             .getStringArray(R.array.palette_group_names)[1]
-        composeRule.onNodeWithText(secondFamily).performClick()
+        composeRule.onNodeWithContentDescription(secondFamily)
+            .performScrollTo().performClick()
+        val injectedDescription = s(
+            R.string.palette_swatch_description,
+            s(R.string.palette_current_color),
+            s(R.string.palette_custom_title),
+            hex
+        )
+        composeRule.onNodeWithContentDescription(injectedDescription).assertExists()
+        composeRule.onNodeWithContentDescription(s(R.string.action_close)).performClick()
+        waitForDescription(s(R.string.cd_drawing_canvas))
+        waitForFocus(s(R.string.cd_colors))
     }
 
     @Test

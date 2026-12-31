@@ -11,6 +11,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -19,6 +22,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +63,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -90,17 +97,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -118,6 +129,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,6 +163,7 @@ import io.github.monstorix.geolace.render.InkRenderer
 import io.github.monstorix.geolace.render.ShapeRenderer
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
@@ -228,11 +243,40 @@ private fun EditorContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showPalette by remember { mutableStateOf(false) }
+    var restorePaletteFocus by remember { mutableStateOf(false) }
+    val paletteButtonFocus = remember { FocusRequester() }
     var menuOpen by remember { mutableStateOf(false) }
     var showTitleDialog by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf("") }
+    var savedNoticeVisible by remember { mutableStateOf(false) }
+    val saveEvent = controller.saveEvent
+    val saveFailed = saveEvent?.success == false
+    LaunchedEffect(saveEvent) {
+        if (saveEvent?.success == true) {
+            savedNoticeVisible = true
+            delay(1500)
+            savedNoticeVisible = false
+        } else if (saveEvent != null) {
+            savedNoticeVisible = false
+        }
+    }
 
-    BackHandler(enabled = showPalette) { showPalette = false }
+    fun closePalette() {
+        if (showPalette) {
+            showPalette = false
+            restorePaletteFocus = true
+        }
+    }
+
+    LaunchedEffect(showPalette) {
+        if (!showPalette && restorePaletteFocus) {
+            restorePaletteFocus = false
+            withFrameNanos { }
+            runCatching { paletteButtonFocus.requestFocus() }
+        }
+    }
+
+    BackHandler(enabled = showPalette) { closePalette() }
 
     val gmmLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -330,8 +374,9 @@ private fun EditorContent(
         topBar = {
             if (!controller.cameraMode) {
                 TopAppBar(
+                    modifier = if (showPalette) Modifier.clearAndSetSemantics {} else Modifier,
                     navigationIcon = {
-                        IconButton(onClick = { if (showPalette) showPalette = false else onBack() }) {
+                        IconButton(onClick = { if (showPalette) closePalette() else onBack() }) {
                             Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.cd_back))
                         }
                     },
@@ -362,13 +407,24 @@ private fun EditorContent(
                         IconButton(
                             onClick = {
                                 menuOpen = false
-                                showPalette = !showPalette
-                            }
+                                if (showPalette) closePalette() else showPalette = true
+                            },
+                            modifier = Modifier.focusRequester(paletteButtonFocus)
                         ) {
-                            Icon(
-                                painterResource(R.drawable.ic_palette),
-                                contentDescription = stringResource(R.string.cd_colors)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    painterResource(R.drawable.ic_palette),
+                                    contentDescription = stringResource(R.string.cd_colors)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(controller.color))
+                                        .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                                )
+                            }
                         }
                         Box {
                             IconButton(
@@ -432,7 +488,9 @@ private fun EditorContent(
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
             val paletteWidth = minOf(maxWidth * 0.82f, 320.dp)
-            DrawingCanvas(controller, Modifier.fillMaxSize())
+            val backgroundSemantics =
+                if (showPalette) Modifier.clearAndSetSemantics {} else Modifier
+            DrawingCanvas(controller, Modifier.fillMaxSize().then(backgroundSemantics))
             if (!controller.cameraMode && controller.maxZoomReached) {
                 Box(
                     modifier = Modifier
@@ -441,8 +499,9 @@ private fun EditorContent(
                         .border(
                             width = 2.dp,
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = GeolaceControlShape
                         )
+                        .then(backgroundSemantics)
                 )
             }
             val selectedCount = controller.selectedIndices.size
@@ -452,7 +511,8 @@ private fun EditorContent(
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 12.dp),
+                        .padding(top = 12.dp)
+                        .then(backgroundSemantics),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -470,7 +530,12 @@ private fun EditorContent(
                 }
             }
             if (!controller.cameraMode) {
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .then(backgroundSemantics)
+                ) {
                     val controlsAlignment = when (oneHandedMode) {
                         OneHandedMode.LEFT -> Alignment.Start
                         OneHandedMode.RIGHT -> Alignment.End
@@ -522,17 +587,20 @@ private fun EditorContent(
                     Modifier
                         .fillMaxSize()
                         .background(Color.Black.copy(alpha = 0.28f))
-                        .clickable { showPalette = false }
+                        .clickable { closePalette() }
+                        .clearAndSetSemantics {}
                 )
             }
             AnimatedVisibility(
                 visible = showPalette,
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(vertical = 8.dp),
                 enter = slideInHorizontally { it } + fadeIn(),
                 exit = slideOutHorizontally { it } + fadeOut()
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxHeight().width(paletteWidth),
+                    modifier = Modifier.width(paletteWidth),
                     shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     tonalElevation = 3.dp,
@@ -540,7 +608,7 @@ private fun EditorContent(
                 ) {
                     PaletteSheet(
                         controller = controller,
-                        onClose = { showPalette = false }
+                        onClose = { closePalette() }
                     )
                 }
             }
@@ -549,7 +617,8 @@ private fun EditorContent(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(24.dp)
-                    .navigationBarsPadding(),
+                    .navigationBarsPadding()
+                    .then(backgroundSemantics),
                 enter = scaleIn() + fadeIn(),
                 exit = scaleOut() + fadeOut()
             ) {
@@ -572,7 +641,8 @@ private fun EditorContent(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(12.dp),
+                    .padding(12.dp)
+                    .then(backgroundSemantics),
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
@@ -589,6 +659,62 @@ private fun EditorContent(
                         contentDescription = stringResource(R.string.cd_exit_camera_mode),
                         modifier = Modifier.size(20.dp)
                     )
+                }
+            }
+            AnimatedVisibility(
+                visible = saveFailed || savedNoticeVisible,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 56.dp)
+                    .then(backgroundSemantics),
+                enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it / 2 },
+                exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 2 }
+            ) {
+                if (saveFailed) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        tonalElevation = 2.dp,
+                        shadowElevation = 3.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 16.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(R.string.save_failed),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            TextButton(onClick = { controller.saveNow() }) {
+                                Text(stringResource(R.string.action_retry))
+                            }
+                        }
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        tonalElevation = 2.dp,
+                        shadowElevation = 3.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.saved_drawing),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1131,54 +1257,90 @@ private fun EditorControls(
                 .fillMaxWidth()
                 .navigationBarsPadding()
         ) {
-            if (visiblePanel != null && !hasContextActions) {
-                key(visiblePanel) {
-                    InspectorTray {
-                        when (visiblePanel) {
-                            InlinePanel.Thickness -> ThicknessControls(
-                                thickness = controller.activeInkStyle().thickness,
-                                maxThickness = controller.thicknessLimit(),
-                                pixelWidth = controller.thicknessPixels(controller.activeInkStyle().thickness),
-                                onThicknessChange = { controller.chooseInkThickness(it) },
-                                onThicknessStep = { controller.stepInkThickness(it) }
-                            )
-                            InlinePanel.Style -> InkStyleControls(
-                                lineCap = controller.activeInkStyle().lineCap,
-                                lineJoin = controller.activeInkStyle().lineJoin,
-                                onCap = { controller.chooseInkLineCap(it) },
-                                onJoin = { controller.chooseInkLineJoin(it) }
-                            )
-                            InlinePanel.GeneratorDraw -> GeneratorControls(
-                                spec = controller.geometryGenerator(),
-                                onSpecChange = { controller.chooseGeometryGenerator(it) },
-                                onDismiss = { activePanel = null }
-                            )
-                            InlinePanel.GeneratorInk -> GeneratorControls(
-                                spec = controller.inkGenerator(),
-                                onSpecChange = { controller.chooseInkGenerator(it) },
-                                onDismiss = { activePanel = null }
-                            )
+            AnimatedContent(
+                targetState = if (!hasContextActions) visiblePanel else null,
+                transitionSpec = {
+                    val enter = expandVertically(
+                        animationSpec = tween(180),
+                        expandFrom = Alignment.Bottom,
+                        clip = false
+                    ) + fadeIn(tween(180))
+                    val exit = shrinkVertically(
+                        animationSpec = tween(180),
+                        shrinkTowards = Alignment.Bottom,
+                        clip = false
+                    ) + fadeOut(tween(180))
+                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                },
+                label = "inspectorTray"
+            ) { panel ->
+                if (panel != null) {
+                    key(panel) {
+                        InspectorTray {
+                            when (panel) {
+                                InlinePanel.Thickness -> ThicknessControls(
+                                    thickness = controller.activeInkStyle().thickness,
+                                    maxThickness = controller.thicknessLimit(),
+                                    pixelWidth = controller.thicknessPixels(controller.activeInkStyle().thickness),
+                                    onThicknessChange = { controller.chooseInkThickness(it) },
+                                    onThicknessStep = { controller.stepInkThickness(it) }
+                                )
+                                InlinePanel.Style -> InkStyleControls(
+                                    lineCap = controller.activeInkStyle().lineCap,
+                                    lineJoin = controller.activeInkStyle().lineJoin,
+                                    onCap = { controller.chooseInkLineCap(it) },
+                                    onJoin = { controller.chooseInkLineJoin(it) }
+                                )
+                                InlinePanel.GeneratorDraw -> GeneratorControls(
+                                    spec = controller.geometryGenerator(),
+                                    onSpecChange = { controller.chooseGeometryGenerator(it) },
+                                    onDismiss = { activePanel = null }
+                                )
+                                InlinePanel.GeneratorInk -> GeneratorControls(
+                                    spec = controller.inkGenerator(),
+                                    onSpecChange = { controller.chooseInkGenerator(it) },
+                                    onDismiss = { activePanel = null }
+                                )
+                            }
                         }
                     }
                 }
             }
-            if (hasContextActions) {
-                ContextActionShelf(
-                    controller = controller,
-                    hasPending = hasPending,
-                    hasSelection = hasSelection,
-                    hasClipboard = hasClipboard,
-                    horizontalAlignment = horizontalAlignment,
-                    showMoreMenu = showMoreMenu,
-                    onShowMoreMenuChange = { showMoreMenu = it }
-                )
-            } else {
-                ToolOptions(
-                    controller = controller,
-                    activePanel = activePanel,
-                    onPanelChange = { activePanel = it },
-                    horizontalAlignment = horizontalAlignment
-                )
+            AnimatedContent(
+                targetState = hasContextActions,
+                transitionSpec = {
+                    val enter = expandVertically(
+                        animationSpec = tween(180),
+                        expandFrom = Alignment.Bottom,
+                        clip = false
+                    ) + fadeIn(tween(180))
+                    val exit = shrinkVertically(
+                        animationSpec = tween(180),
+                        shrinkTowards = Alignment.Bottom,
+                        clip = false
+                    ) + fadeOut(tween(180))
+                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                },
+                label = "editorOptions"
+            ) { contextActions ->
+                if (contextActions) {
+                    ContextActionShelf(
+                        controller = controller,
+                        hasPending = hasPending,
+                        hasSelection = hasSelection,
+                        hasClipboard = hasClipboard,
+                        horizontalAlignment = horizontalAlignment,
+                        showMoreMenu = showMoreMenu,
+                        onShowMoreMenuChange = { showMoreMenu = it }
+                    )
+                } else {
+                    ToolOptions(
+                        controller = controller,
+                        activePanel = activePanel,
+                        onPanelChange = { activePanel = it },
+                        horizontalAlignment = horizontalAlignment
+                    )
+                }
             }
             if (hasContextActions || controller.tool == Tool.DRAW || controller.tool == Tool.INK) {
                 HorizontalDivider(
@@ -1204,7 +1366,7 @@ private fun InspectorTray(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 2.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = GeolaceMediaShape,
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
@@ -1308,7 +1470,7 @@ private fun ToolButton(
     Column(
         modifier = modifier
             .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(GeolaceControlShape)
             .background(containerColor)
             .selectable(
                 selected = selected,
@@ -1430,7 +1592,7 @@ private fun InkTypeSelector(controller: EditorController) {
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(GeolaceControlShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -1447,7 +1609,7 @@ private fun InkTypeSelector(controller: EditorController) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(GeolaceControlShape)
                     .background(
                         if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                     )
@@ -1772,7 +1934,7 @@ private fun PanelChip(
     Row(
         modifier = modifier
             .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(GeolaceControlShape)
             .background(containerColor)
             .then(descriptionModifier)
             .selectable(
@@ -2101,7 +2263,7 @@ private fun ThicknessStepButton(
         modifier = Modifier
             .height(44.dp)
             .widthIn(min = 44.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(GeolaceControlShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .semantics { contentDescription = description }
             .clickable(onClick = onClick)
@@ -2134,7 +2296,7 @@ private fun ActionLabelButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier,
-            shape = RoundedCornerShape(12.dp),
+            shape = GeolaceControlShape,
             contentPadding = contentPadding
         ) {
             ActionLabelContent(iconRes, label)
@@ -2144,7 +2306,7 @@ private fun ActionLabelButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier,
-            shape = RoundedCornerShape(12.dp),
+            shape = GeolaceControlShape,
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 contentColor = MaterialTheme.colorScheme.onSurface
@@ -2178,7 +2340,7 @@ private fun ActionIconButton(
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
+        shape = GeolaceControlShape,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = if (emphasized) {
                 MaterialTheme.colorScheme.primary
@@ -2218,9 +2380,9 @@ private fun PaletteSheet(
         }
         mutableStateOf(initial)
     }
-    var familyMenu by remember { mutableStateOf(false) }
     var schemeMenu by remember { mutableStateOf(false) }
     var customExpanded by remember { mutableStateOf(false) }
+    val closeFocusRequester = remember { FocusRequester() }
     var hsv by remember {
         mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(controller.color, it) })
     }
@@ -2229,7 +2391,6 @@ private fun PaletteSheet(
     val withNeutrals = controller.palette.withNeutrals
     val graphite = familyIndex == Palettes.groups.lastIndex
     val selectionCount = controller.selectedIndices.size
-    val familyDesc = stringResource(R.string.palette_family_label)
     val schemeDesc = stringResource(R.string.palette_scheme_label)
     val customToggleDesc = stringResource(R.string.palette_custom_title)
     val legacySchemeLabels = listOf(
@@ -2248,47 +2409,58 @@ private fun PaletteSheet(
         Palettes.TONES_SCHEME -> R.string.palette_scheme_tones
         else -> legacySchemeLabels[scheme.coerceIn(0, legacySchemeLabels.lastIndex)]
     }
-    val shades = Palettes.schemeColors(scheme, familyIndex, withNeutrals).distinct()
+    val baseShades = Palettes.schemeColors(scheme, familyIndex, withNeutrals).distinct()
+    val currentInBase = baseShades.contains(controller.color)
+    val shades = if (currentInBase) baseShades else listOf(controller.color) + baseShades
     val familyName = groupNames.getOrElse(familyIndex) { "" }
+
+    LaunchedEffect(Unit) {
+        if (onClose != null) {
+            withFrameNanos { }
+            runCatching { closeFocusRequester.requestFocus() }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 24.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.palette_colors),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.palette_current_color),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        currentHex,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.palette_colors),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
                     .background(Color(controller.color))
-                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "${stringResource(R.string.palette_current_color)} $currentHex",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             if (onClose != null) {
-                Spacer(Modifier.width(6.dp))
-                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .focusRequester(closeFocusRequester)
+                ) {
                     Icon(
                         painterResource(R.drawable.ic_clear),
                         contentDescription = stringResource(R.string.action_close),
@@ -2299,13 +2471,22 @@ private fun PaletteSheet(
         }
         if (selectionCount > 0) {
             Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.palette_selection_hint, selectionCount),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                Text(
+                    stringResource(R.string.palette_selection_hint, selectionCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 12.dp, bottom = 16.dp)
+        ) {
         if (controller.recentColors.size > 1) {
             Text(
                 stringResource(R.string.palette_recent),
@@ -2319,7 +2500,8 @@ private fun PaletteSheet(
                     ColorSwatch(
                         color = color,
                         selected = controller.color == color,
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(44.dp),
+                        description = "${stringResource(R.string.palette_recent)} · ${hexColor(color)}"
                     ) { controller.chooseColor(color) }
                 }
             }
@@ -2327,58 +2509,17 @@ private fun PaletteSheet(
         }
         Spacer(Modifier.height(4.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            stringResource(R.string.palette_standard),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(6.dp))
-        FlowRow(
+        Spacer(Modifier.height(8.dp))
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box {
-                AssistChip(
-                    onClick = { familyMenu = true },
-                    label = {
-                        Text(
-                            stringResource(R.string.palette_family_chip, familyName),
-                            maxLines = 1
-                        )
-                    },
-                    trailingIcon = {
-                        Icon(
-                            painterResource(R.drawable.ic_chevron_down),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    modifier = Modifier.semantics { contentDescription = familyDesc }
-                )
-                DropdownMenu(
-                    expanded = familyMenu,
-                    onDismissRequest = { familyMenu = false }
-                ) {
-                    groupNames.forEachIndexed { index, name ->
-                        DropdownMenuItem(
-                            text = { Text(name) },
-                            onClick = {
-                                familyMenu = false
-                                familyIndex = index
-                                val isGraphite = index == Palettes.groups.lastIndex
-                                controller.choosePalette(
-                                    controller.palette.copy(
-                                        hue = index,
-                                        scheme = if (isGraphite) Palettes.TONES_SCHEME else controller.palette.scheme
-                                    )
-                                )
-                            }
-                        )
-                    }
-                }
-            }
+            Text(
+                stringResource(R.string.palette_standard),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
             if (!graphite) {
                 Box {
                     AssistChip(
@@ -2430,20 +2571,13 @@ private fun PaletteSheet(
                 val swatchColor = Color(ramp[ramp.size / 3])
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(swatchColor)
-                        .border(
-                            width = if (selected) 3.dp else 1.dp,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            },
-                            shape = CircleShape
-                        )
                         .semantics { contentDescription = name }
-                        .clickable {
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton
+                        ) {
                             familyIndex = index
                             val isGraphite = index == Palettes.groups.lastIndex
                             controller.choosePalette(
@@ -2459,13 +2593,30 @@ private fun PaletteSheet(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (selected) {
-                        Icon(
-                            painterResource(R.drawable.ic_check),
-                            contentDescription = null,
-                            tint = if (swatchColor.luminance() > 0.55f) Color.Black else Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(swatchColor)
+                            .border(
+                                width = if (selected) 2.5.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                },
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (selected) {
+                            Icon(
+                                painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                tint = if (swatchColor.luminance() > 0.55f) Color.Black else Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -2507,11 +2658,28 @@ private fun PaletteSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 userScrollEnabled = false
             ) {
-                items(shades, key = { it }) { color ->
+                itemsIndexed(shades, key = { _, color -> color }) { index, color ->
+                    val description = if (!currentInBase && index == 0) {
+                        stringResource(
+                            R.string.palette_swatch_description,
+                            stringResource(R.string.palette_current_color),
+                            stringResource(R.string.palette_custom_title),
+                            hexColor(color)
+                        )
+                    } else {
+                        val shadeNumber = index + 1 - if (currentInBase) 0 else 1
+                        stringResource(
+                            R.string.palette_swatch_description,
+                            familyName,
+                            stringResource(R.string.palette_shade_number, shadeNumber),
+                            hexColor(color)
+                        )
+                    }
                     ColorSwatch(
                         color = color,
                         selected = controller.color == color,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        description = description
                     ) { controller.chooseColor(color) }
                 }
             }
@@ -2523,7 +2691,7 @@ private fun PaletteSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(GeolaceControlShape)
                 .semantics { contentDescription = customToggleDesc }
                 .clickable {
                     if (!customExpanded) {
@@ -2609,11 +2777,17 @@ private fun PaletteSheet(
                     modifier = Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    itemsIndexed(Palettes.tonalScale(hsv[0], hsv[1])) { _, color ->
+                    itemsIndexed(Palettes.tonalScale(hsv[0], hsv[1])) { index, color ->
                         ColorSwatch(
                             color = color,
                             selected = controller.color == color,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(44.dp),
+                            description = stringResource(
+                                R.string.palette_swatch_description,
+                                stringResource(R.string.palette_tones),
+                                stringResource(R.string.palette_shade_number, index + 1),
+                                hexColor(color)
+                            )
                         ) {
                             controller.chooseColor(color, applyToSelection = false)
                             hsv = FloatArray(3).also {
@@ -2632,6 +2806,7 @@ private fun PaletteSheet(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -2671,10 +2846,12 @@ private fun ColorSwatch(
     color: Int,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    description: String = hexColor(color),
     onClick: () -> Unit
 ) {
     val swatch = Color(color)
-    val shape = RoundedCornerShape(14.dp)
+    val shape = GeolaceControlShape
+    val selectedState = stringResource(R.string.palette_swatch_selected)
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -2689,14 +2866,18 @@ private fun ColorSwatch(
                 },
                 shape = shape
             )
-            .semantics { contentDescription = hexColor(color) }
-            .clickable { onClick() },
+            .semantics {
+                contentDescription = description
+                this.selected = selected
+                if (selected) stateDescription = selectedState
+            }
+            .clickable(role = Role.Button) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         if (selected) {
             Icon(
                 painterResource(R.drawable.ic_check),
-                contentDescription = stringResource(R.string.palette_selected_color),
+                contentDescription = null,
                 tint = if (swatch.luminance() > 0.55f) Color.Black else Color.White,
                 modifier = Modifier.size(18.dp)
             )

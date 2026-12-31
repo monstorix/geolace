@@ -48,6 +48,8 @@ import kotlin.math.roundToInt
 
 enum class Tool { DRAW, INK, FILL, PICK, ERASE, SELECT }
 
+data class SaveEvent(val generation: Long, val success: Boolean)
+
 private data class EditorSnapshot(
     val shapes: List<GeoShape>,
     val bgColor: Int,
@@ -79,6 +81,10 @@ class EditorController(
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    /** Most recent autosave/manual-save outcome, shown as transient feedback in the editor. */
+    var saveEvent by mutableStateOf<SaveEvent?>(null)
+        private set
+    private var saveGeneration = 0L
     var title by mutableStateOf(repository.context.getString(R.string.untitled))
         private set
     var shapes by mutableStateOf<List<GeoShape>>(emptyList())
@@ -1149,7 +1155,10 @@ class EditorController(
         scope.launch {
             saveMutex.withLock {
                 if (discardOnClose) return@withLock
-                withContext(Dispatchers.IO) { runCatching { repository.save(id, file) } }
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { repository.save(id, file) }
+                }
+                if (!discardOnClose) publishSaveResult(result.isSuccess)
             }
         }
     }
@@ -1160,7 +1169,10 @@ class EditorController(
         scope.launch {
             saveMutex.withLock {
                 if (discardOnClose) return@withLock
-                withContext(Dispatchers.IO) { runCatching { repository.save(id, file) } }
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { repository.save(id, file) }
+                }
+                if (!discardOnClose) publishSaveResult(result.isSuccess)
             }
         }
     }
@@ -1174,10 +1186,18 @@ class EditorController(
         scope.launch {
             saveMutex.withLock {
                 if (discardOnClose) return@withLock
-                withContext(Dispatchers.IO) { runCatching { repository.save(id, file) } }
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { repository.save(id, file) }
+                }
+                if (!discardOnClose) publishSaveResult(result.isSuccess)
             }
             scope.cancel()
         }
+    }
+
+    private fun publishSaveResult(success: Boolean) {
+        saveGeneration += 1
+        saveEvent = SaveEvent(saveGeneration, success)
     }
 
     private companion object {

@@ -531,7 +531,8 @@ class EditorGestureTest {
         waitForText(s(R.string.palette_standard))
         val color = Palettes.groups[0][0]
         val hex = String.format(Locale.US, "#%06X", color and 0xFFFFFF)
-        rule.onNodeWithContentDescription(hex).performScrollTo().performClick()
+        rule.onNodeWithContentDescription(hex, substring = true)
+            .performScrollTo().performClick()
         waitForShape(id) { shapes ->
             shapes.size == 4 && shapes.drop(2).all { it.color == color }
         }

@@ -92,8 +92,8 @@ private fun WelcomeFeature(icon: Int, label: String) {
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(38.dp)
         ) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(9.dp))

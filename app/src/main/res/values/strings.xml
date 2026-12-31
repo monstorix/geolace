@@ -22,6 +22,7 @@
     <string name="title_imported">Imported drawing</string>
     <string name="edited_at">Edited %1$s</string>
     <string name="just_now">just now</string>
+    <string name="home_blank_thumbnail">Blank</string>
     <string name="today_at">today, %1$s</string>
     <string name="yesterday_at">yesterday, %1$s</string>
 
@@ -51,6 +52,7 @@
     <string name="error_drawing_not_found">This drawing is no longer available</string>
     <string name="editor_go_back">Back</string>
     <string name="saved_drawing">Drawing saved</string>
+    <string name="save_failed">Couldn\'t save drawing</string>
     <string name="saved_svg">SVG saved</string>
     <string name="saved_png">PNG saved</string>
     <string name="could_not_capture">Unable to capture the drawing</string>
@@ -74,8 +76,8 @@
     <string name="cd_drawing_canvas">Drawing canvas</string>
     <string name="cd_undo">Undo</string>
     <string name="cd_redo">Redo</string>
-    <string name="tool_draw">Draw</string>
-    <string name="tool_ink">Ink</string>
+    <string name="tool_draw">Shapes</string>
+    <string name="tool_ink">Strokes</string>
     <string name="tool_fill">Fill</string>
     <string name="tool_pick">Pick</string>
     <string name="tool_erase">Erase</string>
@@ -105,11 +107,11 @@
     <string name="ink_style_chip">Cap/Join</string>
     <string name="ink_cap_section">Cap</string>
     <string name="ink_join_section">Join</string>
-    <string name="fill_mode_filled">Filled</string>
+    <string name="fill_mode_filled">Solid</string>
     <string name="fill_mode_outline">Outline</string>
     <string name="ink_close_fill_hint">Tap the first point again to close and fill</string>
     <string name="ink_close_outline_hint">Tap the first point again to close the path</string>
-    <string name="generator_chip">Generator</string>
+    <string name="generator_chip">Transform copy</string>
     <string name="generator_rotation">Rotation</string>
     <string name="generator_scale">Scale</string>
     <string name="generator_offset_x">Offset X</string>
@@ -144,16 +146,19 @@
     <string name="palette_family_label">Color family</string>
     <string name="palette_family_chip">Family: %1$s</string>
     <string name="palette_scheme_chip">Scheme: %1$s</string>
-    <string name="palette_shades">Tones</string>
+    <string name="palette_shades">Shades</string>
     <string name="palette_custom_title">Custom color</string>
-    <string name="palette_custom_hint">Adjust hue, saturation and brightness. The tonal scale below provides a direct color selection.</string>
+    <string name="palette_custom_hint">Adjust hue, saturation and brightness. The shades below provide a direct color selection.</string>
     <string name="palette_hue">Hue</string>
     <string name="palette_saturation">Saturation</string>
     <string name="palette_brightness">Brightness</string>
-    <string name="palette_tones">Tonal scale</string>
+    <string name="palette_tones">Shades</string>
     <string name="palette_selected_color">Selected color</string>
+    <string name="palette_swatch_selected">Selected</string>
+    <string name="palette_shade_number">Shade %1$d</string>
+    <string name="palette_swatch_description">%1$s · %2$s · %3$s</string>
     <string name="palette_scheme_label">Color scheme</string>
-    <string name="palette_scheme_tones">Tonal scale</string>
+    <string name="palette_scheme_tones">Shades</string>
     <string name="palette_scheme_open_hues">Open hues</string>
     <string name="palette_scheme_analogous">Analogous</string>
     <string name="palette_scheme_monochrome">Monochrome</string>
@@ -214,21 +219,21 @@
 
     <!-- Tutorials -->
     <string name="tutorials_title">Tutorials</string>
-    <string name="tutorials_heading">Drawing on the lattice</string>
+    <string name="tutorials_heading">Drawing on the dot grid</string>
     <string name="tutorials_subtitle">Short clips grouped by drawing basics, ink and editing.</string>
     <string name="tutorial_group_basics">Drawing basics</string>
-    <string name="tutorial_group_ink">Ink and style</string>
+    <string name="tutorial_group_ink">Strokes and style</string>
     <string name="tutorial_group_editing">Editing and capture</string>
     <string name="tutorial_close_polygon_title">Close a polygon</string>
-    <string name="tutorial_close_polygon_body">Tap at least three corners, then tap the first corner again to close the shape. Use Filled or Outline to switch between filled and outline shapes. Crossing edges are not allowed.</string>
+    <string name="tutorial_close_polygon_body">Tap at least three corners, then tap the first corner again to close the shape. Use Solid or Outline to switch between solid and outline shapes. Crossing edges are not allowed.</string>
     <string name="tutorial_circle_title">Draw a circle from its center</string>
     <string name="tutorial_circle_body">Set the center, then tap a second point to define the radius. Tap that point again to turn the line into a circle.</string>
     <string name="tutorial_zoom_title">Zoom with a pinch</string>
     <string name="tutorial_zoom_body">Pinch to zoom. The dot grid subdivides as you zoom in, down to the finest level at maximum zoom.</string>
-    <string name="tutorial_ink_title">Draw a lattice stroke</string>
-    <string name="tutorial_ink_body">Choose a stroke type: line, arc or curve. Then tap lattice points. Tap the first point again to close the stroke; use Filled or Outline to decide whether a closed stroke is filled or an outline. Select Finish to keep it open.</string>
+    <string name="tutorial_ink_title">Draw a dot grid stroke</string>
+    <string name="tutorial_ink_body">Choose a stroke type: line, arc or curve. Then tap dot grid points. Tap the first point again to close the stroke; use Solid or Outline to decide whether a closed stroke is filled or an outline. Select Finish to keep it open.</string>
     <string name="tutorial_mirror_title">Mirror and transform while drawing</string>
-    <string name="tutorial_mirror_body">In Draw or Ink, open Generator to add a mirrored, rotated, scaled or offset companion copy. The original shape stays in place.</string>
+    <string name="tutorial_mirror_body">In Shapes or Strokes, open Transform copy to add a mirrored, rotated, scaled or offset companion copy. The original shape stays in place.</string>
     <string name="tutorial_thickness_title">Set an exact stroke width</string>
     <string name="tutorial_thickness_body">Tap the width button to open the slider. Use the step buttons for 1 or 5, or drag the slider; the available range grows as you zoom out. The width applies to strokes and shape outlines.</string>
     <string name="tutorial_segment_title">Sweep a circular segment</string>
@@ -302,7 +307,7 @@
     <string name="settings_about">About Geolace</string>
     <string name="settings_show_welcome">Show welcome again</string>
     <string name="welcome_title">Welcome to Geolace</string>
-    <string name="welcome_body">Draw with points, arcs and polygons on a dot grid that scales with your view. Add point-snapped strokes, generate mirrored or transformed copies, and set any line width from a hairline to bold.</string>
+    <string name="welcome_body">Draw with points, arcs and polygons on a dot grid that scales with your view. Add point-snapped strokes, add mirrored or transformed copies, and set any line width from a hairline to bold.</string>
     <string name="welcome_feature_grid">A dot grid that zooms and snaps</string>
     <string name="welcome_feature_ink">Point-snapped strokes with width, caps and joins</string>
     <string name="welcome_feature_selection">Select, move, copy and edit points</string>
