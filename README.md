@@ -49,6 +49,10 @@ PNG.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,
   rename, duplicate, trash/restore, share and export as `.gmm`, SVG or PNG,
   and save a 2× viewport image to the gallery.
+- **Gallery tools** — search drawing titles and sort by recent edit or name,
+  with the search field and sort selector sharing the same outlined control
+  height, corner radius and typography; both reflow to full-width stacked rows
+  at large font sizes.
 - **Built-in help** — a bundled sample drawing with pan/zoom and one-tap
   “Copy to edit”, plus short tutorial clips covering common gestures and
   tools.

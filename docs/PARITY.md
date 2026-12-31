@@ -65,7 +65,7 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete, title search with no-match state, recent/name sort, cached thumbnail decoding with loading dot-grid placeholder; blank drawings show a neutral dot-grid + “Blank” placeholder | Done (smoke/unit tests, manual device check) |
+| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete, title search with no-match state, recent/name sort, cached thumbnail decoding with loading dot-grid placeholder; blank drawings show a neutral dot-grid + “Blank” placeholder; search and sort share a 56dp outlined control style and stack at large font sizes | Done (smoke/unit tests, manual device check) |
 | Settings | Local settings apply immediately: theme, app colors, default stroke width, default filled/outline closed paths, one-handed toolbar placement, editor toolbar visibility and replaying the first-run welcome; no feedback entry is shown | Done (`AppSettingsTest`, smoke test, manual device check) |
 | Welcome/onboarding | First-run welcome with start action; feature icons use neutral surface backgrounds; skipping after first completion, replayable from Settings; no analytics | Done (smoke test, manual device check) |
 | One-handed toolbar | Editor toolbar can be centered or moved left/right for thumb reach; a small bottom button restores it when the toolbar is hidden, without hiding the dot grid or top bar | Done (smoke test; manual device check) |

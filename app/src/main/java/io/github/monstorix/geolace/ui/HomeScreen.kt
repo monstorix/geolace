@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -409,7 +411,7 @@ private fun GalleryTools(
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            modifier = fieldModifier,
+            modifier = fieldModifier.heightIn(min = 56.dp),
             singleLine = true,
             label = { Text(stringResource(R.string.search_drawings)) },
             leadingIcon = {
@@ -426,33 +428,33 @@ private fun GalleryTools(
     val sortButton: @Composable (Modifier) -> Unit = { buttonModifier ->
         var expanded by remember { mutableStateOf(false) }
         Box(buttonModifier) {
-            FilledTonalButton(
+            OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = 56.dp),
                 shape = GeolaceControlShape,
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Icon(
                     painterResource(R.drawable.ic_sort),
                     contentDescription = stringResource(R.string.cd_sort_drawings),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(sortOrder.labelRes),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
                 Icon(
                     painterResource(R.drawable.ic_chevron_down),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
