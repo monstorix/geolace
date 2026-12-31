@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,6 +102,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -173,6 +175,10 @@ import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.round
 import kotlin.math.roundToInt
+
+private const val SAVE_NOTICE_IDLE_DELAY_MS = 1400L
+private const val SAVE_NOTICE_VISIBLE_MS = 1100L
+private const val SAVE_NOTICE_COOLDOWN_MS = 6000L
 
 @Composable
 fun EditorScreen(
@@ -250,18 +256,38 @@ private fun EditorContent(
     var showTitleDialog by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf("") }
     var savedNoticeVisible by remember { mutableStateOf(false) }
+    var lastSavedNoticeAt by remember { mutableLongStateOf(0L) }
     val saveEvent = controller.saveEvent
     val saveFailed = saveEvent?.success == false
+    val hasPending = controller.pendingPoints.isNotEmpty()
+    val hasSelection = controller.selectedIndices.isNotEmpty()
     val canvasLight = Color(controller.bgColor).luminance() > 0.5f
     SystemBarIconAppearance(
         lightStatusBars = if (controller.cameraMode) canvasLight else null,
         lightNavigationBars = if (controller.cameraMode || !showToolbar) canvasLight else null
     )
+    LaunchedEffect(hasPending, hasSelection, controller.cameraMode, showPalette) {
+        if (hasPending || hasSelection || controller.cameraMode || showPalette) {
+            savedNoticeVisible = false
+        }
+    }
     LaunchedEffect(saveEvent) {
         if (saveEvent?.success == true) {
-            savedNoticeVisible = true
-            delay(1500)
             savedNoticeVisible = false
+            delay(SAVE_NOTICE_IDLE_DELAY_MS)
+            if (controller.pendingPoints.isEmpty() &&
+                controller.selectedIndices.isEmpty() &&
+                !controller.cameraMode &&
+                !showPalette
+            ) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastSavedNoticeAt >= SAVE_NOTICE_COOLDOWN_MS) {
+                    lastSavedNoticeAt = now
+                    savedNoticeVisible = true
+                    delay(SAVE_NOTICE_VISIBLE_MS)
+                    savedNoticeVisible = false
+                }
+            }
         } else if (saveEvent != null) {
             savedNoticeVisible = false
         }

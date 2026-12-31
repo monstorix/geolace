@@ -7,7 +7,6 @@ import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -408,12 +408,23 @@ private fun GalleryTools(
         } else {
             null
         }
-        OutlinedTextField(
+        TextField(
             value = query,
             onValueChange = onQueryChange,
             modifier = fieldModifier.heightIn(min = 56.dp),
             singleLine = true,
             placeholder = { Text(stringResource(R.string.search_drawings)) },
+            shape = GeolaceControlShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                errorIndicatorColor = Color.Transparent,
+                cursorColor = MaterialTheme.colorScheme.primary
+            ),
             leadingIcon = {
                 Icon(
                     painterResource(R.drawable.ic_search),
@@ -421,21 +432,20 @@ private fun GalleryTools(
                     modifier = Modifier.size(20.dp)
                 )
             },
-            trailingIcon = trailing,
-            shape = GeolaceControlShape
+            trailingIcon = trailing
         )
     }
     val sortButton: @Composable (Modifier) -> Unit = { buttonModifier ->
         var expanded by remember { mutableStateOf(false) }
         Box(buttonModifier) {
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = { expanded = true },
                 modifier = Modifier.heightIn(min = 56.dp),
                 shape = GeolaceControlShape,
-                colors = ButtonDefaults.outlinedButtonColors(
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Icon(

@@ -48,11 +48,15 @@ PNG.
   and a notice confirm that the finest grid has been reached.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,
   rename, duplicate, trash/restore, share and export as `.gmm`, SVG or PNG,
-  and save a 2× viewport image to the gallery.
+  and save a 2× viewport image to the gallery. Routine auto-save confirmation
+  stays out of the way: it appears only after edits pause, is rate-limited, and
+  is suppressed while a shape is pending, a selection exists, or the palette or
+  camera overlay is active.
 - **Gallery tools** — search drawing titles and sort by recent edit or name,
-  with the search field and sort selector sharing the same outlined control
-  height, corner radius and typography; both reflow to full-width stacked rows
-  at large font sizes.
+  with the search field and sort selector sharing a borderless tonal filled
+  style (same height, radius and typography as the gallery cards and
+  tutorial/sample buttons); both reflow to full-width stacked rows at large
+  font sizes.
 - **Built-in help** — a bundled sample drawing with pan/zoom and one-tap
   “Copy to edit”, plus short tutorial clips covering common gestures and
   tools.

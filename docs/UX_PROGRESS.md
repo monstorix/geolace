@@ -233,8 +233,9 @@
 - **调色板**：右侧面板打开时隐藏底部工具栏，避免面板下方残留半截工具栏。
 - **选择操作**：删除按钮改为透明/错误色（destructive）弱化，与复制/更多拉开层级；变换操作仍与对象操作分开。
 - **其他界面**：复核首页/溢出菜单、回收站空态、设置、关于、开源许可、隐私政策；信息层级与间距保持一致，无新增阻断项。
-- **首页搜索与排序**：将排序选择器从填充式小按钮改为与搜索框一致的 56dp 描边圆角控件，统一图标（20dp）、正文样式与水平内边距；搜索框改用占位文案而非浮动 label，消除 M3 输入框 label 额外顶边距造成的 4dp 错位，普通字号下两者顶边/底边/高度实测完全一致，大字号下各自占满整行。
-- **验证**：`./gradlew :app:testDebugUnitTest` 96 项通过；`./gradlew :app:connectedDebugAndroidTest` 18/18 通过（`6a6b6915`，22127RK46C / Android 17）；真机截图复核紧凑 Generator 面板（`analysis/frames/audit_gen_compact.png`）、完成后不弹回（`audit_gen_after_finish_fixed.png`）、剪贴板 chip（`audit_clipboard_options.png`）、调色板无底栏（`audit_palette_no_toolbar.png`）、搜索框与排序控件等高对齐（`analysis/frames/search_sort_aligned2.png`）。
+- **首页搜索与排序**：搜索框与排序选择器都改为无边框 tonal 填充样式（`surfaceContainerLow`，搜索框聚焦时 `surfaceContainerHigh`），与绘图卡片、教程/示例按钮统一视觉语言；两者同为 56dp 高、圆角 `GeolaceControlShape`、20dp 图标与 `bodyLarge` 字形，搜索框改用占位文案避免浮动 label 额外顶边距；普通字号顶边/底边/高度实测完全一致，大字号下各自占满整行。
+- **自动保存提示**：保存成功不再每次弹出；仅在停止编辑 1.4s 后且无未完成点/选区/调色板/相机模式时显示 1.1s 的轻量 pill，并设置 6s 冷却，继续编辑或进入其他上下文立即隐藏；保存失败仍即时提示并提供重试。
+- **验证**：`./gradlew :app:testDebugUnitTest` 96 项通过；`./gradlew :app:connectedDebugAndroidTest` 18/18 通过（`6a6b6915`，22127RK46C / Android 17）；真机截图复核紧凑 Generator 面板（`analysis/frames/audit_gen_compact.png`）、完成后不弹回（`audit_gen_after_finish_fixed.png`）、剪贴板 chip（`audit_clipboard_options.png`）、调色板无底栏（`audit_palette_no_toolbar.png`）、搜索/排序无边框融合与等高（`analysis/frames/search_sort_tonal.png`）、延迟保存 pill 出现与消失（`save_notice_visible1.png`、`save_notice_hidden1.png`）。
 
 执行提示：
 
