@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.geometry.Palettes
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,14 +121,29 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(hex, substring = true)
             .performScrollTo().performClick()
         waitForText(s(R.string.palette_recent))
-        composeRule.onNodeWithContentDescription(s(R.string.palette_custom_title))
-            .performScrollTo().performClick()
+        val customToggle = composeRule.onNodeWithContentDescription(s(R.string.palette_custom_title))
+        assertEquals(
+            "$hex, ${s(R.string.palette_custom_collapsed)}",
+            customToggle.fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.StateDescription)
+        )
+        customToggle.performScrollTo().performClick()
+        assertEquals(
+            "$hex, ${s(R.string.palette_custom_expanded)}",
+            customToggle.fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.StateDescription)
+        )
         composeRule.onNodeWithText(s(R.string.palette_hue)).assertExists()
 
-        composeRule.onNodeWithContentDescription(s(R.string.palette_scheme_label))
-            .performScrollTo().performClick()
+        val schemeChip = composeRule.onNodeWithContentDescription(
+            "${s(R.string.palette_scheme_label)}: ${s(R.string.palette_scheme_tones)}"
+        )
+        schemeChip.performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.palette_scheme_complement)).performClick()
         waitForText(s(R.string.palette_include_neutrals))
+        composeRule.onNodeWithContentDescription(
+            "${s(R.string.palette_scheme_label)}: ${s(R.string.palette_scheme_complement)}"
+        ).assertExists()
 
         composeRule.onNodeWithContentDescription(s(R.string.palette_family_label)).assertDoesNotExist()
         val secondFamily = composeRule.activity.resources
@@ -144,6 +160,41 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(s(R.string.action_close)).performClick()
         waitForDescription(s(R.string.cd_drawing_canvas))
         waitForFocus(s(R.string.cd_colors))
+    }
+
+    @Test
+    fun primaryActionsExposeOneLabelAndSelectedToolsReportState() {
+        openHome()
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithContentDescription(s(R.string.cd_tutorials))
+                .fetchSemanticsNodes().size
+        )
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithContentDescription(s(R.string.cd_sample_drawing))
+                .fetchSemanticsNodes().size
+        )
+        composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        listOf(
+            R.string.tool_draw,
+            R.string.tool_ink,
+            R.string.tool_fill,
+            R.string.tool_pick,
+            R.string.tool_erase
+        ).forEach { id ->
+            waitForDescription(s(id))
+            assertEquals(
+                "Expected one accessible label for ${s(id)}",
+                1,
+                composeRule.onAllNodesWithContentDescription(s(id))
+                    .fetchSemanticsNodes().size
+            )
+        }
+        val drawNode = composeRule.onNodeWithContentDescription(s(R.string.tool_draw))
+            .fetchSemanticsNode()
+        assertEquals(true, drawNode.config.getOrNull(SemanticsProperties.Selected))
     }
 
     @Test

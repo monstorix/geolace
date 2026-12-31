@@ -35,7 +35,7 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **90 tests**:
+`./gradlew :app:testDebugUnitTest` runs **93 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),

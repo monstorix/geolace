@@ -144,6 +144,8 @@
     <string name="palette_scheme_chip">方案：%1$s</string>
     <string name="palette_shades">明暗色阶</string>
     <string name="palette_custom_title">自选颜色</string>
+    <string name="palette_custom_expanded">已展开</string>
+    <string name="palette_custom_collapsed">已折叠</string>
     <string name="palette_custom_hint">调整色相、饱和度与明度；下方明暗色阶可直接选择颜色。</string>
     <string name="palette_hue">色相</string>
     <string name="palette_saturation">饱和度</string>

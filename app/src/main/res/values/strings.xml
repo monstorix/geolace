@@ -148,6 +148,8 @@
     <string name="palette_scheme_chip">Scheme: %1$s</string>
     <string name="palette_shades">Shades</string>
     <string name="palette_custom_title">Custom color</string>
+    <string name="palette_custom_expanded">Expanded</string>
+    <string name="palette_custom_collapsed">Collapsed</string>
     <string name="palette_custom_hint">Adjust hue, saturation and brightness. The shades below provide a direct color selection.</string>
     <string name="palette_hue">Hue</string>
     <string name="palette_saturation">Saturation</string>

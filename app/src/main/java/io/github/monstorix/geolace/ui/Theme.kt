@@ -83,7 +83,7 @@ fun SystemBarIconAppearance(
  * dynamic wallpaper palette (Android 12+). Drawing colours are never themed — a drawing
  * always paints its stored background and colours.
  */
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Color(0xFF24586A),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFC7E6EE),
@@ -115,7 +115,7 @@ private val LightColors = lightColorScheme(
     scrim = Color(0xFF000000)
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Color(0xFF8FCFE0),
     onPrimary = Color(0xFF00343F),
     primaryContainer = Color(0xFF1D4A57),

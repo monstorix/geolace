@@ -57,7 +57,7 @@ implemented.
 | Palette | 12 procedurally generated hue families + Graphite, 8 final colors each = 13 families / 104 swatches; the right-side color panel uses 44dp family dots (no duplicate family dropdown), a scheme dropdown (tonal scale, open hues, analogous, monochrome, complement, split complement, rectangle, triad, square), 8 directly selectable shades, current-color injection/selection, recent colors and a folded custom editor; Graphite hides the scheme selector; height wraps content and the panel has no dead space when custom is folded; the top-bar palette button shows a current-color dot | Done (`PalettesTest`, smoke test, manual 2026-12-31 device check) |
 | Direct color picking | The side color panel shows family dots, the color scheme selector, optional neutrals and the final colors directly; schemes only change the swatches, and tapping a swatch applies its color (or recolors the current selection); recent picks are kept for quick reuse; the current color is always present in the displayed shade grid | Done (smoke test + device review; current color injection covered by smoke test) |
 | Custom colors | Tonal scale generated from the current hue/saturation, alongside hue/saturation/brightness sliders; with a selection active the custom tab applies through an explicit button | Done (`PalettesTest` tonal-scale test + device review) |
-| Palette accessibility and focus | Swatches expose family, shade index and full hex in `contentDescription`, plus selected/state description; opening the color panel clears background semantics and moves initial focus to the close button; closing returns focus to the palette trigger button; 44dp family-dot touch targets | Done (smoke test and 2026-12-31 device pass; full TalkBack matrix remains a later walkthrough) |
+| Palette accessibility and focus | Swatches expose family, shade index and full hex in `contentDescription`, plus selected/state description; scheme selector announces the active scheme and the custom toggle announces expanded/collapsed state; opening the color panel clears background semantics and moves initial focus to the close button; closing returns focus to the palette trigger button; 44dp family-dot touch targets | Done in code and smoke tests; 2026-12-31 device pass; manual full TalkBack walkthrough pending device availability |
 | Persist palette/filter/background/colour | `.gmm` semantic and short palette keys, `colorFilter.a`, `bgColor`, `color` | Done |
 | Day/night themes and app colors | Explicit light and dark brand Material 3 schemes, System/Light/Dark theme modes, and an independent Brand/System app-color source (dynamic wallpaper palette on Android 12+, brand fallback on older versions); app chrome only, drawing colors never change; forced system dark opt-out; MIUI metadata opt-out | Done (`AppSettingsTest`, smoke test, manual device check) |
 
@@ -98,7 +98,7 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **90 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **93 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (9),
   `HomeScreenLogicTest` (2),
@@ -188,7 +188,7 @@ implemented.
   modifier order and large-font palette header were validated with device
   screenshots (`r9_*_font2*`, `r9_*_landscape*`, `r9_*_rtl3`). The 85-test
   unit/Robolectric suite, 15-test connected suite and `assembleRelease` pass;
-  full TalkBack coverage and automatic screenshot regression remain for
+  automatic screenshot regression and a final manual TalkBack pass remain for
   items 11–12.
 - 2026-12-31 UX third-tier item 10: `DrawingRepository.thumbnail(id)` keeps a
   24-entry LRU of decoded `DrawingFile` thumbnails and invalidates on

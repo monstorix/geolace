@@ -1496,6 +1496,7 @@ private fun ToolButton(
             .heightIn(min = 52.dp)
             .clip(GeolaceControlShape)
             .background(containerColor)
+            .semantics { contentDescription = label }
             .selectable(
                 selected = selected,
                 onClick = onClick,
@@ -1507,7 +1508,7 @@ private fun ToolButton(
     ) {
         Icon(
             painterResource(iconRes),
-            contentDescription = label,
+            contentDescription = null,
             modifier = Modifier.size(21.dp),
             tint = contentColor
         )
@@ -1519,7 +1520,8 @@ private fun ToolButton(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = if (isLargeText()) 2 else 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            modifier = Modifier.clearAndSetSemantics {}
         )
     }
 }
@@ -2337,7 +2339,8 @@ private fun ThicknessStepButton(
             label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
+            maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics {}
         )
     }
 }
@@ -2350,9 +2353,7 @@ private fun ActionLabelButton(
     enabled: Boolean = true,
     emphasized: Boolean = false
 ) {
-    val modifier = Modifier
-        .heightIn(min = 44.dp)
-        .semantics { contentDescription = label }
+    val modifier = Modifier.heightIn(min = 44.dp)
     val contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
     if (emphasized) {
         Button(
@@ -2447,7 +2448,8 @@ private fun PaletteSchemePicker(
             label = {
                 Text(
                     label,
-                    maxLines = if (isLargeText()) 2 else 1
+                    maxLines = if (isLargeText()) 2 else 1,
+                    modifier = Modifier.clearAndSetSemantics {}
                 )
             },
             trailingIcon = {
@@ -2503,6 +2505,9 @@ private fun PaletteSheet(
     val selectionCount = controller.selectedIndices.size
     val schemeDesc = stringResource(R.string.palette_scheme_label)
     val customToggleDesc = stringResource(R.string.palette_custom_title)
+    val customToggleState = stringResource(
+        if (customExpanded) R.string.palette_custom_expanded else R.string.palette_custom_collapsed
+    )
     val legacySchemeLabels = listOf(
         R.string.palette_scheme_open_hues,
         R.string.palette_scheme_analogous,
@@ -2519,6 +2524,8 @@ private fun PaletteSheet(
         Palettes.TONES_SCHEME -> R.string.palette_scheme_tones
         else -> legacySchemeLabels[scheme.coerceIn(0, legacySchemeLabels.lastIndex)]
     }
+    val schemeLabelText = stringResource(schemeLabel)
+    val schemePickerDesc = "$schemeDesc: $schemeLabelText"
     val baseShades = Palettes.schemeColors(scheme, familyIndex, withNeutrals).distinct()
     val currentInBase = baseShades.contains(controller.color)
     val shades = if (currentInBase) baseShades else listOf(controller.color) + baseShades
@@ -2648,7 +2655,7 @@ private fun PaletteSheet(
                     Spacer(Modifier.height(6.dp))
                     PaletteSchemePicker(
                         label = stringResource(R.string.palette_scheme_chip, stringResource(schemeLabel)),
-                        description = schemeDesc,
+                        description = schemePickerDesc,
                         expanded = schemeMenu,
                         onExpandedChange = { schemeMenu = it },
                         entries = schemeEntries,
@@ -2673,7 +2680,7 @@ private fun PaletteSheet(
                 if (!graphite) {
                     PaletteSchemePicker(
                         label = stringResource(R.string.palette_scheme_chip, stringResource(schemeLabel)),
-                        description = schemeDesc,
+                        description = schemePickerDesc,
                         expanded = schemeMenu,
                         onExpandedChange = { schemeMenu = it },
                         entries = schemeEntries,
@@ -2821,7 +2828,10 @@ private fun PaletteSheet(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(GeolaceControlShape)
-                .semantics { contentDescription = customToggleDesc }
+                .semantics {
+                    contentDescription = customToggleDesc
+                    stateDescription = "$currentHex, $customToggleState"
+                }
                 .clickable {
                     if (!customExpanded) {
                         hsv = FloatArray(3).also {
@@ -2837,12 +2847,15 @@ private fun PaletteSheet(
                 stringResource(R.string.palette_custom_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .clearAndSetSemantics {}
             )
             Text(
                 currentHex,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clearAndSetSemantics {}
             )
             Spacer(Modifier.width(10.dp))
             Icon(
