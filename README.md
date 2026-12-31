@@ -75,6 +75,8 @@ Dotgrid by Hundredrabbits (MIT). Thanks to both projects.
   layout, architecture and asset generation
 - [`.gmm` format](docs/GMM_FORMAT.md)
 - [Capability and verification notes](docs/PARITY.md)
+- [UX progress log](docs/UX_PROGRESS.md) — design decisions, P0/P1 changes,
+  constraints and remaining work
 
 ## License
 
