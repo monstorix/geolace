@@ -35,14 +35,14 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **85 tests**:
+`./gradlew :app:testDebugUnitTest` runs **90 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
-  `EditorControllerTest` (12)
-- Robolectric/Compose: `PngExporterTest` (3), `DrawingRepositoryTest` (7),
+  `EditorControllerTest` (12), `HomeScreenLogicTest` (2)
+- Robolectric/Compose: `PngExporterTest` (3), `DrawingRepositoryTest` (9),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (1),
-  `SystemBarAppearanceTest` (1), `MainActivitySmokeTest` (10)
+  `SystemBarAppearanceTest` (1), `MainActivitySmokeTest` (11)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
 resolve the same `CoroutineExceptionHandler` service provider. The fifteen

@@ -32,6 +32,10 @@ class DrawingRepository(val context: Context) {
     private val gson = Gson()
     private val lock = Any()
     private var cachedIndex: MutableList<DrawingMeta>? = null
+    private val thumbnailCache = object : LinkedHashMap<String, DrawingFile>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DrawingFile>?): Boolean =
+            size > THUMBNAIL_CACHE_SIZE
+    }
 
     private fun fileFor(id: String): File {
         val safe = id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
@@ -115,6 +119,18 @@ class DrawingRepository(val context: Context) {
         }
     }
 
+    /** Cached read for thumbnails; editor keeps using [load] for a fresh mutable model. */
+    fun thumbnail(id: String): DrawingFile? = synchronized(lock) {
+        thumbnailCache[id]?.let { return@synchronized it }
+        val f = fileFor(id)
+        if (!f.exists()) return@synchronized null
+        try {
+            GmmCodec.decode(f.readText()).also { thumbnailCache[id] = it }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun save(id: String, drawing: DrawingFile) = synchronized(lock) {
         val f = fileFor(id)
         val text = GmmCodec.encode(drawing)
@@ -134,6 +150,7 @@ class DrawingRepository(val context: Context) {
         } else {
             list.add(DrawingMeta(id, context.getString(R.string.untitled), now, now))
         }
+        thumbnailCache.remove(id)
         writeIndexLocked()
     }
 
@@ -186,6 +203,7 @@ class DrawingRepository(val context: Context) {
     fun delete(id: String) = synchronized(lock) {
         val list = loadIndexLocked()
         fileFor(id).delete()
+        thumbnailCache.remove(id)
         if (list.removeAll { it.id == id }) writeIndexLocked()
     }
 
@@ -210,7 +228,10 @@ class DrawingRepository(val context: Context) {
     fun emptyTrash(): Int = synchronized(lock) {
         val list = loadIndexLocked()
         val trashed = list.filter { it.archived }
-        trashed.forEach { fileFor(it.id).delete() }
+        trashed.forEach {
+            fileFor(it.id).delete()
+            thumbnailCache.remove(it.id)
+        }
         if (trashed.isNotEmpty()) {
             list.removeAll { it.archived }
             writeIndexLocked()
@@ -236,4 +257,8 @@ class DrawingRepository(val context: Context) {
 
     fun timestampName(): String =
         SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
+
+    private companion object {
+        const val THUMBNAIL_CACHE_SIZE = 24
+    }
 }

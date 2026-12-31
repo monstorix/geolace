@@ -65,7 +65,7 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete; blank drawings show a neutral dot-grid placeholder instead of a full bright thumbnail | Done (smoke test; placeholder visual spot-check remains) |
+| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete, title search with no-match state, recent/name sort, cached thumbnail decoding with loading dot-grid placeholder; blank drawings show a neutral dot-grid + “Blank” placeholder | Done (smoke/unit tests, manual device check) |
 | Settings | Local settings apply immediately: theme, app colors, default stroke width, default filled/outline closed paths, one-handed toolbar placement, editor toolbar visibility and replaying the first-run welcome; no feedback entry is shown | Done (`AppSettingsTest`, smoke test, manual device check) |
 | Welcome/onboarding | First-run welcome with start action; feature icons use neutral surface backgrounds; skipping after first completion, replayable from Settings; no analytics | Done (smoke test, manual device check) |
 | One-handed toolbar | Editor toolbar can be centered or moved left/right for thumb reach; a small bottom button restores it when the toolbar is hidden, without hiding the dot grid or top bar | Done (smoke test; manual device check) |
@@ -98,12 +98,13 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **85 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **90 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
-  `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (7),
+  `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (9),
+  `HomeScreenLogicTest` (2),
   `EditorControllerTest` (12), `PalettesTest` (5), `CanvasContrastTest` (2),
   `AppSettingsTest` (1), `SystemBarAppearanceTest` (1),
-  `MainActivitySmokeTest` (10).
+  `MainActivitySmokeTest` (11).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
   geometry and containment, unified stroke path rules/mirroring/bounds/hit testing,
@@ -189,6 +190,17 @@ implemented.
   unit/Robolectric suite, 15-test connected suite and `assembleRelease` pass;
   full TalkBack coverage and automatic screenshot regression remain for
   items 11–12.
+- 2026-12-31 UX third-tier item 10: `DrawingRepository.thumbnail(id)` keeps a
+  24-entry LRU of decoded `DrawingFile` thumbnails and invalidates on
+  `save`/`delete`/`emptyTrash`; Home and Trash thumbnails use the cached path
+  and `meta.editedAt` as refresh key, with a neutral dot-grid loading
+  placeholder while preserving the blank-drawing placeholder. Home adds
+  title search, recent/name sorting (pure `filterAndSortDrawings`), a
+  match/total count badge, a no-match state with clear action, large-text
+  stacked layout, and original `ic_search`/`ic_sort` vector icons. The
+  90-test unit/Robolectric suite, 15-test connected suite and
+  `assembleRelease` pass; search/no-results/clear/sort were spot-checked on
+  the physical device.
 
 ## Not verified / known gaps
 

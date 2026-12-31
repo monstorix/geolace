@@ -11,7 +11,9 @@ import io.github.monstorix.geolace.model.ShapeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -184,5 +186,33 @@ class DrawingRepositoryTest {
         assertNull(reopened.load(second.id))
         assertNotNull(reopened.load(active.id))
         assertTrue(reopened.trash().isEmpty())
+    }
+
+    @Test
+    fun thumbnailCacheIsReusedAndInvalidated() {
+        val repository = DrawingRepository(context)
+        val meta = repository.create("Cached", DrawingFile(bgColor = 0xFF112233.toInt()))
+
+        val first = repository.thumbnail(meta.id)!!
+        val second = repository.thumbnail(meta.id)!!
+        assertSame(first, second)
+
+        repository.save(meta.id, first.copy(bgColor = 0xFF445566.toInt()))
+        val updated = repository.thumbnail(meta.id)!!
+        assertNotSame(first, updated)
+        assertEquals(0xFF445566.toInt(), updated.bgColor)
+
+        repository.delete(meta.id)
+        assertNull(repository.thumbnail(meta.id))
+    }
+
+    @Test
+    fun emptyTrashInvalidatesThumbnailCache() {
+        val repository = DrawingRepository(context)
+        val meta = repository.create("Cached trash")
+        assertNotNull(repository.thumbnail(meta.id))
+        repository.archive(meta.id)
+        assertEquals(1, repository.emptyTrash())
+        assertNull(repository.thumbnail(meta.id))
     }
 }

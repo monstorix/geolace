@@ -12,8 +12,10 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -282,6 +284,28 @@ class MainActivitySmokeTest {
         waitForDescription(s(R.string.cd_colors))
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.empty_home_title))
+    }
+
+    @Test
+    fun homeSearchFiltersClearsAndSortMenuOpens() {
+        openHome()
+        composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        composeRule.onNodeWithContentDescription(s(R.string.cd_drawing_canvas))
+            .performTouchInput { click() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        waitForText(s(R.string.untitled))
+
+        waitForText(s(R.string.search_drawings))
+        composeRule.onNode(hasSetTextAction()).performTextInput("no-such-drawing")
+        waitForText(s(R.string.home_no_matches))
+        composeRule.onNodeWithText(s(R.string.action_clear_search)).performClick()
+        waitForText(s(R.string.untitled))
+
+        composeRule.onNodeWithContentDescription(s(R.string.cd_sort_drawings)).performClick()
+        composeRule.onNodeWithText(s(R.string.sort_name)).performClick()
+        waitForText(s(R.string.sort_name))
     }
 
     @Test

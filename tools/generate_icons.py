@@ -167,6 +167,8 @@ def main():
         "ic_rotate_right": "M18.5,12 A6.5,6.5 0 1 0 16.7,16.5 M18.5,12 L18.5,6.5 M18.5,12 L13,12",
         "ic_flip_horizontal": "M12,3 L12,21 M4,5 L9,5 L4,19 Z M20,5 L15,5 L20,19 Z",
         "ic_flip_vertical": "M3,12 L21,12 M5,4 L5,9 L19,4 Z M5,20 L5,15 L19,20 Z",
+        "ic_search": "M10.5,4.5 A6,6 0 1 0 10.5,16.5 A6,6 0 1 0 10.5,4.5 M15,15 L20,20",
+        "ic_sort": "M4,6 L14,6 M4,12 L11,12 M4,18 L8,18 M17,5 L17,19 M14,16 L17,19 L20,16",
     }
     for name, d in strokes.items():
         icon(name, stroke_path(d), "Original Geolace UI icon.")

@@ -326,4 +326,12 @@
     <string name="welcome_feature_export">Automatic saving, SVG/PNG export and sharing</string>
     <string name="welcome_start">Start drawing</string>
     <string name="welcome_credit">Inspired by Geomme and Dotgrid</string>
+    <string name="search_drawings">Search drawings</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_sort_drawings">Sort drawings</string>
+    <string name="sort_recent">Recently edited</string>
+    <string name="sort_name">Name</string>
+    <string name="home_no_matches">No matching drawings</string>
+    <string name="home_no_matches_body">Try another title or clear the search.</string>
+    <string name="action_clear_search">Clear search</string>
 </resources>

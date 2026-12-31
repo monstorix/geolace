@@ -301,6 +301,7 @@ private fun TrashCard(
             DrawingThumbnail(
                 repository = repository,
                 id = meta.id,
+                version = meta.editedAt,
                 modifier = Modifier.size(80.dp).clip(GeolaceMediaShape)
             )
             Spacer(Modifier.width(14.dp))

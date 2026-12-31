@@ -127,11 +127,12 @@
 
 ## 测试与验证
 
-- 单元/JVM 与 Robolectric/Compose：**85 项**通过（2026-12-31 第二梯队第 7 项改动后的 `./gradlew :app:testDebugUnitTest`）。
+- 单元/JVM 与 Robolectric/Compose：**90 项**通过（2026-12-31 第三梯队第 10 项改动后的 `./gradlew :app:testDebugUnitTest`）。
   - 新增：`pristineUntitledDrawingIsDiscardedOnBack` 烟雾测试；`DrawingRepositoryTest` 对 `archivedAt` 的断言；欢迎页直达编辑器、回收站显式恢复、相机模式隐藏顶栏等断言。
   - 第二梯队第 6 项新增：`tutorialsFeatureMainVideoAndCollapsibleGroups`（推荐教程、分组折叠/展开、无视频静态图示）。
   - 第二梯队第 7 项新增：`sampleCanBeCopiedToEditableDrawing`（示例复制为可编辑绘图并回到首页看到副本）与 `SystemBarAppearanceTest`（系统栏外观覆盖的叠加、过期 token 忽略与恢复）。
 - 设备手势测试：**15 项**于 2026-12-31 21:03 在第一梯队改动后的构建上全部通过（54 秒，`app/src/androidTest/.../EditorGestureTest.kt`，`22127RK46C`，Android 17，1440×3200）；第二梯队第 6 项改动后再次运行仍为 **15/15** 通过；第 7 项改动后再次运行仍为 **15/15** 通过（53 秒）。
+- 第三梯队第 10 项改动后再次运行仍为 **15/15** 通过（2026-12-31，`./gradlew :app:connectedDebugAndroidTest`）。
 - 构建：`:app:assembleDebug` 与 `:app:assembleRelease` 均成功；调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。
 - 真机/模拟截图检查覆盖：空首页、已有绘图首页、编辑器亮/暗主题底栏、Ink 底栏与重命名 chip、未完成操作按钮、隐藏界面模式、设置页亮色、调色板、分组教程、回收站等；第一梯队后已复核欢迎页中性图标、保存成功浮层、调色板当前色圆点与侧栏新布局；第二梯队第 6 项已复核推荐主视频、分组折叠/展开、静态层级图示与视频进度/暂停/拖动 seek。
 
@@ -153,11 +154,11 @@
 | 分块 | 覆盖度 | 主要剩余 |
 |---|---:|---|
 | 视觉系统 | ~94% | 间距令牌、无障碍对比度/焦点全量走查 |
-| 首页与导航 | ~90% | 图库搜索/排序/批量操作、缩略图缓存 |
-| 编辑器/调色板/导出 | ~94% | 缩略图缓存、完整 TalkBack 走查 |
+| 首页与导航 | ~96% | 批量操作、完整 TalkBack/截图回归 |
+| 编辑器/调色板/导出 | ~96% | 完整 TalkBack 走查 |
 | 其余页面 | ~94% | 隐私联系方式、第 8 项文案收口 |
 | 文案与术语 | ~94% | 示范性正文长句、隐私/欢迎页法务文案 |
-| 无障碍/响应式/健壮性 | ~70% | 完整 TalkBack 流程、缩略图缓存、截图回归 |
+| 无障碍/响应式/健壮性 | ~76% | 完整 TalkBack 流程、截图回归 |
 
 ### 第二轮覆盖度复盘（2026-12-31，进入第三梯队前）
 
@@ -214,6 +215,7 @@
 1. **第 9 项大字体、横屏、平板与 RTL 适配**：新增 `ui/Responsive.kt`（`ReadingMaxWidth=640.dp`、`GalleryMaxWidth=720.dp`、`LARGE_TEXT_THRESHOLD=1.3f`、`isLargeText()`、`CenteredContentFrame`、`Modifier.mirrorInRtl()`）。首页、设置、关于、隐私/许可、教程、回收站、示例打开内容限宽/居中；`CenteredContentFrame` 修正为 `widthIn(max).fillMaxWidth()` 顺序后横屏真正生效。设置分段控件在大字体下改为可换行 FilterChip，首页 LearnStrip 在大字体下纵向堆叠；编辑器工具轨标签、选项 chip、线宽/线型/Transform copy 面板与调色板 header 均支持大字体换行不截断；返回/前进/撤销/重做等方向图标在 RTL 下镜像。编辑器底栏与选项区在横屏不溢出，Palette 侧栏在横屏仍为右侧可滚动面板。
 2. **第 9 项真机验证**：设备 `6a6b6915`（Android 17 / 22127RK46C）上以 `font_scale=2.0` 验证首页、设置、编辑器与调色板（`analysis/frames/r9_home_font2.png`、`r9_settings_font2.png`、`r9_editor_font2.png`、`r9_palette_font2.png`、修复后的 `r9_palette_font2_fixed.png`）；以 `user_rotation=1` + `accelerometer_rotation=0` 验证首页、设置、编辑器与调色板横屏（`r9_home_landscape2.png`、`r9_settings_landscape2.png`、`r9_editor_landscape.png`、`r9_palette_landscape.png`）；通过 per-app locale `ar-EG` 验证 RTL（`r9_home_rtl3.png`、`r9_settings_rtl3.png`、`r9_editor_rtl3.png`）。验证后已恢复 `font_scale=1.0`、`user_rotation=0`、清空 app locale，并删除 `debug_layout_rtl` / 关闭 `debug.force_rtl`。
 3. **验证记录**：85 项单元/Robolectric 通过，15 项设备手势测试通过，`assembleRelease` 成功；大字体/横屏/RTL 使用真机截图与语义树复核（宽限 640dp/720dp、无省略号截断、方向图标镜像、触摸目标仍 ≥44dp）。完整 TalkBack、缩略图缓存与自动截图回归仍留待第 10–12 项。
+4. **第 10 项首页图库可扩展性**（2026-12-31）：`DrawingRepository` 新增线程安全的有界 LRU `thumbnail(id)` 缓存（24 项），`save`/`delete`/`emptyTrash` 主动失效；首页与回收站缩略图改走缓存并按 `meta.editedAt` 触发刷新，加载中显示中性点阵占位，空白绘图继续显示“空白”占位；首页新增搜索与排序（最近编辑/名称）纯逻辑与 UI，大字体下搜索与排序纵向堆叠，查询时显示匹配/总数徽章，无匹配显示空状态与清除搜索入口；新增自绘 `ic_search`/`ic_sort`、EN/ZH 文案及中英文键同步。新增 `HomeScreenLogicTest`（2 项）、`DrawingRepositoryTest` 缓存复用/保存失效/删除与清空回收站失效测试；`MainActivitySmokeTest.homeSearchFiltersClearsAndSortMenuOpens` 覆盖搜索、清空与排序菜单。90 项单元/Robolectric 通过、15 项设备测试再次通过、`assembleRelease` 成功；真机截图复核搜索无结果态、清除搜索、排序菜单与按名称排序（`analysis/frames/item10_home_list.png`、`item10_search_after_space.png`、`item10_sort_menu.png`、`item10_sorted_name.png`）。
 
 执行提示：
 
@@ -228,7 +230,7 @@
 - `ui/EditorScreen.kt`：编辑器画布、底栏、上下文操作、内联面板、调色板
 - `ui/EditorController.kt`：编辑器状态、撤销重做、保存与 `discardPristine()`、`isPristineUntitled()`
 - `ui/Theme.kt`：颜色令牌、圆角令牌、滑杆/分段按钮样式、系统栏图标明暗
-- `ui/HomeScreen.kt`：首页顶栏、更多菜单、LearnStrip、相对日期、空状态
+- `ui/HomeScreen.kt`：首页顶栏、更多菜单、LearnStrip、相对日期、空状态、搜索/排序、缩略图缓存占位
 - `ui/TrashScreen.kt`：回收站排序、删除时间、恢复/永久删除、空状态
 - `ui/SampleScreen.kt`、`ui/TutorialsScreen.kt`、`ui/TutorialVideo.kt`、`ui/AboutScreen.kt`、`ui/LegalScreens.kt`、`ui/SettingsScreen.kt`
 - `data/DrawingRepository.kt`：`archivedAt` 读写与回收站排序

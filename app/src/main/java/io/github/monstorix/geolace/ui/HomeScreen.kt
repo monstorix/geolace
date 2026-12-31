@@ -3,6 +3,7 @@ package io.github.monstorix.geolace.ui
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -56,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +109,9 @@ fun HomeScreen(
     var renameTarget by remember { mutableStateOf<DrawingMeta?>(null) }
     var renameText by remember { mutableStateOf("") }
     var homeMenuOpen by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var sortOrderName by rememberSaveable { mutableStateOf(HomeSortOrder.RECENT.name) }
+    val sortOrder = HomeSortOrder.valueOf(sortOrderName)
     val snackbarHostState = remember { SnackbarHostState() }
 
     fun reload() {
@@ -240,58 +245,81 @@ fun HomeScreen(
                     onTutorials = openTutorials,
                     onSample = openSample
                 )
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                stringResource(R.string.your_drawings),
-                                style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                else -> {
+                    val visible = filterAndSortDrawings(list, searchQuery, sortOrder)
+                    val countText = if (searchQuery.isBlank()) {
+                        list.size.toString()
+                    } else {
+                        "${visible.size}/${list.size}"
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    list.size.toString(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    stringResource(R.string.your_drawings),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ) {
+                                    Text(
+                                        countText,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            LearnStrip(
+                                onTutorials = openTutorials,
+                                onSample = openSample,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+                        item {
+                            GalleryTools(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                sortOrder = sortOrder,
+                                onSortChange = { sortOrderName = it.name },
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+                        if (visible.isEmpty()) {
+                            item {
+                                NoSearchResults(onClear = { searchQuery = "" })
+                            }
+                        } else {
+                            items(visible, key = { it.id }) { meta ->
+                                DrawingCard(
+                                    meta = meta,
+                                    repository = repository,
+                                    onClick = { openEditor(meta.id) },
+                                    onRename = {
+                                        renameTarget = meta
+                                        renameText = meta.title
+                                    },
+                                    onDuplicate = {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { repository.duplicate(meta.id) }
+                                            reload()
+                                        }
+                                    },
+                                    onDelete = { moveToTrash(meta) }
                                 )
                             }
                         }
-                    }
-                    item {
-                        LearnStrip(
-                            onTutorials = openTutorials,
-                            onSample = openSample,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                    }
-                    items(list, key = { it.id }) { meta ->
-                        DrawingCard(
-                            meta = meta,
-                            repository = repository,
-                            onClick = { openEditor(meta.id) },
-                            onRename = {
-                                renameTarget = meta
-                                renameText = meta.title
-                            },
-                            onDuplicate = {
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { repository.duplicate(meta.id) }
-                                    reload()
-                                }
-                            },
-                            onDelete = { moveToTrash(meta) }
-                        )
                     }
                 }
             }
@@ -324,6 +352,181 @@ fun HomeScreen(
         )
     }
 
+}
+
+internal enum class HomeSortOrder(@StringRes val labelRes: Int) {
+    RECENT(R.string.sort_recent),
+    NAME(R.string.sort_name)
+}
+
+internal fun filterAndSortDrawings(
+    items: List<DrawingMeta>,
+    query: String,
+    sortOrder: HomeSortOrder
+): List<DrawingMeta> {
+    val needle = query.trim()
+    val filtered = if (needle.isEmpty()) {
+        items
+    } else {
+        items.filter { it.title.contains(needle, ignoreCase = true) }
+    }
+    return when (sortOrder) {
+        HomeSortOrder.RECENT -> filtered.sortedWith(
+            compareByDescending<DrawingMeta> { it.editedAt }.thenBy { it.title.lowercase() }
+        )
+        HomeSortOrder.NAME -> filtered.sortedWith(
+            compareBy<DrawingMeta> { it.title.lowercase() }.thenByDescending { it.editedAt }
+        )
+    }
+}
+
+@Composable
+private fun GalleryTools(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sortOrder: HomeSortOrder,
+    onSortChange: (HomeSortOrder) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val largeText = isLargeText()
+    val searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
+        val trailing: @Composable (() -> Unit)? = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        painterResource(R.drawable.ic_clear),
+                        contentDescription = stringResource(R.string.cd_clear_search),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        } else {
+            null
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = fieldModifier,
+            singleLine = true,
+            label = { Text(stringResource(R.string.search_drawings)) },
+            leadingIcon = {
+                Icon(
+                    painterResource(R.drawable.ic_search),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            trailingIcon = trailing,
+            shape = GeolaceControlShape
+        )
+    }
+    val sortButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+        var expanded by remember { mutableStateOf(false) }
+        Box(buttonModifier) {
+            FilledTonalButton(
+                onClick = { expanded = true },
+                modifier = Modifier.heightIn(min = 48.dp),
+                shape = GeolaceControlShape,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_sort),
+                    contentDescription = stringResource(R.string.cd_sort_drawings),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(sortOrder.labelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = if (largeText) 2 else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    painterResource(R.drawable.ic_chevron_down),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                HomeSortOrder.entries.forEach { entry ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            if (entry == sortOrder) {
+                                Icon(
+                                    painterResource(R.drawable.ic_check),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Spacer(Modifier.size(18.dp))
+                            }
+                        },
+                        text = { Text(stringResource(entry.labelRes)) },
+                        onClick = {
+                            onSortChange(entry)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+    if (largeText) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            searchField(Modifier.fillMaxWidth())
+            sortButton(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            searchField(Modifier.weight(1f))
+            sortButton(Modifier)
+        }
+    }
+}
+
+@Composable
+private fun NoSearchResults(
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_search),
+            contentDescription = null,
+            modifier = Modifier.size(32.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            stringResource(R.string.home_no_matches),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            stringResource(R.string.home_no_matches_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        TextButton(onClick = onClear) {
+            Text(stringResource(R.string.action_clear_search))
+        }
+    }
 }
 
 @Composable
@@ -476,6 +679,7 @@ private fun DrawingCard(
             DrawingThumbnail(
                 repository = repository,
                 id = meta.id,
+                version = meta.editedAt,
                 modifier = Modifier.size(88.dp).clip(GeolaceMediaShape)
             )
             Spacer(Modifier.width(14.dp))
@@ -526,14 +730,17 @@ private fun DrawingCard(
 fun DrawingThumbnail(
     repository: DrawingRepository,
     id: String,
+    version: Long = 0L,
     modifier: Modifier = Modifier
 ) {
-    val file by produceState<DrawingFile?>(initialValue = null, repository, id) {
-        value = withContext(Dispatchers.IO) { repository.load(id) }
+    val file by produceState<DrawingFile?>(initialValue = null, repository, id, version) {
+        value = withContext(Dispatchers.IO) { repository.thumbnail(id) }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         val drawing = file
-        if (drawing != null) {
+        if (drawing == null) {
+            ThumbnailDots(Modifier.align(Alignment.Center).size(28.dp))
+        } else {
             val hasContent = drawing.shapes.any { !it.deleted }
             if (!hasContent) {
                 Column(
@@ -541,23 +748,7 @@ fun DrawingThumbnail(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    Canvas(Modifier.size(32.dp)) {
-                        val radius = 1.3.dp.toPx()
-                        val step = size.width / 3f
-                        for (column in 0..2) {
-                            for (row in 0..2) {
-                                drawCircle(
-                                    color = dotColor,
-                                    radius = radius,
-                                    center = Offset(
-                                        x = step * (column + 0.5f),
-                                        y = step * (row + 0.5f)
-                                    )
-                                )
-                            }
-                        }
-                    }
+                    ThumbnailDots(Modifier.size(32.dp))
                     Spacer(Modifier.height(4.dp))
                     Text(
                         stringResource(R.string.home_blank_thumbnail),
@@ -613,6 +804,27 @@ fun DrawingThumbnail(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThumbnailDots(modifier: Modifier = Modifier) {
+    val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    Canvas(modifier) {
+        val radius = 1.3.dp.toPx()
+        val step = size.width / 3f
+        for (column in 0..2) {
+            for (row in 0..2) {
+                drawCircle(
+                    color = dotColor,
+                    radius = radius,
+                    center = Offset(
+                        x = step * (column + 0.5f),
+                        y = step * (row + 0.5f)
+                    )
+                )
             }
         }
     }
