@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -99,10 +98,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -169,7 +168,6 @@ import io.github.monstorix.geolace.render.InkRenderer
 import io.github.monstorix.geolace.render.drawPreparedShapes
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
@@ -178,10 +176,6 @@ import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.round
 import kotlin.math.roundToInt
-
-private const val SAVE_NOTICE_IDLE_DELAY_MS = 1400L
-private const val SAVE_NOTICE_VISIBLE_MS = 1100L
-private const val SAVE_NOTICE_COOLDOWN_MS = 6000L
 
 @Composable
 fun EditorScreen(
@@ -264,43 +258,16 @@ private fun EditorContent(
     var menuOpen by remember { mutableStateOf(false) }
     var showTitleDialog by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf("") }
-    var savedNoticeVisible by remember { mutableStateOf(false) }
-    var lastSavedNoticeAt by remember { mutableLongStateOf(0L) }
-    val saveEvent = controller.saveEvent
-    val saveFailed = saveEvent?.success == false
-    val hasPending = controller.pendingPoints.isNotEmpty()
-    val hasSelection = controller.selectedIndices.isNotEmpty()
+    // Auto-save is deliberately silent on success; only failures interrupt the canvas.
+    // derivedStateOf prevents every successful save event from recomposing the editor.
+    val saveFailed by remember {
+        derivedStateOf { controller.saveEvent?.success == false }
+    }
     val canvasLight = Color(controller.bgColor).luminance() > 0.5f
     SystemBarIconAppearance(
         lightStatusBars = if (controller.cameraMode) canvasLight else null,
         lightNavigationBars = if (controller.cameraMode || !showToolbar) canvasLight else null
     )
-    LaunchedEffect(hasPending, hasSelection, controller.cameraMode, showPalette) {
-        if (hasPending || hasSelection || controller.cameraMode || showPalette) {
-            savedNoticeVisible = false
-        }
-    }
-    LaunchedEffect(saveEvent) {
-        if (saveEvent?.success == true) {
-            savedNoticeVisible = false
-            delay(SAVE_NOTICE_IDLE_DELAY_MS)
-            if (controller.pendingPoints.isEmpty() &&
-                controller.selectedIndices.isEmpty() &&
-                !controller.cameraMode &&
-                !showPalette
-            ) {
-                val now = SystemClock.uptimeMillis()
-                if (now - lastSavedNoticeAt >= SAVE_NOTICE_COOLDOWN_MS) {
-                    lastSavedNoticeAt = now
-                    savedNoticeVisible = true
-                    delay(SAVE_NOTICE_VISIBLE_MS)
-                    savedNoticeVisible = false
-                }
-            }
-        } else if (saveEvent != null) {
-            savedNoticeVisible = false
-        }
-    }
 
     fun closePalette() {
         if (showPalette) {
@@ -758,7 +725,7 @@ private fun EditorContent(
                 }
             }
             AnimatedVisibility(
-                visible = saveFailed || savedNoticeVisible,
+                visible = saveFailed,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 56.dp)
@@ -766,49 +733,23 @@ private fun EditorContent(
                 enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it / 2 },
                 exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 2 }
             ) {
-                if (saveFailed) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        tonalElevation = 2.dp,
-                        shadowElevation = 3.dp
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 3.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(start = 16.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                stringResource(R.string.save_failed),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            TextButton(onClick = { controller.saveNow() }) {
-                                Text(stringResource(R.string.action_retry))
-                            }
-                        }
-                    }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        tonalElevation = 2.dp,
-                        shadowElevation = 3.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_check),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.saved_drawing),
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                        Text(
+                            stringResource(R.string.save_failed),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        TextButton(onClick = { controller.saveNow() }) {
+                            Text(stringResource(R.string.action_retry))
                         }
                     }
                 }

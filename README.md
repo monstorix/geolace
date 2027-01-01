@@ -48,10 +48,9 @@ PNG.
   and a notice confirm that the finest grid has been reached.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,
   rename, duplicate, trash/restore, share and export as `.gmm`, SVG or PNG,
-  and save a 2× viewport image to the gallery. Routine auto-save confirmation
-  stays out of the way: it appears only after edits pause, is rate-limited, and
-  is suppressed while a shape is pending, a selection exists, or the palette or
-  camera overlay is active.
+  and save a 2× viewport image to the gallery. Auto-save stays silent on
+  success; only a failed write interrupts the canvas with an error bar and
+  Retry action.
 - **Gallery tools** — search drawing titles and sort by recent edit or name,
   with the search field and sort selector sharing a borderless tonal filled
   style (same height, radius and typography as the gallery cards and

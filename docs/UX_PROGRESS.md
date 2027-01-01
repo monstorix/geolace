@@ -234,7 +234,7 @@
 - **选择操作**：删除按钮改为透明/错误色（destructive）弱化，与复制/更多拉开层级；变换操作仍与对象操作分开。
 - **其他界面**：复核首页/溢出菜单、回收站空态、设置、关于、开源许可、隐私政策；信息层级与间距保持一致，无新增阻断项。
 - **首页搜索与排序**：搜索框与排序选择器都改为无边框 tonal 填充样式（`surfaceContainerLow`，搜索框聚焦时 `surfaceContainerHigh`），与绘图卡片、教程/示例按钮统一视觉语言；两者同为 56dp 高、圆角 `GeolaceControlShape`、20dp 图标与 `bodyLarge` 字形，搜索框改用占位文案避免浮动 label 额外顶边距；普通字号顶边/底边/高度实测完全一致，大字号下各自占满整行。
-- **自动保存提示**：保存成功不再每次弹出；仅在停止编辑 1.4s 后且无未完成点/选区/调色板/相机模式时显示 1.1s 的轻量 pill，并设置 6s 冷却，继续编辑或进入其他上下文立即隐藏；保存失败仍即时提示并提供重试。
+- **自动保存提示（2026-01-02 二次调整）**：最初尝试“停止编辑 1.4s 后显示 1.1s、6s 冷却”的轻量 pill，但间歇作画时仍约每 8 秒弹出一次“绘图已保存”，干扰视线。根据反馈已彻底移除自动保存成功提示：成功保存保持完全静默，仅保存失败时显示错误条与重试；同时用 `derivedStateOf` 只观察失败态，成功保存事件不再触发编辑器重组。
 - **验证**：`./gradlew :app:testDebugUnitTest` 96 项通过；`./gradlew :app:connectedDebugAndroidTest` 18/18 通过（`6a6b6915`，22127RK46C / Android 17）；真机截图复核紧凑 Generator 面板（`analysis/frames/audit_gen_compact.png`）、完成后不弹回（`audit_gen_after_finish_fixed.png`）、剪贴板 chip（`audit_clipboard_options.png`）、调色板无底栏（`audit_palette_no_toolbar.png`）、搜索/排序无边框融合与等高（`analysis/frames/search_sort_tonal.png`）、延迟保存 pill 出现与消失（`save_notice_visible1.png`、`save_notice_hidden1.png`）。
 
 执行提示：
