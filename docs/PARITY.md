@@ -65,7 +65,7 @@ implemented.
 
 | Capability | Implementation | Status |
 | --- | --- | --- |
-| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete, title search with no-match state, recent/name sort, cached thumbnail decoding with loading dot-grid placeholder; blank drawings show a neutral dot-grid + “Blank” placeholder; search and sort share a borderless 56dp tonal filled style matching cards/buttons and stack at large font sizes | Done (smoke/unit tests, manual device check) |
+| Home gallery | Empty on first launch (no automatic sample), sample/tutorials/about/trash shortcuts, create/import/rename/delete, title search with no-match state, recent/name sort, cached thumbnail decoding with loading dot-grid placeholder; blank drawings show a neutral dot-grid + “Blank” placeholder; search and sort share a borderless 56dp tonal filled style matching cards/buttons and stack below 420dp width or at large font sizes | Done (smoke/unit/regression tests, local Robolectric screenshot check) |
 | Settings | Local settings apply immediately: theme, app colors, default stroke width, default filled/outline closed paths, one-handed toolbar placement, editor toolbar visibility and replaying the first-run welcome; no feedback entry is shown | Done (`AppSettingsTest`, smoke test, manual device check) |
 | Welcome/onboarding | First-run welcome with start action; feature icons use neutral surface backgrounds; skipping after first completion, replayable from Settings; no analytics | Done (smoke test, manual device check) |
 | One-handed toolbar | Editor toolbar can be centered or moved left/right for thumb reach; a small bottom button restores it when the toolbar is hidden, without hiding the dot grid or top bar | Done (smoke test; manual device check) |
@@ -98,14 +98,14 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **96 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **103 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
-  `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (3), `DrawingRepositoryTest` (9),
+  `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (4), `DrawingRepositoryTest` (9),
   `HomeScreenLogicTest` (2),
-  `EditorControllerTest` (12), `PalettesTest` (5), `CanvasContrastTest` (2),
+  `EditorControllerTest` (16), `PalettesTest` (5), `CanvasContrastTest` (2),
   `AppSettingsTest` (1), `SystemBarAppearanceTest` (1),
-  `ThemeContrastTest` (2), `MainActivitySmokeTest` (12),
-  `UiRegressionTest` (3).
+  `ThemeContrastTest` (2), `MainActivitySmokeTest` (13),
+  `UiRegressionTest` (4).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
   geometry and containment, unified stroke path rules/mirroring/bounds/hit testing,
@@ -221,6 +221,27 @@ implemented.
   permanently, Paste appears contextually and pasting consumes it; the bottom
   toolbar hides while the color panel is open; Delete is visually de-emphasized.
   The 96-test unit/Robolectric suite and 18-test connected suite passed.
+- 2027-01-01 third refactoring-ui walkthrough (local Robolectric simulation, device unavailable):
+  - Fixed a data-loss path where backing out before a drawing finished loading
+    could delete or overwrite it (`isPristineUntitled` requires loaded/no error,
+    `discardPristine` is now suspend, `close`/save skip unloaded or errored state).
+  - Fixed populated home at 360dp where the sort button squeezed the search
+    field into four wrapped lines; `GalleryTools` stacks below 420dp and keeps
+    the placeholder single-line. Local 360×800 native Canvas screenshots were
+    used to inspect Welcome, Home, Editor, Palette, Tutorials, Sample and
+    Settings after the fixes.
+  - Fixed palette header hex truncation, wrapped “Standard palette” heading,
+    stale custom HSV sliders after picking a swatch, and removed unused palette
+    keys; tutorial groups now emit real lazy items so only visible clips create
+    players, and a single clip plays at a time with a 44dp seek slider.
+  - Moved GMM/SVG/PNG export, share, and 2× gallery capture off the main
+    thread from immutable snapshots; coalesced autosave writes during drags;
+    cached prepared Compose paths and adaptive overlay colors per frame;
+    added `DrawingFrame` + `PngExporter.frameBytes` and shared
+    `ComposeScene` renderer as the foundation for future animation frames.
+  - `./gradlew :app:testDebugUnitTest` passes **103 tests**. The 18-test device
+    suite has not been re-run after this round because no device is attached;
+    TutorialVideo playback and gallery capture/share still need a device pass.
 
 ## Not verified / known gaps
 

@@ -18,6 +18,7 @@ import io.github.monstorix.geolace.model.DEFAULT_BACKGROUND
 import io.github.monstorix.geolace.model.DEFAULT_COLOR
 import io.github.monstorix.geolace.model.DEFAULT_INK_GRID
 import io.github.monstorix.geolace.model.DrawingFile
+import io.github.monstorix.geolace.model.DrawingFrame
 import io.github.monstorix.geolace.model.GeneratorSpec
 import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.InkLineCap
@@ -32,10 +33,10 @@ import io.github.monstorix.geolace.model.withGenerator
 import io.github.monstorix.geolace.render.PngExporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -72,6 +73,8 @@ class EditorController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val saveMutex = Mutex()
     private var discardOnClose = false
+    private var pendingSaveFile: DrawingFile? = null
+    private var saveJob: Job? = null
     private val undoStack = ArrayDeque<EditorSnapshot>()
     private val redoStack = ArrayDeque<EditorSnapshot>()
     private val builder = ShapeBuilder()
@@ -1111,27 +1114,41 @@ class EditorController(
         version = 5
     )
 
-    fun gmmBytes(): ByteArray = GmmCodec.encode(currentFile()).toByteArray(Charsets.UTF_8)
-    fun svgBytes(): ByteArray = SvgExporter.export(shapes, bgColor).toByteArray(Charsets.UTF_8)
-    fun pngBytes(): ByteArray? = PngExporter.bytes(shapes, bgColor)
+    fun gmmBytes(file: DrawingFile = currentFile()): ByteArray =
+        GmmCodec.encode(file).toByteArray(Charsets.UTF_8)
 
-    /** Renders the current viewport at 2x for the camera capture. */
-    fun viewportPngBytes(): ByteArray? {
+    fun svgBytes(file: DrawingFile = currentFile()): ByteArray =
+        SvgExporter.export(file.shapes, file.bgColor).toByteArray(Charsets.UTF_8)
+
+    fun pngBytes(file: DrawingFile = currentFile()): ByteArray? =
+        PngExporter.bytes(file.shapes, file.bgColor)
+
+    /**
+     * Immutable snapshot of the current viewport for off-main capture and for future
+     * frame-by-frame animation export.
+     */
+    fun captureFrame(): DrawingFrame? {
         if (viewWidth <= 0 || viewHeight <= 0) return null
-        return PngExporter.viewportBytes(
+        return DrawingFrame(
             shapes = shapes,
             bgColor = bgColor,
-            width = viewWidth * 2,
-            height = viewHeight * 2,
+            widthPx = viewWidth * 2,
+            heightPx = viewHeight * 2,
             centerX = centerX,
             centerY = centerY,
             halfHeight = halfHeight
         )
     }
 
+    /** Renders the supplied viewport frame, or the current viewport when omitted. */
+    fun viewportPngBytes(frame: DrawingFrame? = captureFrame()): ByteArray? =
+        frame?.let { PngExporter.frameBytes(it) }
+
     /** True for a freshly created drawing the user has not drawn on, zoomed or panned. */
     fun isPristineUntitled(): Boolean =
-        title == repository.context.getString(R.string.untitled) &&
+        loaded &&
+            error == null &&
+            title == repository.context.getString(R.string.untitled) &&
             shapes.isEmpty() &&
             pendingPoints.isEmpty() &&
             inkPending.isEmpty() &&
@@ -1141,52 +1158,76 @@ class EditorController(
             centerY == 0f &&
             halfHeight == 100f
 
-    /** Marks an untouched untitled drawing for deletion when the editor closes. */
-    fun discardPristine(): Boolean {
+    /**
+     * Marks an untouched untitled drawing for deletion and waits for any in-flight save
+     * to drain before removing it. Suspends instead of blocking the main thread so an
+     * active save coroutine can resume and release [saveMutex].
+     */
+    suspend fun discardPristine(): Boolean {
         if (!isPristineUntitled()) return false
         discardOnClose = true
-        runBlocking {
+        pendingSaveFile = null
+        saveJob?.cancel()
+        saveJob = null
+        withContext(Dispatchers.IO) {
             saveMutex.withLock {
-                withContext(Dispatchers.IO) { runCatching { repository.delete(id) } }
+                runCatching { repository.delete(id) }
             }
         }
         return true
     }
 
     fun saveNow() {
-        if (discardOnClose) return
-        val file = currentFile()
-        scope.launch {
-            saveMutex.withLock {
-                if (discardOnClose) return@withLock
-                val result = withContext(Dispatchers.IO) {
-                    runCatching { repository.save(id, file) }
-                }
-                if (!discardOnClose) publishSaveResult(result.isSuccess)
-            }
-        }
+        requestSave()
     }
 
     private fun scheduleSave() {
-        if (discardOnClose) return
-        val file = currentFile()
-        scope.launch {
-            saveMutex.withLock {
-                if (discardOnClose) return@withLock
-                val result = withContext(Dispatchers.IO) {
-                    runCatching { repository.save(id, file) }
+        requestSave()
+    }
+
+    /**
+     * Keeps only the newest snapshot while a previous write is in flight. Rapid drags
+     * and color-slider changes coalesce instead of queuing one full encode/write per event.
+     */
+    private fun requestSave() {
+        if (discardOnClose || !loaded || error != null) return
+        pendingSaveFile = currentFile()
+        if (saveJob?.isActive == true) return
+        saveJob = scope.launch {
+            while (true) {
+                val file = pendingSaveFile ?: break
+                pendingSaveFile = null
+                val result = saveMutex.withLock {
+                    if (discardOnClose) return@launch
+                    withContext(Dispatchers.IO) {
+                        runCatching { repository.save(id, file) }
+                    }
                 }
-                if (!discardOnClose) publishSaveResult(result.isSuccess)
+                if (discardOnClose) break
+                publishSaveResult(result.isSuccess)
+                if (pendingSaveFile == null) break
             }
         }
     }
 
     fun close() {
         if (discardOnClose) {
+            pendingSaveFile = null
+            saveJob?.cancel()
+            saveJob = null
+            scope.cancel()
+            return
+        }
+        // Never persist the placeholder state over a drawing whose load did not finish.
+        if (!loaded || error != null) {
+            pendingSaveFile = null
+            saveJob?.cancel()
+            saveJob = null
             scope.cancel()
             return
         }
         val file = currentFile()
+        pendingSaveFile = null
         scope.launch {
             saveMutex.withLock {
                 if (discardOnClose) return@withLock

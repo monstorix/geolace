@@ -2,6 +2,7 @@ package io.github.monstorix.geolace.render
 
 import android.graphics.Bitmap
 import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.model.DrawingFrame
 import io.github.monstorix.geolace.model.GeoShape
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -62,6 +63,19 @@ object PngExporter {
         )
         return compress(bitmap)
     }
+
+    /** Renders an immutable [DrawingFrame]; shared by camera capture and future animation frames. */
+    fun frameBytes(frame: DrawingFrame, minimumStrokePx: Float = 1.2f): ByteArray =
+        viewportBytes(
+            shapes = frame.shapes,
+            bgColor = frame.bgColor,
+            width = frame.widthPx,
+            height = frame.heightPx,
+            centerX = frame.centerX,
+            centerY = frame.centerY,
+            halfHeight = frame.halfHeight,
+            minimumStrokePx = minimumStrokePx
+        )
 
     private fun compress(bitmap: Bitmap): ByteArray = try {
         ByteArrayOutputStream().use { out ->

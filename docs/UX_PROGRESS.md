@@ -152,9 +152,9 @@
   ```
 - 修改字符串资源后，设备测试 APK 需要随应用资源重新构建；测试代码中引用的字符串通过运行时资源解析。
 
-## 当前覆盖度与后续待办
+## 当前覆盖度与后续待办（第二轮结束时口径）
 
-按此前审计报告的六个大分块估算（按用户可见影响加权，非代码行数）：
+按此前审计报告的六个大分块估算（按用户可见影响加权，非代码行数）；第三轮走查发现并修复的实现缺陷见下文，覆盖度结论不变，但真机复测待设备可用后补齐。
 
 | 分块 | 覆盖度 | 主要剩余 |
 |---|---:|---|
@@ -245,6 +245,34 @@
 - 第 6、8 项完成后重新跑一次全量字符串对齐检查（中英文键一致、无未使用键）并更新教程文案。
 - 每完成一档，回填上方六分块覆盖度表与 `PARITY.md` 的验证记录。
 
+### 第三轮走查（refactoring-ui，2027-01-01，本地模拟）
+
+设备暂不可用，采用“代码审计 + Robolectric 语义/单测 + Robolectric NATIVE 图形直接绘制 decorView 截图（360×800dp，亮色）”完成本地模拟走测；未把临时截图测试留在仓库。重点核对已完成体验是否完好、稳健，以及性能/实现缺陷和为动画生成打基础。
+
+**发现并修复**
+
+1. **数据丢失缺陷（阻断级）**：`EditorController.isPristineUntitled()` 未检查 `loaded`/`error`。在绘图尚未加载完成时按返回，控制器仍是默认空白状态，旧逻辑会 `discardPristine()` 删除文件，`close()` 还会用默认空白覆盖原文件。现在 `isPristineUntitled()` 要求 `loaded && error == null`；`discardPristine()` 改为 `suspend` 并在 IO 上等待 `saveMutex`，不再用 `runBlocking` 卡主线程造成潜在死锁；`requestSave()` 与 `close()` 在未加载/出错时直接放弃写入。新增 `pristineDiscardNeverDeletesBeforeDrawingLoads`、`closingBeforeLoadDoesNotOverwriteTheStoredDrawing`。
+2. **首页搜索框被排序按钮挤成四行（360dp 真实截图发现）**：`GalleryTools` 在宽度 < 420dp 或大字体时改为纵向堆叠，搜索框占满整行，排序按钮右对齐放在下一行；占位文案单行省略。360dp 亮色本地截图确认搜索框 56dp 高、排序独立成行；冒烟测试基线改为 `w360dp-h800dp-xhdpi` 并修正小屏滚动，新增 `narrowHomeKeepsSearchFullWidthAndSortBelow`。
+3. **调色板可用性**：标题行当前色 `Current color #E9…` 被截断，改为色块 + 完整十六进制（读屏仍保留完整“当前颜色 + hex”描述）；`Standard palette` 在 295dp 侧栏折成两行，文案缩短为 `Palette / 色板`；修复自选颜色展开时点击基础色块/近期色块后 HSV 滑块不跟随的问题（统一 `selectSwatch()` 同步），新增 `paletteSwatchSelectionRefreshesCustomSliders`；删除 3 个已无引用的调色板字符串。
+4. **教程页性能与播放器健壮性**：展开分组原先在一个 LazyColumn item 里同时创建整组 6 个视频的 TextureView/MediaPlayer。改为真实 `items(...)` 懒加载，仅可见卡片准备播放器；`setVideoResource()` 对相同资源直接返回，避免重组或出错后反复 prepare；增加单实例播放协调（同一时间只播放一个教程），`releasePlayer`/surface 销毁同步 UI 播放态；进度 Slider 高度 32dp 提升到 44dp。
+5. **导出/分享/截图阻塞主线程**：GMM/SVG/PNG 编码与 2× 画廊截图原先在点击回调或主线程同步执行，且相机截图的 `captureInProgress` 在渲染完成后才置位。现在都在主线程捕获不可变快照后放到 `Dispatchers.Default` 编码/渲染，截图 spinner 覆盖整个渲染过程；`shareBytes` 改为 suspend，在 IO 写缓存文件、Main 启动选择器。
+6. **自动保存抖动**：拖拽/滑杆每帧调用 `scheduleSave()` 会排队大量整文件编码与写盘。`EditorController` 改为“进行中写入 + 仅保留最新待存快照”的合并队列，`close()` 始终落盘最终状态；新增 `rapidEditsPersistLatestSnapshotOnClose`。
+7. **共享渲染与动画基础**：新增 `render/ComposeScene.kt`（`PreparedShape`、`prepareShape`、`drawPreparedShapes`），编辑器画布、示例页、首页缩略图共用同一绘制路径；编辑器按 `GeoShape` 缓存边界与 Path，拖拽更新时复用未变化形状；每帧缓存 `CanvasContrast.adaptiveColor` 结果，避免为成百上千网格点重复做二进制定点迭代。新增 `model/DrawingFrame.kt`（不可变视口帧：shapes、bgColor、像素尺寸、相机参数）与 `PngExporter.frameBytes(frame)`、`EditorController.captureFrame()`；后续动画导出可对形状/相机做插值后逐帧传入同一渲染器。新增 `captureFrameMatchesViewportAndRendersPng` 与 `immutableFrameRendersThroughSharedExportPath`。
+8. **其他**：示例“复制为可编辑”增加 `copying` 状态与重复点击保护，副标题缩短为单行；`App` 的返回处理不再重复接管 Editor；首页筛选结果用 `remember(list, query, sortOrder)`；搜索框补充无障碍标签。
+
+**本地模拟验证**
+
+- `./gradlew :app:testDebugUnitTest`：**103 项全部通过**（96 → 103，新增 4 个控制器测试、1 个 PNG 帧测试、1 个调色板滑块同步测试、1 个窄屏首页回归配置）。
+- `./gradlew :app:assembleDebug` 成功（使用项目内 `ANDROID_USER_HOME` 避开沙箱对 `~/.android/debug.keystore` 的写入限制）。
+- 本地 Robolectric NATIVE 截图走查：欢迎页、空首页、已有绘图首页（搜索/排序/缩略图）、编辑器、调色板、教程主视频与分组、示例页、设置页；修复后复核调色板标题十六进制完整、示例副标题单行、首页搜索满宽与排序下置。
+- 设备 `EditorGestureTest` 本轮未运行（设备不可用）；上一轮记录为 18 项通过，待设备可用后补跑，重点覆盖 `TutorialVideo` 播放/暂停/seek、相机截图保存、分享/导出以及加载中返回不丢数据。
+
+**留给下一步**
+
+- 动画生成基础已具备：用 `DrawingFrame` 序列即可复用 PNG 导出；后续可增加时间线/轨道模型、按稳定形状 ID 做补间与笔画显露、视频/帧序列导出；若要稳定寻址，需在 `.gmm` 模型中考虑给 `GeoShape` 增加可选 `id`（向前兼容解码）。
+- `TutorialVideo` 可进一步改为“首次点击播放才 prepare”，目前依靠 Lazy 列表把同时存在的播放器限制在可见卡片数量级。
+- 设备侧仍待验证：完整 `connectedDebugAndroidTest`、TalkBack 逐页人工走查、大字体/横屏/暗色真机截图复核、隐私联系方式文案。
+
 ## 参考文件
 
 - `ui/EditorScreen.kt`：编辑器画布、底栏、上下文操作、内联面板、调色板
@@ -253,5 +281,7 @@
 - `ui/HomeScreen.kt`：首页顶栏、更多菜单、LearnStrip、相对日期、空状态、搜索/排序、缩略图缓存占位
 - `ui/TrashScreen.kt`：回收站排序、删除时间、恢复/永久删除、空状态
 - `ui/SampleScreen.kt`、`ui/TutorialsScreen.kt`、`ui/TutorialVideo.kt`、`ui/AboutScreen.kt`、`ui/LegalScreens.kt`、`ui/SettingsScreen.kt`
-- `data/DrawingRepository.kt`：`archivedAt` 读写与回收站排序
+- `render/ComposeScene.kt`、`model/DrawingFrame.kt`、`render/PngExporter.kt`：共享 Compose 场景渲染、不可变帧快照与 PNG 帧导出
+- `data/DrawingRepository.kt`：`archivedAt` 读写、回收站排序、缩略图 LRU 缓存
+- `ui/ShareUtils.kt`：IO/Main 分离的导出缓存文件与系统分享
 - `docs/DEVELOPMENT.md`、`docs/PARITY.md`：构建、测试数量与验证记录

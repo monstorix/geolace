@@ -142,9 +142,7 @@
     <string name="palette_colors">Colors</string>
     <string name="palette_current_color">Current color</string>
     <string name="palette_recent">Recently used</string>
-    <string name="palette_standard">Standard palette</string>
-    <string name="palette_family_label">Color family</string>
-    <string name="palette_family_chip">Family: %1$s</string>
+    <string name="palette_standard">Palette</string>
     <string name="palette_scheme_chip">Scheme: %1$s</string>
     <string name="palette_shades">Shades</string>
     <string name="palette_custom_title">Custom color</string>
@@ -155,7 +153,6 @@
     <string name="palette_saturation">Saturation</string>
     <string name="palette_brightness">Brightness</string>
     <string name="palette_tones">Shades</string>
-    <string name="palette_selected_color">Selected color</string>
     <string name="palette_swatch_selected">Selected</string>
     <string name="palette_shade_number">Shade %1$d</string>
     <string name="palette_swatch_description">%1$s · %2$s · %3$s</string>
@@ -265,7 +262,7 @@
 
     <!-- Sample -->
     <string name="sample_title">Lakeside study</string>
-    <string name="sample_subtitle">A sample landscape drawn in Geolace</string>
+    <string name="sample_subtitle">A sample drawn in Geolace</string>
     <string name="cd_sample_canvas">Sample canvas</string>
     <string name="sample_hint_title">Read-only sample</string>
     <string name="sample_hint_body">Pinch to zoom · Drag to pan</string>

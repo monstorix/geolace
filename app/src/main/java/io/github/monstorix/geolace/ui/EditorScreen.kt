@@ -123,6 +123,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -153,17 +154,19 @@ import io.github.monstorix.geolace.geometry.GeneratorMath
 import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.geometry.Palettes
 import io.github.monstorix.geolace.io.GallerySaver
+import io.github.monstorix.geolace.model.GeneratorSpec
+import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.InkLineCap
 import io.github.monstorix.geolace.model.InkLineJoin
-import io.github.monstorix.geolace.model.GeneratorSpec
 import io.github.monstorix.geolace.model.MAX_GENERATOR_OFFSET
 import io.github.monstorix.geolace.model.MAX_GENERATOR_SCALE
 import io.github.monstorix.geolace.model.MIN_GENERATOR_SCALE
 import io.github.monstorix.geolace.model.PalettePrefs
 import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.ShapeType
+import io.github.monstorix.geolace.render.ComposeScene
 import io.github.monstorix.geolace.render.InkRenderer
-import io.github.monstorix.geolace.render.ShapeRenderer
+import io.github.monstorix.geolace.render.drawPreparedShapes
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -189,10 +192,16 @@ fun EditorScreen(
     onBack: () -> Unit
 ) {
     val controller = remember(id) { EditorController(repository, id, settings) }
+    val leaveScope = rememberCoroutineScope()
+    var leaving by remember { mutableStateOf(false) }
     fun leaveEditor() {
+        if (leaving) return
         if (controller.cameraMode) {
             controller.exitCameraMode()
-        } else {
+            return
+        }
+        leaving = true
+        leaveScope.launch {
             controller.discardPristine()
             onBack()
         }
@@ -314,25 +323,50 @@ private fun EditorContent(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
         if (uri != null) {
-            val bytes = controller.gmmBytes()
-            scope.launch { writeBytes(context, uri, bytes, R.string.saved_drawing) }
+            val file = controller.currentFile()
+            scope.launch {
+                val bytes = withContext(Dispatchers.Default) {
+                    runCatching { controller.gmmBytes(file) }.getOrNull()
+                }
+                if (bytes != null) {
+                    writeBytes(context, uri, bytes, R.string.saved_drawing)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.could_not_export), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
     val svgLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("image/svg+xml")
     ) { uri ->
         if (uri != null) {
-            val bytes = controller.svgBytes()
-            scope.launch { writeBytes(context, uri, bytes, R.string.saved_svg) }
+            val file = controller.currentFile()
+            scope.launch {
+                val bytes = withContext(Dispatchers.Default) {
+                    runCatching { controller.svgBytes(file) }.getOrNull()
+                }
+                if (bytes != null) {
+                    writeBytes(context, uri, bytes, R.string.saved_svg)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.could_not_export), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
     val pngLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("image/png")
     ) { uri ->
         if (uri != null) {
-            val bytes = controller.pngBytes()
-            if (bytes != null) {
-                scope.launch { writeBytes(context, uri, bytes, R.string.saved_png) }
+            val file = controller.currentFile()
+            scope.launch {
+                val bytes = withContext(Dispatchers.Default) {
+                    runCatching { controller.pngBytes(file) }.getOrNull()
+                }
+                if (bytes != null) {
+                    writeBytes(context, uri, bytes, R.string.saved_png)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.could_not_export), Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -341,13 +375,21 @@ private fun EditorContent(
 
     fun saveViewportToGallery() {
         if (captureInProgress) return
-        val bytes = controller.viewportPngBytes()
-        if (bytes == null) {
+        val frame = controller.captureFrame()
+        if (frame == null) {
             Toast.makeText(context, context.getString(R.string.could_not_capture), Toast.LENGTH_SHORT).show()
             return
         }
         captureInProgress = true
         scope.launch {
+            val bytes = withContext(Dispatchers.Default) {
+                runCatching { controller.viewportPngBytes(frame) }.getOrNull()
+            }
+            if (bytes == null) {
+                captureInProgress = false
+                Toast.makeText(context, context.getString(R.string.could_not_capture), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
             val saved = withContext(Dispatchers.IO) {
                 runCatching { GallerySaver.save(context, bytes) }
             }
@@ -382,20 +424,26 @@ private fun EditorContent(
     }
 
     fun share(kind: String) {
+        val file = controller.currentFile()
+        val title = controller.title
         scope.launch {
-            val bytes = when (kind) {
-                "gmm" -> controller.gmmBytes()
-                "svg" -> controller.svgBytes()
-                else -> controller.pngBytes()
+            val bytes = withContext(Dispatchers.Default) {
+                runCatching {
+                    when (kind) {
+                        "gmm" -> controller.gmmBytes(file)
+                        "svg" -> controller.svgBytes(file)
+                        else -> controller.pngBytes(file)
+                    }
+                }.getOrNull()
             }
             if (bytes == null || bytes.isEmpty()) {
                 Toast.makeText(context, context.getString(R.string.could_not_export), Toast.LENGTH_LONG).show()
                 return@launch
             }
             val (name, mime) = when (kind) {
-                "gmm" -> safeTitle(context, controller.title, "gmm") to "application/octet-stream"
-                "svg" -> safeTitle(context, controller.title, "svg") to "image/svg+xml"
-                else -> safeTitle(context, controller.title, "png") to "image/png"
+                "gmm" -> safeTitle(context, title, "gmm") to "application/octet-stream"
+                "svg" -> safeTitle(context, title, "svg") to "image/svg+xml"
+                else -> safeTitle(context, title, "png") to "image/png"
             }
             runCatching { shareBytes(context, bytes, name, mime) }
                 .onFailure { Toast.makeText(context, context.getString(R.string.sharing_failed), Toast.LENGTH_LONG).show() }
@@ -838,8 +886,17 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
     val geometryGenerator = controller.geometryGenerator()
     val density = LocalDensity.current.density
     val canvasDescription = stringResource(R.string.cd_drawing_canvas)
-    val paintedShapes = remember(shapes) {
-        shapes.map { shape -> shape to GeoMath.bounds(listOf(shape)) }
+    val shapeCache = remember { HashMap<GeoShape, ComposeScene.PreparedShape>() }
+    val preparedShapes = remember(shapes) {
+        val nextCache = HashMap<GeoShape, ComposeScene.PreparedShape>(shapes.size)
+        val list = shapes.map { shape ->
+            val entry = shapeCache[shape] ?: ComposeScene.prepareShape(shape)
+            nextCache[shape] = entry
+            entry
+        }
+        shapeCache.clear()
+        shapeCache.putAll(nextCache)
+        list
     }
 
     Box(
@@ -900,10 +957,25 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
             val selectionAccent = Color(0xFF1E88E5)
             val pointSizePx = round(1.6f * density) * 4f
             val gridDiameterPx = round(1.6f * density).coerceAtLeast(1f)
+            val overlayCache = HashMap<Long, Color>()
+            fun adaptive(background: Color, targetContrast: Float, minAlpha: Float): Color {
+                val key = (background.toArgb().toLong() shl 32) or
+                    ((targetContrast * 1000f).roundToInt().toLong() shl 16) or
+                    (minAlpha * 1000f).roundToInt().toLong()
+                return overlayCache.getOrPut(key) {
+                    CanvasContrast.adaptiveColor(
+                        background,
+                        targetContrast = targetContrast,
+                        minAlpha = minAlpha
+                    )
+                }
+            }
             fun surfaceColorAt(wx: Float, wy: Float): Color {
-                for (i in paintedShapes.indices.reversed()) {
-                    val (shape, bounds) = paintedShapes[i]
-                    if (bounds == null || wx < bounds.minX || wx > bounds.maxX ||
+                for (i in preparedShapes.indices.reversed()) {
+                    val entry = preparedShapes[i]
+                    val shape = entry.shape
+                    val bounds = entry.bounds ?: continue
+                    if (wx < bounds.minX || wx > bounds.maxX ||
                         wy < bounds.minY || wy > bounds.maxY
                     ) continue
                     if (!GeoMath.shapeContains(shape, wx, wy)) continue
@@ -923,44 +995,10 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                 }
                 return listOf(points, generated)
             }
-            translate(left = size.width / 2f, top = size.height / 2f) {
-                scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
-                    translate(left = -centerX, top = -centerY) {
-                        shapes.forEach { shape ->
-                            val path = ShapeRenderer.composePath(shape)
-                            val stroke = shape.stroke
-                            if (shape.shapeType == ShapeType.STROKE && stroke != null) {
-                                val style = stroke.style
-                                if (InkRules.isFilled(stroke)) drawPath(path, Color(style.color))
-                                drawPath(
-                                    path,
-                                    Color(style.color),
-                                    style = Stroke(
-                                        width = InkRules.previewThickness(style.thickness, pxPerWorld),
-                                        cap = InkRenderer.composeCap(style.lineCap),
-                                        join = InkRenderer.composeJoin(style.lineJoin)
-                                    )
-                                )
-                            } else {
-                                val shapeColor = Color(shape.color)
-                                if (shape.fill) {
-                                    drawPath(path, shapeColor)
-                                } else {
-                                    drawPath(
-                                        path,
-                                        shapeColor,
-                                        style = Stroke(
-                                            width = InkRules.previewThickness(
-                                                shape.outlineThickness,
-                                                pxPerWorld
-                                            ),
-                                            cap = InkRenderer.composeCap(InkLineCap.ROUND),
-                                            join = InkRenderer.composeJoin(InkLineJoin.ROUND)
-                                        )
-                                    )
-                                }
-                            }
-                        }
+                    translate(left = size.width / 2f, top = size.height / 2f) {
+                        scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
+                            translate(left = -centerX, top = -centerY) {
+                                drawPreparedShapes(preparedShapes, pxPerWorld)
                         if (!cameraMode && gridSpacingWorld > 0f) {
                             val spacingPx = gridSpacingWorld * pxPerWorld
                             if (spacingPx >= 2f) {
@@ -978,7 +1016,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     for (j in j0..j1) {
                                         val wy = j * gridSpacingWorld
                                         drawCircle(
-                                            CanvasContrast.adaptiveColor(
+                                            adaptive(
                                                 surfaceColorAt(wx, wy),
                                                 targetContrast = 4.5f,
                                                 minAlpha = 0.45f
@@ -992,10 +1030,10 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         }
                         if (!cameraMode) {
                             for (index in selectedIndices.sorted()) {
-                                val entry = paintedShapes.getOrNull(index) ?: continue
-                                val shape = entry.first
-                                val bounds = entry.second
-                                val path = ShapeRenderer.composePath(shape)
+                                val entry = preparedShapes.getOrNull(index) ?: continue
+                                val shape = entry.shape
+                                val bounds = entry.bounds
+                                val path = entry.path
                                 val stroke = shape.stroke
                                 if (shape.shapeType == ShapeType.STROKE && stroke != null) {
                                     val style = stroke.style
@@ -1071,7 +1109,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                         val background = surfaceColorAt(point.first, point.second)
                                         val selected = pointIndex == selectedVertex
                                         drawRect(
-                                            color = CanvasContrast.adaptiveColor(
+                                            color = adaptive(
                                                 background,
                                                 targetContrast = 4.5f,
                                                 minAlpha = 0.85f
@@ -1112,7 +1150,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         }
                         if (!cameraMode && pending.size > 1) {
                             val last = pending.last()
-                            val pendingColor = CanvasContrast.adaptiveColor(
+                            val pendingColor = adaptive(
                                 surfaceColorAt(last.first, last.second),
                                 targetContrast = 3f,
                                 minAlpha = 0.55f
@@ -1130,7 +1168,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                         }
                         if (!cameraMode && previewArc.size > 1) {
                             val firstPoint = previewArc[0]
-                            val arcColor = CanvasContrast.adaptiveColor(
+                            val arcColor = adaptive(
                                 surfaceColorAt(firstPoint.first, firstPoint.second),
                                 targetContrast = 3f,
                                 minAlpha = 0.55f
@@ -1156,7 +1194,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     if (colored) {
                                         val haloHalf = halfSide + 1.5f * upp
                                         drawRect(
-                                            color = CanvasContrast.adaptiveColor(
+                                            color = adaptive(
                                                 background,
                                                 targetContrast = 4.5f,
                                                 minAlpha = 0.85f
@@ -1168,7 +1206,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                     val pointColor = if (colored) {
                                         Color(color)
                                     } else {
-                                        CanvasContrast.adaptiveColor(
+                                        adaptive(
                                             background,
                                             targetContrast = 4.5f,
                                             minAlpha = if (variant == 0) 0.75f else 0.55f
@@ -1205,7 +1243,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                                 }
                                 drawPath(
                                     closePath,
-                                    CanvasContrast.adaptiveColor(
+                                    adaptive(
                                         surfaceColorAt(firstPoint.x, firstPoint.y),
                                         targetContrast = 3f,
                                         minAlpha = 0.55f
@@ -1222,7 +1260,7 @@ private fun DrawingCanvas(controller: EditorController, modifier: Modifier = Mod
                             inkPending.forEach { point ->
                                 val haloHalf = pendingHalf + 1.5f * upp
                                 drawRect(
-                                    color = CanvasContrast.adaptiveColor(
+                                    color = adaptive(
                                         surfaceColorAt(point.x, point.y),
                                         targetContrast = 4.5f,
                                         minAlpha = 0.85f
@@ -2549,6 +2587,7 @@ private fun PaletteSheet(
     val graphite = familyIndex == Palettes.groups.lastIndex
     val selectionCount = controller.selectedIndices.size
     val schemeDesc = stringResource(R.string.palette_scheme_label)
+    val currentColorLabel = stringResource(R.string.palette_current_color)
     val customToggleDesc = stringResource(R.string.palette_custom_title)
     val customToggleState = stringResource(
         if (customExpanded) R.string.palette_custom_expanded else R.string.palette_custom_collapsed
@@ -2575,6 +2614,11 @@ private fun PaletteSheet(
     val currentInBase = baseShades.contains(controller.color)
     val shades = if (currentInBase) baseShades else listOf(controller.color) + baseShades
     val familyName = groupNames.getOrElse(familyIndex) { "" }
+
+    fun selectSwatch(argb: Int, applyToSelection: Boolean = true) {
+        controller.chooseColor(argb, applyToSelection)
+        hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(argb, it) }
+    }
 
     LaunchedEffect(Unit) {
         if (onClose != null) {
@@ -2614,12 +2658,15 @@ private fun PaletteSheet(
                 if (!largeText) {
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "${stringResource(R.string.palette_current_color)} $currentHex",
+                        currentHex,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clearAndSetSemantics {
+                                contentDescription = "$currentColorLabel $currentHex"
+                            }
                     )
                 } else {
                     Spacer(Modifier.weight(1f))
@@ -2641,7 +2688,7 @@ private fun PaletteSheet(
             }
             if (largeText) {
                 Text(
-                    "${stringResource(R.string.palette_current_color)} $currentHex",
+                    "$currentColorLabel $currentHex",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)
@@ -2681,7 +2728,7 @@ private fun PaletteSheet(
                         selected = controller.color == color,
                         modifier = Modifier.size(44.dp),
                         description = "${stringResource(R.string.palette_recent)} · ${hexColor(color)}"
-                    ) { controller.chooseColor(color) }
+                    ) { selectSwatch(color) }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -2861,7 +2908,7 @@ private fun PaletteSheet(
                         selected = controller.color == color,
                         modifier = Modifier.fillMaxWidth(),
                         description = description
-                    ) { controller.chooseColor(color) }
+                    ) { selectSwatch(color) }
                 }
             }
         }
@@ -2976,10 +3023,7 @@ private fun PaletteSheet(
                                 hexColor(color)
                             )
                         ) {
-                            controller.chooseColor(color, applyToSelection = false)
-                            hsv = FloatArray(3).also {
-                                android.graphics.Color.colorToHSV(color, it)
-                            }
+                            selectSwatch(color, applyToSelection = false)
                         }
                     }
                 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -83,14 +84,10 @@ import io.github.monstorix.geolace.R
 import io.github.monstorix.geolace.data.DrawingMeta
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.geometry.GeoMath
-import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.io.GmmFormatException
-import io.github.monstorix.geolace.model.InkLineCap
-import io.github.monstorix.geolace.model.InkLineJoin
 import io.github.monstorix.geolace.model.DrawingFile
-import io.github.monstorix.geolace.model.ShapeType
-import io.github.monstorix.geolace.render.InkRenderer
-import io.github.monstorix.geolace.render.ShapeRenderer
+import io.github.monstorix.geolace.render.ComposeScene
+import io.github.monstorix.geolace.render.drawPreparedShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -251,7 +248,9 @@ fun HomeScreen(
                     onSample = openSample
                 )
                 else -> {
-                    val visible = filterAndSortDrawings(list, searchQuery, sortOrder)
+                    val visible = remember(list, searchQuery, sortOrder) {
+                        filterAndSortDrawings(list, searchQuery, sortOrder)
+                    }
                     val countText = if (searchQuery.isBlank()) {
                         list.size.toString()
                     } else {
@@ -394,6 +393,7 @@ private fun GalleryTools(
     modifier: Modifier = Modifier
 ) {
     val largeText = isLargeText()
+    val searchLabel = stringResource(R.string.search_drawings)
     val searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
         val trailing: @Composable (() -> Unit)? = if (query.isNotEmpty()) {
             {
@@ -411,9 +411,11 @@ private fun GalleryTools(
         TextField(
             value = query,
             onValueChange = onQueryChange,
-            modifier = fieldModifier.heightIn(min = 56.dp),
+            modifier = fieldModifier
+                .heightIn(min = 56.dp)
+                .semantics { contentDescription = searchLabel },
             singleLine = true,
-            placeholder = { Text(stringResource(R.string.search_drawings)) },
+            placeholder = { Text(searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             shape = GeolaceControlShape,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -491,22 +493,30 @@ private fun GalleryTools(
             }
         }
     }
-    if (largeText) {
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            searchField(Modifier.fillMaxWidth())
-            sortButton(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            searchField(Modifier.weight(1f))
-            sortButton(Modifier)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stacked = largeText || maxWidth < 420.dp
+        if (stacked) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                searchField(Modifier.fillMaxWidth())
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = if (largeText) Alignment.CenterStart else Alignment.CenterEnd
+                ) {
+                    sortButton(if (largeText) Modifier.fillMaxWidth() else Modifier)
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                searchField(Modifier.weight(1f))
+                sortButton(Modifier)
+            }
         }
     }
 }
@@ -759,8 +769,11 @@ fun DrawingThumbnail(
         if (drawing == null) {
             ThumbnailDots(Modifier.align(Alignment.Center).size(28.dp))
         } else {
-            val hasContent = drawing.shapes.any { !it.deleted }
-            if (!hasContent) {
+            val preparedShapes = remember(drawing) {
+                ComposeScene.prepare(drawing.shapes.filter { !it.deleted })
+            }
+            val bounds = remember(drawing) { GeoMath.bounds(drawing.shapes) }
+            if (preparedShapes.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -776,49 +789,13 @@ fun DrawingThumbnail(
                 }
             } else Canvas(Modifier.fillMaxSize()) {
                 drawRect(Color(drawing.bgColor))
-                val bounds = GeoMath.bounds(drawing.shapes) ?: return@Canvas
-                val fit = GeoMath.fitCamera(bounds, size.width / size.height)
+                val shapeBounds = bounds ?: return@Canvas
+                val fit = GeoMath.fitCamera(shapeBounds, size.width / size.height)
                 val s = size.height / (2f * fit.third)
                 translate(left = size.width / 2f, top = size.height / 2f) {
                     scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
                         translate(left = -fit.first, top = -fit.second) {
-                            drawing.shapes.forEach { shape ->
-                                if (!shape.deleted) {
-                                    val path = ShapeRenderer.composePath(shape)
-                                    val stroke = shape.stroke
-                                    if (shape.shapeType == ShapeType.STROKE && stroke != null) {
-                                        val style = stroke.style
-                                        if (InkRules.isFilled(stroke)) drawPath(path, Color(style.color))
-                                        drawPath(
-                                            path,
-                                            Color(style.color),
-                                            style = Stroke(
-                                                width = InkRules.previewThickness(style.thickness, s),
-                                                cap = InkRenderer.composeCap(style.lineCap),
-                                                join = InkRenderer.composeJoin(style.lineJoin)
-                                            )
-                                        )
-                                    } else {
-                                        val color = Color(shape.color)
-                                        if (shape.fill) {
-                                            drawPath(path, color)
-                                        } else {
-                                            drawPath(
-                                                path,
-                                                color,
-                                                style = Stroke(
-                                                    width = InkRules.previewThickness(
-                                                        shape.outlineThickness,
-                                                        s
-                                                    ),
-                                                    cap = InkRenderer.composeCap(InkLineCap.ROUND),
-                                                    join = InkRenderer.composeJoin(InkLineJoin.ROUND)
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            drawPreparedShapes(preparedShapes, s)
                         }
                     }
                 }

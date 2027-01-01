@@ -46,15 +46,13 @@ fun GeolaceApp(
         mutableStateOf<Screen>(if (settings.welcomeCompleted) Screen.Home else Screen.Welcome)
     }
     var homeRefresh by remember { mutableStateOf(0) }
+    var sampleCopying by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = screen != Screen.Home && screen != Screen.Welcome) {
+    // Editor owns its own back handling (camera mode, palette, pristine discard).
+    BackHandler(enabled = screen != Screen.Home && screen != Screen.Welcome && screen !is Screen.Editor) {
         when (screen) {
             Screen.Licenses, Screen.Privacy -> screen = Screen.About
             Screen.About -> screen = Screen.Settings
-            is Screen.Editor -> {
-                homeRefresh++
-                screen = Screen.Home
-            }
             else -> screen = Screen.Home
         }
     }
@@ -112,29 +110,37 @@ fun GeolaceApp(
         Screen.Tutorials -> TutorialsScreen(onBack = { screen = Screen.Home })
         Screen.Sample -> SampleScreen(
             onBack = { screen = Screen.Home },
+            copying = sampleCopying,
             onCopyToEditor = { drawing ->
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        runCatching {
-                            repository.create(
-                                context.getString(
-                                    R.string.sample_copy_title,
-                                    context.getString(R.string.sample_title)
-                                ),
-                                drawing
-                            )
+                if (!sampleCopying) {
+                    sampleCopying = true
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    repository.create(
+                                        context.getString(
+                                            R.string.sample_copy_title,
+                                            context.getString(R.string.sample_title)
+                                        ),
+                                        drawing
+                                    )
+                                }
+                            }
+                            val created = result.getOrNull()
+                            if (created != null) {
+                                homeRefresh++
+                                screen = Screen.Editor(created.id)
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.sample_copy_failed),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        } finally {
+                            sampleCopying = false
                         }
-                    }
-                    val created = result.getOrNull()
-                    if (created != null) {
-                        homeRefresh++
-                        screen = Screen.Editor(created.id)
-                    } else {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.sample_copy_failed),
-                            Toast.LENGTH_LONG
-                        ).show()
                     }
                 }
             }

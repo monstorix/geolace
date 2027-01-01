@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.monstorix.geolace.data.DrawingRepository
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -107,6 +108,27 @@ class UiRegressionTest {
             "inline generator panel"
         )
         assertPaletteReachable()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.0f)
+    fun narrowHomeKeepsSearchFullWidthAndSortBelow() {
+        DrawingRepository(composeRule.activity).create("Saved drawing")
+        val start = s(R.string.welcome_start)
+        if (composeRule.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText(start).performScrollTo().performClick()
+            waitForDescription(s(R.string.cd_colors))
+            composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
+        }
+        waitForText(s(R.string.your_drawings))
+        val density = composeRule.activity.resources.displayMetrics.density
+        val search = composeRule.onNodeWithContentDescription(s(R.string.search_drawings))
+            .fetchSemanticsNode().boundsInRoot
+        val sort = composeRule.onNodeWithContentDescription(s(R.string.cd_sort_drawings))
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("search field too narrow: $search", search.width >= 300f * density)
+        assertTrue("search field wrapped: $search", search.height <= 60f * density)
+        assertTrue("sort should stack below search: search=$search sort=$sort", sort.top >= search.bottom)
     }
 
     @Test

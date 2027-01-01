@@ -226,7 +226,7 @@ fun TutorialVideo(
                         enabled = durationMs > 0,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(32.dp)
+                            .height(44.dp)
                             .semantics {
                                 contentDescription = progressDescription
                                 stateDescription = timeText
@@ -300,7 +300,7 @@ class TutorialVideoView @JvmOverloads constructor(
         override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
 
         override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-            releasePlayer(notify = false)
+            releasePlayer(notify = true)
             return true
         }
 
@@ -312,7 +312,9 @@ class TutorialVideoView @JvmOverloads constructor(
     }
 
     fun setVideoResource(@RawRes resource: Int) {
-        if (resource == resourceId && (player != null || !isAvailable)) return
+        // `update` runs on every recomposition; re-preparing an unchanged (or
+        // previously failed) resource would restart or loop the MediaPlayer.
+        if (resource == resourceId) return
         resourceId = resource
         releasePlayer(notify = true)
         playRequested = false
@@ -364,13 +366,19 @@ class TutorialVideoView @JvmOverloads constructor(
     fun togglePlay() {
         val mp = player
         if (!prepared || mp == null) {
-            playRequested = true
+            if (playRequested) {
+                playRequested = false
+            } else {
+                playRequested = true
+                if (mp == null && isAvailable) prepare()
+            }
             return
         }
         try {
             if (mp.isPlaying) {
                 mp.pause()
                 userPaused = true
+                if (activeView === this) activeView = null
                 setPlaying(false)
             } else {
                 playRequested = false
@@ -398,7 +406,7 @@ class TutorialVideoView @JvmOverloads constructor(
 
     fun onHostResume() {
         hostPaused = false
-        val shouldResume = resumeAfterHostPause && !userPaused
+        val shouldResume = (resumeAfterHostPause || playRequested) && !userPaused
         resumeAfterHostPause = false
         if (shouldResume) startPlayback()
     }
@@ -425,11 +433,23 @@ class TutorialVideoView @JvmOverloads constructor(
             return
         }
         try {
-            mp.start()
+            if (!mp.isPlaying) mp.start()
+            activeView?.takeIf { it !== this }?.pauseForOtherVideo()
+            activeView = this
             setPlaying(true)
         } catch (_: IllegalStateException) {
             onError?.invoke()
         }
+    }
+
+    private fun pauseForOtherVideo() {
+        playRequested = false
+        userPaused = true
+        val mp = player
+        if (prepared && mp != null) {
+            runCatching { mp.pause() }
+        }
+        setPlaying(false)
     }
 
     private fun setPlaying(value: Boolean) {
@@ -446,6 +466,7 @@ class TutorialVideoView @JvmOverloads constructor(
 
     private fun releasePlayer(notify: Boolean) {
         stopProgressUpdates()
+        if (activeView === this) activeView = null
         val mp = player
         player = null
         if (mp != null) {
@@ -482,8 +503,13 @@ class TutorialVideoView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        releasePlayer(notify = false)
+        releasePlayer(notify = true)
         super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        /** Only one tutorial clip should play at a time to avoid overlapping motion and CPU load. */
+        var activeView: TutorialVideoView? = null
     }
 }
 

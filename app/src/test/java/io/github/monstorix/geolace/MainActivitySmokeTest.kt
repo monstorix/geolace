@@ -1,5 +1,6 @@
 package io.github.monstorix.geolace
 
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -28,7 +29,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi")
 class MainActivitySmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
@@ -145,7 +146,7 @@ class MainActivitySmokeTest {
             "${s(R.string.palette_scheme_label)}: ${s(R.string.palette_scheme_complement)}"
         ).assertExists()
 
-        composeRule.onNodeWithContentDescription(s(R.string.palette_family_label)).assertDoesNotExist()
+        composeRule.onNodeWithText(s(R.string.palette_family_strip)).assertExists()
         val secondFamily = composeRule.activity.resources
             .getStringArray(R.array.palette_group_names)[1]
         composeRule.onNodeWithContentDescription(secondFamily)
@@ -160,6 +161,35 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(s(R.string.action_close)).performClick()
         waitForDescription(s(R.string.cd_drawing_canvas))
         waitForFocus(s(R.string.cd_colors))
+    }
+
+    @Test
+    fun paletteSwatchSelectionRefreshesCustomSliders() {
+        openHome()
+        composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        composeRule.onNodeWithContentDescription(s(R.string.cd_colors)).performClick()
+        waitForText(s(R.string.palette_shades))
+        composeRule.onNodeWithContentDescription(s(R.string.palette_custom_title))
+            .performScrollTo().performClick()
+        waitForText(s(R.string.palette_hue))
+
+        val target = Palettes.groups[0][2]
+        val hex = String.format(Locale.US, "#%06X", target and 0xFFFFFF)
+        composeRule.onNodeWithContentDescription(hex, substring = true)
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        val expected = FloatArray(3)
+        android.graphics.Color.colorToHSV(target, expected)
+        val sliders = composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        ).fetchSemanticsNodes()
+        assertEquals(3, sliders.size)
+        val hue = sliders[0].config[SemanticsProperties.ProgressBarRangeInfo].current
+        assertEquals(expected[0], hue, 1f)
+        val saturation = sliders[1].config[SemanticsProperties.ProgressBarRangeInfo].current
+        assertEquals(expected[1], saturation, 0.02f)
     }
 
     @Test
@@ -264,7 +294,7 @@ class MainActivitySmokeTest {
         waitForText(s(R.string.untitled))
 
         val moreForUntitled = s(R.string.cd_drawing_options, s(R.string.untitled))
-        composeRule.onNodeWithContentDescription(moreForUntitled).performClick()
+        composeRule.onNodeWithContentDescription(moreForUntitled).performScrollTo().performClick()
         waitForText(s(R.string.move_to_trash))
         composeRule.onNodeWithText(s(R.string.move_to_trash)).performClick()
         waitForText(s(R.string.empty_home_title))
@@ -276,13 +306,13 @@ class MainActivitySmokeTest {
 
         composeRule.onNodeWithContentDescription(s(R.string.cd_back)).performClick()
         waitForText(s(R.string.untitled))
-        composeRule.onNodeWithContentDescription(moreForUntitled).performClick()
+        composeRule.onNodeWithContentDescription(moreForUntitled).performScrollTo().performClick()
         waitForText(s(R.string.move_to_trash))
         composeRule.onNodeWithText(s(R.string.move_to_trash)).performClick()
         waitForText(s(R.string.empty_home_title))
         openTrashFromHome()
         waitForText(s(R.string.trash_count_one))
-        composeRule.onNodeWithContentDescription(moreForUntitled).performClick()
+        composeRule.onNodeWithContentDescription(moreForUntitled).performScrollTo().performClick()
         waitForText(s(R.string.action_delete))
         composeRule.onNodeWithText(s(R.string.action_delete)).performClick()
         waitForText(s(R.string.delete_drawing_title))
@@ -351,8 +381,11 @@ class MainActivitySmokeTest {
         waitForText(s(R.string.search_drawings))
         composeRule.onNode(hasSetTextAction()).performTextInput("no-such-drawing")
         waitForText(s(R.string.home_no_matches))
-        composeRule.onNodeWithText(s(R.string.action_clear_search)).performClick()
-        waitForText(s(R.string.untitled))
+        composeRule.onNodeWithText(s(R.string.action_clear_search)).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(s(R.string.home_no_matches))
+                .fetchSemanticsNodes().isEmpty()
+        }
 
         composeRule.onNodeWithContentDescription(s(R.string.cd_sort_drawings)).performClick()
         composeRule.onNodeWithText(s(R.string.sort_name)).performClick()

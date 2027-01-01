@@ -138,9 +138,7 @@
     <string name="palette_colors">颜色</string>
     <string name="palette_current_color">当前颜色</string>
     <string name="palette_recent">最近使用</string>
-    <string name="palette_standard">标准色板</string>
-    <string name="palette_family_label">色系</string>
-    <string name="palette_family_chip">色系：%1$s</string>
+    <string name="palette_standard">色板</string>
     <string name="palette_scheme_chip">方案：%1$s</string>
     <string name="palette_shades">明暗色阶</string>
     <string name="palette_custom_title">自选颜色</string>
@@ -151,7 +149,6 @@
     <string name="palette_saturation">饱和度</string>
     <string name="palette_brightness">明度</string>
     <string name="palette_tones">明暗色阶</string>
-    <string name="palette_selected_color">已选颜色</string>
     <string name="palette_swatch_selected">已选中</string>
     <string name="palette_shade_number">明暗 %1$d</string>
     <string name="palette_swatch_description">%1$s · %2$s · %3$s</string>
@@ -257,7 +254,7 @@
     <string name="tutorial_time_range">%1$s / %2$s</string>
 
     <string name="sample_title">湖畔习作</string>
-    <string name="sample_subtitle">用 Geolace 绘制的示例风景</string>
+    <string name="sample_subtitle">用 Geolace 绘制的示例</string>
     <string name="cd_sample_canvas">示例画布</string>
     <string name="sample_hint_title">只读示例</string>
     <string name="sample_hint_body">双指缩放 · 拖动平移</string>

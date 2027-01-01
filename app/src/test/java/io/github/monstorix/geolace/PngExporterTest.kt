@@ -1,5 +1,6 @@
 package io.github.monstorix.geolace
 
+import io.github.monstorix.geolace.model.DrawingFrame
 import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.ShapeType
 import io.github.monstorix.geolace.render.PngExporter
@@ -54,5 +55,29 @@ class PngExporterTest {
         assertTrue(width <= 8192)
         assertTrue(height <= 8192)
         assertEquals(4f, width.toFloat() / height, 0.01f)
+    }
+
+    @Test
+    fun immutableFrameRendersThroughSharedExportPath() {
+        val frame = DrawingFrame(
+            shapes = listOf(
+                GeoShape(
+                    points = listOf(0f, 0f, 80f, 0f, 80f, 60f, 0f, 60f),
+                    shapeType = ShapeType.POLYGON
+                )
+            ),
+            bgColor = 0xFFFFFFFF.toInt(),
+            widthPx = 320,
+            heightPx = 240,
+            centerX = 40f,
+            centerY = 30f,
+            halfHeight = 60f
+        )
+        assertEquals(2f, frame.pixelsPerWorld, 0.001f)
+        val bytes = PngExporter.frameBytes(frame)
+        assertEquals(0x89.toByte(), bytes[0])
+        assertEquals('P'.code.toByte(), bytes[1])
+        assertEquals(320, ((bytes[16].toInt() and 0xFF) shl 24) or ((bytes[17].toInt() and 0xFF) shl 16) or ((bytes[18].toInt() and 0xFF) shl 8) or (bytes[19].toInt() and 0xFF))
+        assertEquals(240, ((bytes[20].toInt() and 0xFF) shl 24) or ((bytes[21].toInt() and 0xFF) shl 16) or ((bytes[22].toInt() and 0xFF) shl 8) or (bytes[23].toInt() and 0xFF))
     }
 }

@@ -16,8 +16,10 @@ import io.github.monstorix.geolace.model.InkSegmentType
 import io.github.monstorix.geolace.model.ShapeType
 import io.github.monstorix.geolace.ui.EditorController
 import io.github.monstorix.geolace.ui.Tool
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -402,5 +404,107 @@ class EditorControllerTest {
         } finally {
             controller.close()
         }
+    }
+
+    @Test
+    fun pristineDiscardNeverDeletesBeforeDrawingLoads() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = DrawingRepository(context)
+        val meta = repository.create("Keep me", DrawingFile(zoom = 100f))
+        val controller = EditorController(repository, meta.id, AppSettings())
+        try {
+            assertFalse("Controller should still be loading", controller.loaded)
+            assertFalse(controller.isPristineUntitled())
+            assertFalse(runBlocking { controller.discardPristine() })
+            assertNotNull("Back during load must not delete the file", repository.load(meta.id))
+
+            val mainLooper = shadowOf(Looper.getMainLooper())
+            val deadline = System.currentTimeMillis() + 5_000
+            while (!controller.loaded && System.currentTimeMillis() < deadline) {
+                mainLooper.idle()
+                Thread.sleep(5)
+            }
+            assertTrue(controller.loaded)
+            assertFalse(controller.isPristineUntitled())
+            assertFalse(runBlocking { controller.discardPristine() })
+            assertNotNull(repository.load(meta.id))
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun closingBeforeLoadDoesNotOverwriteTheStoredDrawing() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = DrawingRepository(context)
+        val original = DrawingFile(
+            shapes = listOf(io.github.monstorix.geolace.model.GeoShape(
+                points = listOf(0f, 0f, 60f, 0f, 0f, 60f),
+                shapeType = ShapeType.POLYGON
+            )),
+            bgColor = 0xFF223344.toInt(),
+            color = 0xFFAABBCC.toInt(),
+            zoom = 100f
+        )
+        val meta = repository.create("Original", original)
+        val controller = EditorController(repository, meta.id, AppSettings())
+        assertFalse(controller.loaded)
+        controller.close()
+
+        val mainLooper = shadowOf(Looper.getMainLooper())
+        val deadline = System.currentTimeMillis() + 2_000
+        while (System.currentTimeMillis() < deadline) {
+            mainLooper.idle()
+            Thread.sleep(5)
+        }
+        val saved = DrawingRepository(context).load(meta.id)
+        assertNotNull(saved)
+        assertEquals(1, saved!!.shapes.size)
+        assertEquals(0xFF223344.toInt(), saved.bgColor)
+        assertEquals(0xFFAABBCC.toInt(), saved.color)
+    }
+
+    @Test
+    fun captureFrameMatchesViewportAndRendersPng() {
+        val controller = loadedController()
+        try {
+            val frame = controller.captureFrame()
+            assertNotNull(frame)
+            assertEquals(2000, frame!!.widthPx)
+            assertEquals(4000, frame.heightPx)
+            assertEquals(controller.centerX, frame.centerX, 0.001f)
+            assertEquals(controller.centerY, frame.centerY, 0.001f)
+            assertEquals(controller.halfHeight, frame.halfHeight, 0.001f)
+            val bytes = controller.viewportPngBytes(frame)
+            assertNotNull(bytes)
+            assertEquals(0x89.toByte(), bytes!![0])
+            assertEquals('P'.code.toByte(), bytes[1])
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun rapidEditsPersistLatestSnapshotOnClose() {
+        val controller = loadedController()
+        val first = 0xFF112233.toInt()
+        val second = 0xFF445566.toInt()
+        try {
+            controller.chooseColor(first, applyToSelection = false)
+            controller.chooseColor(second, applyToSelection = false)
+        } finally {
+            controller.close()
+        }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val mainLooper = shadowOf(Looper.getMainLooper())
+        val deadline = System.currentTimeMillis() + 5_000
+        var saved: DrawingFile? = null
+        while (System.currentTimeMillis() < deadline) {
+            mainLooper.idle()
+            saved = DrawingRepository(context).load(controller.id)
+            if (saved?.color == second) break
+            Thread.sleep(5)
+        }
+        assertEquals(second, saved?.color)
     }
 }

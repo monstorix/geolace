@@ -52,13 +52,9 @@ import androidx.compose.ui.unit.dp
 import io.github.monstorix.geolace.data.SampleDrawing
 import io.github.monstorix.geolace.R
 import io.github.monstorix.geolace.geometry.GeoMath
-import io.github.monstorix.geolace.geometry.InkRules
-import io.github.monstorix.geolace.model.InkLineCap
-import io.github.monstorix.geolace.model.InkLineJoin
 import io.github.monstorix.geolace.model.DrawingFile
-import io.github.monstorix.geolace.model.ShapeType
-import io.github.monstorix.geolace.render.InkRenderer
-import io.github.monstorix.geolace.render.ShapeRenderer
+import io.github.monstorix.geolace.render.ComposeScene
+import io.github.monstorix.geolace.render.drawPreparedShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.min
@@ -67,6 +63,7 @@ import kotlin.math.min
 @Composable
 fun SampleScreen(
     onBack: () -> Unit,
+    copying: Boolean = false,
     onCopyToEditor: (DrawingFile) -> Unit
 ) {
     val context = LocalContext.current
@@ -115,12 +112,19 @@ fun SampleScreen(
                 },
                 actions = {
                     if (file != null) {
-                        TextButton(onClick = { onCopyToEditor(file) }) {
-                            Icon(
-                                painterResource(R.drawable.ic_duplicate),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        TextButton(onClick = { onCopyToEditor(file) }, enabled = !copying) {
+                            if (copying) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    painterResource(R.drawable.ic_duplicate),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.sample_copy_editable))
                         }
@@ -166,6 +170,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
     var centerY by remember(drawing) { mutableStateOf(0f) }
     var halfHeight by remember(drawing) { mutableStateOf(100f) }
     var initialized by remember(drawing) { mutableStateOf(false) }
+    val preparedShapes = remember(drawing) { ComposeScene.prepare(drawing.shapes) }
 
     Box(
         modifier = modifier
@@ -216,44 +221,7 @@ private fun SampleCanvas(drawing: DrawingFile, modifier: Modifier = Modifier) {
             translate(left = size.width / 2f, top = size.height / 2f) {
                 scale(scaleX = s, scaleY = -s, pivot = Offset.Zero) {
                     translate(left = -centerX, top = -centerY) {
-                        drawing.shapes.forEach { shape ->
-                            if (!shape.deleted) {
-                                val path = ShapeRenderer.composePath(shape)
-                                val stroke = shape.stroke
-                                if (shape.shapeType == ShapeType.STROKE && stroke != null) {
-                                    val style = stroke.style
-                                    val color = Color(style.color)
-                                    if (InkRules.isFilled(stroke)) drawPath(path, color)
-                                    drawPath(
-                                        path,
-                                        color,
-                                        style = Stroke(
-                                            width = InkRules.previewThickness(style.thickness, s),
-                                            cap = InkRenderer.composeCap(style.lineCap),
-                                            join = InkRenderer.composeJoin(style.lineJoin)
-                                        )
-                                    )
-                                } else {
-                                    val color = Color(shape.color)
-                                    if (shape.fill) {
-                                        drawPath(path, color)
-                                    } else {
-                                        drawPath(
-                                            path,
-                                            color,
-                                            style = Stroke(
-                                                width = InkRules.previewThickness(
-                                                    shape.outlineThickness,
-                                                    s
-                                                ),
-                                                cap = InkRenderer.composeCap(InkLineCap.ROUND),
-                                                join = InkRenderer.composeJoin(InkLineJoin.ROUND)
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        drawPreparedShapes(preparedShapes, s)
                     }
                 }
             }
