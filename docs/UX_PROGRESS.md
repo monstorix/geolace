@@ -265,13 +265,22 @@
 - `./gradlew :app:testDebugUnitTest`：**103 项全部通过**（96 → 103，新增 4 个控制器测试、1 个 PNG 帧测试、1 个调色板滑块同步测试、1 个窄屏首页回归配置）。
 - `./gradlew :app:assembleDebug` 成功（使用项目内 `ANDROID_USER_HOME` 避开沙箱对 `~/.android/debug.keystore` 的写入限制）。
 - 本地 Robolectric NATIVE 截图走查：欢迎页、空首页、已有绘图首页（搜索/排序/缩略图）、编辑器、调色板、教程主视频与分组、示例页、设置页；修复后复核调色板标题十六进制完整、示例副标题单行、首页搜索满宽与排序下置。
-- 设备 `EditorGestureTest` 本轮未运行（设备不可用）；上一轮记录为 18 项通过，待设备可用后补跑，重点覆盖 `TutorialVideo` 播放/暂停/seek、相机截图保存、分享/导出以及加载中返回不丢数据。
+- 调色板“包含中性色”FilterChip 选中色此前仍为默认琥珀色，与本轮主色选中规范不一致；已改为 `primaryContainer` / `onPrimaryContainer`（与设置页自适应选项一致），18 项设备测试在改动后通过。
 
 **留给下一步**
 
 - 动画生成基础已具备：用 `DrawingFrame` 序列即可复用 PNG 导出；后续可增加时间线/轨道模型、按稳定形状 ID 做补间与笔画显露、视频/帧序列导出；若要稳定寻址，需在 `.gmm` 模型中考虑给 `GeoShape` 增加可选 `id`（向前兼容解码）。
 - `TutorialVideo` 可进一步改为“首次点击播放才 prepare”，目前依靠 Lazy 列表把同时存在的播放器限制在可见卡片数量级。
-- 设备侧仍待验证：完整 `connectedDebugAndroidTest`、TalkBack 逐页人工走查、大字体/横屏/暗色真机截图复核、隐私联系方式文案。
+- 设备侧仍待人工检查：完整 TalkBack 逐页走查、GMM/SVG 导出与分享、大字体/横屏真机截图复核、隐私联系方式文案；`EditorGestureTest` 仍以 427dp 原生宽度运行，建议补一组 360dp 真机手势基线。
+
+**设备实测（2027-01-02）**
+
+- `adb install` 最新 debug + androidTest APK 后直接运行 `am instrument`：`EditorGestureTest` **18/18 通过**（47 秒），覆盖核心点阵手势、内置调色板/面板、选区操作等；最后统一调色板“包含中性色”FilterChip 选中色为主色后再次 18/18 通过。
+- 360dp 真机布局：临时 `wm size 1080x2400` + `wm density 480`（360×800dp）后，在暗色主题下确认已有绘图首页搜索框占满整行、排序按钮下置右对齐、卡片与缩略图正常；示例“复制为可编辑”创建副本并打开编辑器；调色板标题行显示色块与完整 `#284B63`，`色板 / 方案：开放色相` 同行不折行。检查后已恢复 `wm size reset` / `wm density reset`。
+- 教程播放器：推荐视频正常加载时长 `0:03`，点击播放后显示暂停按钮与动画帧，时间/进度推进；再次点击暂停显示播放按钮；进度 Slider 可见且可交互。
+- 相机截图：编辑页长按进入隐藏界面模式，点击相机按钮后在 `/sdcard/Pictures/Geolace/2027-01-02-002050.png` 生成新 PNG（约 87 KB），确认离屏渲染与 MediaStore 保存正常。
+- 分享：导出菜单 → 分享 PNG 打开系统分享面板（`com.android.intentresolver.ChooserActivityLauncher`），确认 suspend 写缓存 + 主线程启动选择器链路正常。
+- 本轮未逐项点击验证：GMM/SVG 的分享/导出保存对话框与系统文件管理器交互、完整 TalkBack 逐页人工走查。
 
 ## 参考文件
 

@@ -2854,6 +2854,12 @@ private fun PaletteSheet(
                 selected = withNeutrals,
                 onClick = { controller.choosePalette(controller.palette.copy(withNeutrals = !withNeutrals)) },
                 label = { Text(stringResource(R.string.palette_include_neutrals)) },
+                shape = GeolaceControlShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
                 leadingIcon = if (withNeutrals) {
                     {
                         Icon(

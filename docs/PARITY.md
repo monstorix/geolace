@@ -239,9 +239,12 @@ implemented.
     cached prepared Compose paths and adaptive overlay colors per frame;
     added `DrawingFrame` + `PngExporter.frameBytes` and shared
     `ComposeScene` renderer as the foundation for future animation frames.
-  - `./gradlew :app:testDebugUnitTest` passes **103 tests**. The 18-test device
-    suite has not been re-run after this round because no device is attached;
-    TutorialVideo playback and gallery capture/share still need a device pass.
+  - `./gradlew :app:testDebugUnitTest` passes **103 tests**. On 2027-01-02 the
+    18-test `EditorGestureTest` suite passed on the connected 22127RK46C device;
+    device spot-checks covered tutorial play/pause, hidden-UI gallery capture
+    saving a PNG, PNG sharing opening the system chooser, sample copy-to-edit,
+    and the 360dp dark home/palette layouts. GMM/SVG export/share dialogs and
+    the full manual TalkBack walkthrough remain unverified.
 
 ## Not verified / known gaps
 
