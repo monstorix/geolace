@@ -130,3 +130,4 @@ app/src/androidTest/java/... # EditorGestureTest: on-device Compose gesture chec
 - [`.gmm` format](GMM_FORMAT.md)
 - [Capability and verification notes](PARITY.md)
 - [UX progress log](UX_PROGRESS.md)
+- [Growth animation plan](ANIMATION_PLAN.md)

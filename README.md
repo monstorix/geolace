@@ -88,6 +88,8 @@ Dotgrid by Hundredrabbits (MIT). Thanks to both projects.
 - [Capability and verification notes](docs/PARITY.md)
 - [UX progress log](docs/UX_PROGRESS.md) — design decisions, P0/P1 changes,
   constraints and remaining work
+- [Growth animation plan](docs/ANIMATION_PLAN.md) — planned simple growth
+  animation preview and MP4 export
 
 ## License
 
