@@ -33,44 +33,52 @@ object ComposeScene {
     fun prepare(shapes: List<GeoShape>): List<PreparedShape> = shapes.map(::prepareShape)
 }
 
+/** Draws one [prepared] shape in the current world transform. */
+fun DrawScope.drawPreparedShape(
+    entry: ComposeScene.PreparedShape,
+    pixelsPerWorld: Float
+) {
+    val shape = entry.shape
+    if (shape.deleted) return
+    val path = entry.path
+    val stroke = shape.stroke
+    if (shape.shapeType == ShapeType.STROKE && stroke != null) {
+        val style = stroke.style
+        val color = Color(style.color)
+        if (InkRules.isFilled(stroke)) drawPath(path, color)
+        drawPath(
+            path,
+            color,
+            style = Stroke(
+                width = InkRules.previewThickness(style.thickness, pixelsPerWorld),
+                cap = InkRenderer.composeCap(style.lineCap),
+                join = InkRenderer.composeJoin(style.lineJoin)
+            )
+        )
+    } else {
+        val color = Color(shape.color)
+        if (shape.fill) {
+            drawPath(path, color)
+        } else {
+            drawPath(
+                path,
+                color,
+                style = Stroke(
+                    width = InkRules.previewThickness(shape.outlineThickness, pixelsPerWorld),
+                    cap = InkRenderer.composeCap(InkLineCap.ROUND),
+                    join = InkRenderer.composeJoin(InkLineJoin.ROUND)
+                )
+            )
+        }
+    }
+}
+
 /** Draws [prepared] shapes in the current world transform. */
 fun DrawScope.drawPreparedShapes(
     prepared: List<ComposeScene.PreparedShape>,
     pixelsPerWorld: Float
 ) {
     prepared.forEach { entry ->
-        val shape = entry.shape
-        if (shape.deleted) return@forEach
-        val path = entry.path
-        val stroke = shape.stroke
-        if (shape.shapeType == ShapeType.STROKE && stroke != null) {
-            val style = stroke.style
-            val color = Color(style.color)
-            if (InkRules.isFilled(stroke)) drawPath(path, color)
-            drawPath(
-                path,
-                color,
-                style = Stroke(
-                    width = InkRules.previewThickness(style.thickness, pixelsPerWorld),
-                    cap = InkRenderer.composeCap(style.lineCap),
-                    join = InkRenderer.composeJoin(style.lineJoin)
-                )
-            )
-        } else {
-            val color = Color(shape.color)
-            if (shape.fill) {
-                drawPath(path, color)
-            } else {
-                drawPath(
-                    path,
-                    color,
-                    style = Stroke(
-                        width = InkRules.previewThickness(shape.outlineThickness, pixelsPerWorld),
-                        cap = InkRenderer.composeCap(InkLineCap.ROUND),
-                        join = InkRenderer.composeJoin(InkLineJoin.ROUND)
-                    )
-                )
-            }
-        }
+        drawPreparedShape(entry, pixelsPerWorld)
     }
 }

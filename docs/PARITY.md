@@ -98,13 +98,13 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **103 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **113 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (4), `DrawingRepositoryTest` (9),
-  `HomeScreenLogicTest` (2),
+  `HomeScreenLogicTest` (2), `RevealPlanTest` (7),
   `EditorControllerTest` (16), `PalettesTest` (5), `CanvasContrastTest` (2),
-  `AppSettingsTest` (1), `SystemBarAppearanceTest` (1),
-  `ThemeContrastTest` (2), `MainActivitySmokeTest` (13),
+  `AppSettingsTest` (2), `SystemBarAppearanceTest` (1),
+  `ThemeContrastTest` (2), `MainActivitySmokeTest` (15),
   `UiRegressionTest` (4).
 - Unit tests cover: v2/v4/v5 codec migration and round trips including invalid
   stroke normalisation, legacy palette keys, legacy vertices recovery, arc
@@ -252,6 +252,27 @@ implemented.
     saving a PNG, PNG sharing opening the system chooser, sample copy-to-edit,
     and the 360dp dark home/palette layouts. GMM/SVG export/share dialogs and
     the full manual TalkBack walkthrough remain unverified.
+
+- 2027-01-02 Stage A simple animation preview: added `animation/RevealPlan.kt`
+  (pure contour/length/window/frame planning), `animation/RevealComposeRenderer.kt`
+  (shared ComposeScene paths, exact final-frame fallback), `ui/AnimationPreview.kt`
+  (one-shot preview with pause/replay and 1.5–8 s duration slider persisted in
+  `AppSettings.animationDurationSeconds`), and an Animation section in the
+  editor export/share menu (disabled for empty drawings). Local Robolectric
+  UI tests cover opening from a copied sample, completion/replay state,
+  duration persistence and close; `RevealPlanTest` covers ordering, windows,
+  contour slicing, strokes, arcs, generator variants and degenerate input;
+  113-test unit/Robolectric suite passes and local NATIVE screenshots verified
+  mid/final preview frames. Device gesture suite was not re-run because the
+  device was disconnected. Loading spinners for Home/Editor/Sample/Trash were
+  replaced with the static dot placeholder to avoid Robolectric idle races on
+  instantaneous local loads; Trash restore/delete/empty now refresh items in
+  the same coroutine.
+- Stage A follow-up decision: section 4 of `ANIMATION_PLAN.md` was revised so
+  lightweight behavior/format customization (order/rhythm presets, aspect/
+  resolution presets) is treated as future optional scope behind presets,
+  while timelines, keyframes, audio and free-form editor complexity remain
+  non-goals.
 
 ## Not verified / known gaps
 

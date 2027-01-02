@@ -333,4 +333,16 @@
     <string name="home_no_matches">No matching drawings</string>
     <string name="home_no_matches_body">Try another title or clear the search.</string>
     <string name="action_clear_search">Clear search</string>
+
+    <string name="menu_section_animation">Animation</string>
+    <string name="animation_preview_menu">Preview animation</string>
+    <string name="animation_preview_title">Animation preview</string>
+    <string name="animation_no_content">Nothing to animate yet</string>
+    <string name="animation_duration_label">Duration</string>
+    <string name="animation_duration_value">%1$.1f s</string>
+    <string name="animation_order_hint">Objects play in layer order, from bottom to top</string>
+    <string name="cd_animation_preview">Animation preview canvas</string>
+    <string name="cd_animation_play">Play animation</string>
+    <string name="cd_animation_pause">Pause animation</string>
+    <string name="cd_animation_replay">Replay animation</string>
 </resources>

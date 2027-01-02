@@ -32,7 +32,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -240,7 +239,12 @@ fun HomeScreen(
         CenteredContentFrame(Modifier.padding(padding), maxWidth = GalleryMaxWidth) {
             val list = items
             when {
-                list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                list == null -> Box(
+                    modifier = Modifier.align(Alignment.Center).fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThumbnailDots(Modifier.size(28.dp))
+                }
                 list.isEmpty() -> EmptyHome(
                     modifier = Modifier.align(Alignment.Center).fillMaxSize().padding(bottom = 88.dp),
                     onImport = { importLauncher.launch(arrayOf("*/*")) },
@@ -805,7 +809,7 @@ fun DrawingThumbnail(
 }
 
 @Composable
-private fun ThumbnailDots(modifier: Modifier = Modifier) {
+internal fun ThumbnailDots(modifier: Modifier = Modifier) {
     val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     Canvas(modifier) {
         val radius = 1.3.dp.toPx()

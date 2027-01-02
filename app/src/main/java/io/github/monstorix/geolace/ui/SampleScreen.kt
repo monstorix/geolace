@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,18 +112,11 @@ fun SampleScreen(
                 actions = {
                     if (file != null) {
                         TextButton(onClick = { onCopyToEditor(file) }, enabled = !copying) {
-                            if (copying) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    painterResource(R.drawable.ic_duplicate),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            Icon(
+                                painterResource(R.drawable.ic_duplicate),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.sample_copy_editable))
                         }
@@ -139,7 +131,7 @@ fun SampleScreen(
                 modifier = Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.background),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                ThumbnailDots(Modifier.size(28.dp))
             }
             failed || file == null -> Column(
                 modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),

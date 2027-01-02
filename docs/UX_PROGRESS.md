@@ -282,6 +282,19 @@
 - 分享：导出菜单 → 分享 PNG 打开系统分享面板（`com.android.intentresolver.ChooserActivityLauncher`），确认 suspend 写缓存 + 主线程启动选择器链路正常。
 - 本轮未逐项点击验证：GMM/SVG 的分享/导出保存对话框与系统文件管理器交互、完整 TalkBack 逐页人工走查。
 
+### 简易动画阶段 A（2027-01-02）
+
+按 `ANIMATION_PLAN.md` 落地阶段 A（仅预览，不含视频导出），保持绘画逻辑与 `.gmm` 不变：
+
+- **计划层** `animation/RevealPlan.kt`：每个未删除 `GeoShape` 为一个元素，按 z 序生成轮廓（多边形/圆/弧复用 `GeoMath` 与 `variants`，笔画复用 `StrokeMath.flat`）；按累计长度切片；90% 有效播放 + 10% 停留，多元素时间窗重叠 25%，单元素 ease-out cubic，前 78% 描线、60%–100% 填充淡入；`frameAt(progress)` 为预览与未来导出的唯一事实来源。
+- **渲染层** `animation/RevealComposeRenderer.kt`：使用 `ComposeScene.prepare` 的共享 Path；未完成元素绘制切片路径与填充淡入，完成元素直接调用 `drawPreparedShape`，保证末帧与静态绘制一致（本地截图中段/末帧已核对）。
+- **界面** `ui/AnimationPreview.kt`：全屏“动画预览”，按内容边界适配画布；打开自动播放一次，结束后可重播；画面/按钮支持暂停、继续、重播；时长滑杆 1.5–8 秒（默认 3 秒），播放中调整从头重播、暂停/完成时调整回到开头并保持暂停；时长写入 `AppSettings.animationDurationSeconds`；空绘图禁用入口。产品文案全部使用“动画/动画预览/预览动画/时长”，未出现临时概念“生长动画”。
+- **入口与视觉**：编辑器导出/分享菜单底部新增“动画 → 预览动画”；播放按钮使用 `primaryContainer`（本地截图发现默认琥珀色后改为与 FAB/选中态一致）；画布在应用表面色上用 `GeolaceMediaShape` 边框区分绘图背景；不新增顶栏按钮。
+- **本地加载占位**：Home/Editor/Sample/Trash 的瞬时本地加载 spinner 改为静态点阵占位，避免 Robolectric 在 IO 尚未完成时因无限动画死锁，同时减少无意义的闪烁与动效；回收站恢复/永久删除/清空在同一协程内刷新列表，消除一次测试竞态。
+- **测试**：新增 `RevealPlanTest`（7 项，纯 JVM）、`AppSettingsTest` 时长默认/持久化/裁剪（+1）、`MainActivitySmokeTest` 预览界面测试（+2，覆盖示例复制→预览→自动播完→修改时长→持久化→关闭，以及空绘图菜单禁用）；全部 **113 项**本地单元/Robolectric 通过。Robolectric NATIVE 本地截图已复核示例绘图预览中段/末帧与控件布局；动画预览测试曾与手动 `mainClock` 控制及早期加载动画产生 Robolectric 跨类 idle 干扰，最终改为 `Animatable` + 静态加载占位 + smoke 类内测试后稳定。
+- **阶段 A 后非目标复盘**：已更新 `ANIMATION_PLAN.md` 第 4 节——仍不做时间线/关键帧/音轨等专业复杂度；将“同时/依次播放、节奏档位、循环偏好、Generator 伴生变换、画幅/分辨率预设、背景来源”等列入后续按反馈评估的轻量预设，默认零配置并收进次级入口，不改变阶段 A 默认体验。
+- **设备验证**：本轮测试机断开连接，`EditorGestureTest` 未复跑；待设备恢复后需验证预览播放/暂停/时长滑动、示例与手绘多元素动画效果，并回归 18 项手势测试。
+
 ## 参考文件
 
 - `ui/EditorScreen.kt`：编辑器画布、底栏、上下文操作、内联面板、调色板

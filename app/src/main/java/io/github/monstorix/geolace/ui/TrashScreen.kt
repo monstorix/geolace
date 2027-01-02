@@ -20,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,8 +85,10 @@ fun TrashScreen(
 
     fun restore(meta: DrawingMeta) {
         scope.launch {
-            withContext(Dispatchers.IO) { repository.restore(meta.id) }
-            reload()
+            items = withContext(Dispatchers.IO) {
+                repository.restore(meta.id)
+                repository.trash()
+            }
             onChanged()
             val result = snackbarHostState.showSnackbar(
                 message = context.getString(R.string.file_restored),
@@ -95,8 +96,10 @@ fun TrashScreen(
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
-                withContext(Dispatchers.IO) { repository.archive(meta.id) }
-                reload()
+                items = withContext(Dispatchers.IO) {
+                    repository.archive(meta.id)
+                    repository.trash()
+                }
                 onChanged()
             }
         }
@@ -104,8 +107,10 @@ fun TrashScreen(
 
     fun deleteForever(meta: DrawingMeta) {
         scope.launch {
-            withContext(Dispatchers.IO) { repository.delete(meta.id) }
-            reload()
+            items = withContext(Dispatchers.IO) {
+                repository.delete(meta.id)
+                repository.trash()
+            }
             onChanged()
             snackbarHostState.showSnackbar(context.getString(R.string.file_deleted_permanently))
         }
@@ -167,7 +172,12 @@ fun TrashScreen(
         CenteredContentFrame(Modifier.padding(padding), maxWidth = GalleryMaxWidth) {
             val list = items
             when {
-                list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                list == null -> Box(
+                    modifier = Modifier.align(Alignment.Center).fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThumbnailDots(Modifier.size(28.dp))
+                }
                 list.isEmpty() -> EmptyTrash(
                     modifier = Modifier.align(Alignment.Center),
                     onBack = onBack
@@ -226,8 +236,10 @@ fun TrashScreen(
                 TextButton(onClick = {
                     emptyConfirm = false
                     scope.launch {
-                        withContext(Dispatchers.IO) { repository.emptyTrash() }
-                        reload()
+                        items = withContext(Dispatchers.IO) {
+                            repository.emptyTrash()
+                            repository.trash()
+                        }
                         onChanged()
                         snackbarHostState.showSnackbar(context.getString(R.string.trash_emptied))
                     }

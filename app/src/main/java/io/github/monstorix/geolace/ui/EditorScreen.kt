@@ -218,7 +218,7 @@ fun EditorScreen(
     val error = controller.error
     if (!loaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            ThumbnailDots(Modifier.size(28.dp))
         }
     } else if (error != null) {
         Column(
@@ -236,7 +236,11 @@ fun EditorScreen(
             onBack = { leaveEditor() },
             oneHandedMode = settings.oneHandedMode,
             showToolbar = settings.showToolbar,
-            onShowToolbarChange = { onSettingsChange(settings.copy(showToolbar = it)) }
+            onShowToolbarChange = { onSettingsChange(settings.copy(showToolbar = it)) },
+            animationDurationSeconds = settings.animationDurationSeconds,
+            onAnimationDurationChange = {
+                onSettingsChange(settings.copy(animationDurationSeconds = it))
+            }
         )
     }
 }
@@ -248,7 +252,9 @@ private fun EditorContent(
     onBack: () -> Unit,
     oneHandedMode: OneHandedMode,
     showToolbar: Boolean,
-    onShowToolbarChange: (Boolean) -> Unit
+    onShowToolbarChange: (Boolean) -> Unit,
+    animationDurationSeconds: Float,
+    onAnimationDurationChange: (Float) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -258,6 +264,7 @@ private fun EditorContent(
     var menuOpen by remember { mutableStateOf(false) }
     var showTitleDialog by remember { mutableStateOf(false) }
     var titleDraft by remember { mutableStateOf("") }
+    var showAnimationPreview by remember { mutableStateOf(false) }
     // Auto-save is deliberately silent on success; only failures interrupt the canvas.
     // derivedStateOf prevents every successful save event from recomposing the editor.
     val saveFailed by remember {
@@ -265,8 +272,10 @@ private fun EditorContent(
     }
     val canvasLight = Color(controller.bgColor).luminance() > 0.5f
     SystemBarIconAppearance(
-        lightStatusBars = if (controller.cameraMode) canvasLight else null,
-        lightNavigationBars = if (controller.cameraMode || !showToolbar) canvasLight else null
+        lightStatusBars = if (controller.cameraMode && !showAnimationPreview) canvasLight else null,
+        lightNavigationBars = if (!showAnimationPreview &&
+            (controller.cameraMode || !showToolbar)
+        ) canvasLight else null
     )
 
     fun closePalette() {
@@ -417,6 +426,18 @@ private fun EditorContent(
         }
     }
 
+    if (showAnimationPreview) {
+        BackHandler { showAnimationPreview = false }
+        AnimationPreviewScreen(
+            shapes = controller.shapes,
+            bgColor = controller.bgColor,
+            initialDurationSeconds = animationDurationSeconds,
+            onDurationChange = onAnimationDurationChange,
+            onClose = { showAnimationPreview = false }
+        )
+        return
+    }
+
     Scaffold(
         topBar = {
             if (!controller.cameraMode) {
@@ -536,6 +557,17 @@ private fun EditorContent(
                                     leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
                                     text = { Text(stringResource(R.string.menu_share_png)) },
                                     onClick = { menuOpen = false; share("png") }
+                                )
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                                ExportMenuHeader(stringResource(R.string.menu_section_animation))
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_play), contentDescription = null) },
+                                    text = { Text(stringResource(R.string.animation_preview_menu)) },
+                                    enabled = controller.shapes.isNotEmpty(),
+                                    onClick = {
+                                        menuOpen = false
+                                        showAnimationPreview = true
+                                    }
                                 )
                             }
                         }

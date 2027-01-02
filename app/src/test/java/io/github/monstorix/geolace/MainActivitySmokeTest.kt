@@ -1,6 +1,8 @@
 package io.github.monstorix.geolace
 
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,11 +19,14 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.monstorix.geolace.data.SettingsStore
 import io.github.monstorix.geolace.geometry.Palettes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -420,5 +425,58 @@ class MainActivitySmokeTest {
         val diagramDescription = s(R.string.tutorial_depth_diagram_desc)
         list.performScrollToNode(hasContentDescription(diagramDescription))
         composeRule.onNodeWithContentDescription(diagramDescription).assertExists()
+    }
+
+    @Test
+    fun animationPreviewCompletesRemembersDurationAndCloses() {
+        openHome()
+        composeRule.onNodeWithContentDescription(s(R.string.cd_sample_drawing))
+            .performScrollTo().performClick()
+        waitForText(s(R.string.sample_title))
+        waitForDescription(s(R.string.cd_sample_canvas))
+        composeRule.onNodeWithText(s(R.string.sample_copy_editable)).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        waitForDescription(s(R.string.cd_export_or_share))
+        waitForText(s(R.string.sample_copy_title, s(R.string.sample_title)))
+
+        composeRule.onNodeWithContentDescription(s(R.string.cd_export_or_share)).performClick()
+        waitForText(s(R.string.animation_preview_menu))
+        composeRule.onNodeWithText(s(R.string.animation_preview_menu)).performClick()
+        waitForText(s(R.string.animation_preview_title))
+        waitForDescription(s(R.string.cd_animation_preview))
+        val canvas = composeRule.onNodeWithContentDescription(s(R.string.cd_animation_preview))
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(canvas.width > 0f && canvas.height > 0f)
+
+        // Finishing the one-shot preview switches the control to Replay.
+        waitForDescription(s(R.string.cd_animation_replay))
+
+        composeRule.onNodeWithContentDescription(s(R.string.animation_duration_label))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(5.5f) }
+        waitForText(s(R.string.animation_duration_value, 5.5f))
+        assertEquals(
+            5.5f,
+            SettingsStore(composeRule.activity).load().animationDurationSeconds,
+            0.01f
+        )
+
+        composeRule.onNodeWithContentDescription(s(R.string.action_close)).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        waitForDescription(s(R.string.cd_export_or_share))
+    }
+
+    @Test
+    fun emptyDrawingDisablesAnimationPreviewItem() {
+        openHome()
+        composeRule.onNodeWithText(s(R.string.new_drawing), useUnmergedTree = true).performClick()
+        waitForDescription(s(R.string.cd_colors))
+        composeRule.onNodeWithContentDescription(s(R.string.cd_export_or_share)).performClick()
+        waitForText(s(R.string.animation_preview_menu))
+        composeRule.onNodeWithText(s(R.string.animation_preview_menu)).assertIsNotEnabled()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(s(R.string.animation_preview_menu))
+                .fetchSemanticsNodes().isEmpty()
+        }
     }
 }

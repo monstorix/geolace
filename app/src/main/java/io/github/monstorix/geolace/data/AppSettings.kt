@@ -32,6 +32,17 @@ enum class OneHandedMode(val key: String) {
     }
 }
 
+const val MIN_ANIMATION_DURATION_SECONDS = 1.5f
+const val DEFAULT_ANIMATION_DURATION_SECONDS = 3f
+const val MAX_ANIMATION_DURATION_SECONDS = 8f
+
+fun clampAnimationDurationSeconds(value: Float): Float =
+    if (value.isFinite()) {
+        value.coerceIn(MIN_ANIMATION_DURATION_SECONDS, MAX_ANIMATION_DURATION_SECONDS)
+    } else {
+        DEFAULT_ANIMATION_DURATION_SECONDS
+    }
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val appearanceMode: AppearanceMode = AppearanceMode.BRAND,
@@ -39,7 +50,8 @@ data class AppSettings(
     val defaultInkThickness: Float = DEFAULT_INK_THICKNESS,
     val defaultClosedFilled: Boolean = true,
     val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
-    val showToolbar: Boolean = true
+    val showToolbar: Boolean = true,
+    val animationDurationSeconds: Float = DEFAULT_ANIMATION_DURATION_SECONDS
 )
 
 /** Small, local-only preference store. No account, analytics or network state is kept here. */
@@ -55,7 +67,10 @@ class SettingsStore(context: Context) {
             .coerceIn(1f, MAX_THICKNESS),
         defaultClosedFilled = prefs.getBoolean(KEY_CLOSED_FILLED, true),
         oneHandedMode = OneHandedMode.fromKey(prefs.getString(KEY_ONE_HANDED, null)),
-        showToolbar = prefs.getBoolean(KEY_SHOW_TOOLBAR, true)
+        showToolbar = prefs.getBoolean(KEY_SHOW_TOOLBAR, true),
+        animationDurationSeconds = clampAnimationDurationSeconds(
+            prefs.getFloat(KEY_ANIMATION_DURATION, DEFAULT_ANIMATION_DURATION_SECONDS)
+        )
     )
 
     fun save(settings: AppSettings) {
@@ -67,6 +82,10 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_CLOSED_FILLED, settings.defaultClosedFilled)
             .putString(KEY_ONE_HANDED, settings.oneHandedMode.key)
             .putBoolean(KEY_SHOW_TOOLBAR, settings.showToolbar)
+            .putFloat(
+                KEY_ANIMATION_DURATION,
+                clampAnimationDurationSeconds(settings.animationDurationSeconds)
+            )
             .apply()
     }
 
@@ -78,6 +97,7 @@ class SettingsStore(context: Context) {
         const val KEY_CLOSED_FILLED = "default_closed_filled"
         const val KEY_ONE_HANDED = "one_handed_mode"
         const val KEY_SHOW_TOOLBAR = "show_toolbar"
+        const val KEY_ANIMATION_DURATION = "animation_duration_seconds"
         const val MAX_THICKNESS = 200_000f
     }
 }

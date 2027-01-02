@@ -35,15 +35,16 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **103 tests**:
+`./gradlew :app:testDebugUnitTest` runs **113 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
-  `EditorControllerTest` (16), `HomeScreenLogicTest` (2)
+  `EditorControllerTest` (16), `HomeScreenLogicTest` (2),
+  `RevealPlanTest` (7)
 - Robolectric/Compose: `PngExporterTest` (4), `DrawingRepositoryTest` (9),
-  `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (1),
+  `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (2),
   `SystemBarAppearanceTest` (1), `ThemeContrastTest` (2),
-  `MainActivitySmokeTest` (13), `UiRegressionTest` (4)
+  `MainActivitySmokeTest` (15), `UiRegressionTest` (4)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
 resolve the same `CoroutineExceptionHandler` service provider. The eighteen
@@ -99,12 +100,16 @@ app/src/main/java/io/github/monstorix/geolace/
   io/SvgExporter.kt          # SVG export including point-defined stroke paths
   io/GallerySaver.kt         # MediaStore / pre-Q public Pictures/Geolace capture
   render/ShapeRenderer.kt    # Compose Path / Android Canvas shape drawing
+  render/ComposeScene.kt     # shared prepared-path Compose scene renderer
   render/InkRenderer.kt      # Compose/Android adapters for shared stroke geometry
   render/PngExporter.kt      # off-screen PNG export + 2x editor viewport capture
+  animation/RevealPlan.kt    # pure timeline/contour planning for animation preview
+  animation/RevealComposeRenderer.kt # Compose renderer for reveal frames
   data/DrawingRepository.kt  # drawing files + JSON index, trash/restore, exports
   data/SampleDrawing.kt      # bundled sample loaded on demand
   ui/EditorController.kt     # editor state, undo/redo, stroke and geometry state, saving
   ui/EditorScreen.kt         # canvas, gestures, bottom tool panel, inline panels, side color panel
+  ui/AnimationPreview.kt     # animation preview screen and duration/play controls
   ui/Responsive.kt           # width caps, large-text detection, centered frames, RTL glyph mirroring
   ui/SettingsScreen.kt       # appearance, drawing defaults, one-handed toolbar, replay welcome
   ui/WelcomeScreen.kt        # first-run onboarding

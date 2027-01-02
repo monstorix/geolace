@@ -27,6 +27,7 @@ class AppSettingsTest {
         assertTrue(initial.defaultClosedFilled)
         assertEquals(OneHandedMode.OFF, initial.oneHandedMode)
         assertTrue(initial.showToolbar)
+        assertEquals(3f, initial.animationDurationSeconds, 0.01f)
 
         val changed = AppSettings(
             themeMode = ThemeMode.LIGHT,
@@ -35,9 +36,19 @@ class AppSettingsTest {
             defaultInkThickness = 42f,
             defaultClosedFilled = false,
             oneHandedMode = OneHandedMode.LEFT,
-            showToolbar = false
+            showToolbar = false,
+            animationDurationSeconds = 5.5f
         )
         store.save(changed)
         assertEquals(changed, store.load())
+    }
+
+    @Test
+    fun clampsAnimationDurationWhenStoredOrLoaded() {
+        val store = store()
+        store.save(AppSettings(animationDurationSeconds = 99f))
+        assertEquals(8f, store.load().animationDurationSeconds, 0.01f)
+        store.save(AppSettings(animationDurationSeconds = 0.2f))
+        assertEquals(1.5f, store.load().animationDurationSeconds, 0.01f)
     }
 }

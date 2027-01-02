@@ -1,0 +1,171 @@
+package io.github.monstorix.geolace.animation
+
+import io.github.monstorix.geolace.geometry.GeoMath
+import io.github.monstorix.geolace.model.GeoShape
+import io.github.monstorix.geolace.model.InkPath
+import io.github.monstorix.geolace.model.InkPoint
+import io.github.monstorix.geolace.model.InkSegment
+import io.github.monstorix.geolace.model.InkSegmentType
+import io.github.monstorix.geolace.model.InkStyle
+import io.github.monstorix.geolace.model.ShapeType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RevealPlanTest {
+    private fun polygon(
+        points: List<Float> = listOf(0f, 0f, 30f, 0f, 30f, 40f),
+        fill: Boolean = true,
+        mirror: Int = 0
+    ) = GeoShape(
+        points = points,
+        shapeType = ShapeType.POLYGON,
+        color = 0xFF224466.toInt(),
+        fill = fill,
+        mirrorStyle = mirror
+    )
+
+    private fun stroke(closed: Boolean = false, fill: Boolean = false): GeoShape {
+        val segments = buildList {
+            add(InkSegment(InkSegmentType.LINE, listOf(InkPoint(0f, 0f), InkPoint(30f, 0f))))
+            if (closed) {
+                add(InkSegment(InkSegmentType.LINE, listOf(InkPoint(30f, 0f), InkPoint(0f, 30f))))
+                add(InkSegment(InkSegmentType.CLOSE, emptyList()))
+            }
+        }
+        return GeoShape(
+            shapeType = ShapeType.STROKE,
+            stroke = InkPath(
+                segments = segments,
+                style = InkStyle(color = 0xFFCC3344.toInt(), fill = fill, thickness = 12f)
+            )
+        )
+    }
+
+    @Test
+    fun emptyOrDeletedDrawingHasNoPlan() {
+        assertNull(RevealPlan.build(emptyList(), 0xFFFFFFFF.toInt()))
+        assertNull(
+            RevealPlan.build(
+                listOf(polygon().copy(deleted = true)),
+                0xFFFFFFFF.toInt()
+            )
+        )
+    }
+
+    @Test
+    fun finalFrameIsCompleteAndBoundsComeFromGeometry() {
+        val shapes = listOf(polygon(), stroke())
+        val plan = RevealPlan.build(shapes, 0xFFF7F5F0.toInt())
+        assertNotNull(plan)
+        plan!!
+        assertEquals(2, plan.elements.size)
+        assertEquals(0xFFF7F5F0.toInt(), plan.bgColor)
+        assertEquals(GeoMath.bounds(shapes), plan.bounds)
+
+        val start = plan.frameAt(0f)
+        assertTrue(start.none { it.complete })
+        assertTrue(start.all { it.traceFraction == 0f && it.fillAlpha == 0f })
+
+        val end = plan.frameAt(1f)
+        assertTrue(end.all { it.complete && it.traceFraction == 1f })
+        assertEquals(1f, end.first().fillAlpha, 0.001f)
+        assertEquals(0f, end.last().fillAlpha, 0.001f)
+    }
+
+    @Test
+    fun elementsFollowLayerOrderWithOverlappingWindows() {
+        val plan = RevealPlan.build(
+            listOf(polygon(), polygon(listOf(0f, 50f, 20f, 50f, 20f, 70f))),
+            0xFFFFFFFF.toInt()
+        )!!
+        assertEquals(2, plan.elements.size)
+        assertEquals(0f, plan.windows.first().start, 0.001f)
+        assertEquals(RevealPlan.ACTIVE_END, plan.windows.last().end, 0.001f)
+        assertTrue(plan.windows[1].start > plan.windows[0].start)
+        assertTrue(plan.windows[1].start < plan.windows[0].end)
+
+        val afterFirst = plan.frameAt(plan.windows[0].end + 0.001f)
+        assertTrue(afterFirst[0].complete)
+        assertFalse(afterFirst[1].complete)
+
+        val trail = (1..9).map { plan.frameAt(it / 10f)[0].traceFraction }
+        assertTrue(trail.zipWithNext().all { (a, b) -> b >= a })
+    }
+
+    @Test
+    fun closedPolygonContourHasPerimeterLengthAndSlicesMonotonically() {
+        val plan = RevealPlan.build(listOf(polygon()), 0xFFFFFFFF.toInt())!!
+        val contour = plan.elements.single().contours.single()
+        assertEquals(120f, contour.length, 0.01f)
+        assertEquals(4, contour.points.size)
+
+        assertTrue(contour.slice(0f).isEmpty())
+        val half = contour.slice(0.5f)
+        assertTrue(half.size >= 3)
+        assertEquals(30f, half.last().x, 0.01f)
+        assertEquals(30f, half.last().y, 0.01f)
+        val full = contour.slice(1f)
+        assertEquals(contour.points.size, full.size)
+        val longer = contour.slice(0.8f)
+        val shorter = contour.slice(0.2f)
+        assertTrue(longer.size >= shorter.size)
+    }
+
+    @Test
+    fun circleArcAndGeneratorVariantsProduceContours() {
+        val circle = GeoShape(
+            points = listOf(0f, 0f, 50f, 0f),
+            shapeType = ShapeType.CIRCLE,
+            fill = false
+        )
+        val arc = GeoShape(
+            points = listOf(0f, 0f, 30f, 0f),
+            shapeType = ShapeType.ARC,
+            segmentFlag = 1,
+            fill = false
+        )
+        val plan = RevealPlan.build(listOf(circle, arc), 0xFFFFFFFF.toInt())!!
+        assertTrue(plan.elements[0].contours.single().length > 300f)
+        assertTrue(plan.elements[1].contours.single().length > 40f)
+
+        val mirrored = RevealPlan.build(
+            listOf(polygon(mirror = 1)),
+            0xFFFFFFFF.toInt()
+        )!!
+        assertEquals(2, mirrored.elements.single().contours.size)
+    }
+
+    @Test
+    fun strokesTraceFlattenedPathAndDetectClosedFill() {
+        val open = RevealPlan.build(listOf(stroke()), 0xFFFFFFFF.toInt())!!
+        val openElement = open.elements.single()
+        assertFalse(openElement.filled)
+        assertEquals(30f, openElement.totalLength, 0.05f)
+        assertEquals(0f, open.frameAt(0.5f).single().fillAlpha, 0.001f)
+
+        val closedFilled = RevealPlan.build(
+            listOf(stroke(closed = true, fill = true)),
+            0xFFFFFFFF.toInt()
+        )!!
+        val filledElement = closedFilled.elements.single()
+        assertTrue(filledElement.filled)
+        val window = closedFilled.windows.single()
+        val late = closedFilled.frameAt(window.start + (window.end - window.start) * 0.95f).single()
+        assertTrue(late.fillAlpha > 0f)
+    }
+
+    @Test
+    fun degenerateZeroLengthShapeDoesNotCrash() {
+        val degenerate = polygon(listOf(10f, 10f, 10f, 10f, 10f, 10f))
+        val plan = RevealPlan.build(listOf(degenerate), 0xFFFFFFFF.toInt())
+        assertNotNull(plan)
+        val mid = plan!!.frameAt(0.5f).single()
+        assertTrue(mid.traceFraction == 1f)
+        assertFalse(mid.complete)
+        assertTrue(plan.frameAt(1f).single().complete)
+    }
+}
