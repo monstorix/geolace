@@ -61,10 +61,11 @@ while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
 The unit and Robolectric suites pass (135 tests). All 23 instrumentation tests
-passed on a connected 1440×3200 Android 17 device on 2027-01-03 after the
-complete Stage C animation options (order, tempo, frame, background,
-720p/1080p, 30/60 fps, loop styles and staggered in-place transform-copy reveals,
-including one-cycle ping-pong export). Bright and
+passed on a connected 1440×3200 Android 17 device (`6a6b6915`) on 2027-01-03,
+both after the complete Stage C animation options and again after the
+Robolectric tutorial re-record and below-picture transport bar change. Device
+playback confirmed the new tutorial clips, pause/resume, tap-to-toggle, seek
+and the expanded Drawing basics group. Bright and
 dark canvas screenshots verified the adaptive status/navigation bar icons in
 the sample viewer, hidden-toolbar mode
 and camera mode. A manual full-matrix check across every theme and one-handed

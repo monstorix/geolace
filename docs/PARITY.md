@@ -365,6 +365,21 @@ implemented.
   and the play control has a click action. Local suite passes **135 tests**
   (recorder excluded unless `GEOLACE_RECORD_TUTORIALS=1`); device playback of
   the new clips was not re-run in this round.
+- 2027-01-03 device verification of tutorial re-record: installed the new
+  debug and androidTest APKs on `6a6b6915` (22127RK46C, Android 17,
+  1440×3200, Chinese dark theme) and ran the instrumentation suite directly:
+  **23/23** passed (18 gestures + 5 exporter). On device the featured polygon
+  tutorial showed the new real-UI poster with transport controls below the
+  16:9 picture, played with a pause icon and advancing `0:01 / 0:03` time,
+  paused/resumed from the bar, toggled play/pause when tapping the video,
+  and a slider drag sought from `0:02` to `0:01 / 0:03` with the frame
+  updating; expanding Drawing basics showed the new circle/segment posters
+  and the circle clip played independently (`0:00 / 0:02`) with the touch
+  indicator clearly visible.
+- 2027-01-03 device bounds check for the tutorial transport bar: the device UI
+  hierarchy reported the featured video at `[115,1116][1325,1797]` and its
+  progress control at `[244,1801][1080,1949]`, confirming the same
+  below-picture placement and ≥44dp touch height asserted by the smoke test.
 
 ## Not verified / known gaps
 
