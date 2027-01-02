@@ -50,7 +50,8 @@ PNG.
   objects are traced bottom-to-top or all together, with gentle/standard/crisp
   tempo, adjustable 1.5–8 second duration, frame presets (original, 1:1, 16:9,
   9:16), drawing or app background, loop styles (off, forward loop,
-  back-and-forth, draw-and-erase) and animated transform-copy transitions. The
+  back-and-forth, draw-and-erase where erase follows the drawing direction)
+  and animated transform-copy transitions. The
   preview plays with pause/replay controls; save one complete loop cycle as a
   silent H.264 MP4 (720p or 1080p, 30 or 60 fps) to the gallery or share it
   directly. The final frame matches the static drawing.

@@ -179,17 +179,35 @@ class RevealPlanTest {
         val start = plan.eraseFrameAt(0f)
         assertTrue(start.all { it.complete })
         val mid = plan.eraseFrameAt(0.5f)
-        assertFalse(mid[0].complete)
-        assertFalse(mid[1].complete)
+        assertTrue(mid[0].erasing)
+        assertTrue(mid[0].eraseFraction > 0f && mid[0].eraseFraction < 1f)
         val late = plan.eraseFrameAt(0.75f)
-        assertEquals(0f, late[0].traceFraction, 0.001f)
-        assertEquals(0f, late[0].fillAlpha, 0.001f)
-        assertTrue(late[1].traceFraction > 0f)
+        assertEquals(1f, late[0].eraseFraction, 0.001f)
+        assertTrue(late[1].erasing)
+        assertTrue(late[1].eraseFraction > 0f && late[1].eraseFraction < 1f)
         val end = plan.eraseFrameAt(1f)
-        assertTrue(end.all { !it.complete && it.traceFraction == 0f && it.fillAlpha == 0f })
+        assertTrue(end.all { it.erasing && it.eraseFraction == 1f })
         val reverse = plan.statesAt(RevealPhase.REVERSE, 0.25f)
         val direct = plan.frameAt(0.75f)
         assertEquals(direct.map { it.traceFraction }, reverse.map { it.traceFraction })
+    }
+
+    @Test
+    fun forwardEraseRemovesLeadingPathInDrawingDirection() {
+        val plan = RevealPlan.build(listOf(polygon()), 0xFFFFFFFF.toInt())!!
+        val element = plan.elements.single()
+        val full = element.contours.single().points
+        val quarter = element.eraseSlices(0.25f)
+        val half = element.eraseSlices(0.5f)
+        assertEquals(1, quarter.size)
+        assertEquals(30f, quarter.single().first().x, 0.01f)
+        assertEquals(0f, quarter.single().first().y, 0.01f)
+        assertEquals(30f, half.single().first().x, 0.01f)
+        assertEquals(30f, half.single().first().y, 0.01f)
+        assertEquals(full.last().x, half.single().last().x, 0.01f)
+        assertEquals(full.last().y, half.single().last().y, 0.01f)
+        assertTrue(element.eraseSlices(1f).isEmpty())
+        assertEquals(full, element.eraseSlices(0f).single())
     }
 
     @Test

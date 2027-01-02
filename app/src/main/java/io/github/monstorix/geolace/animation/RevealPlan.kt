@@ -52,6 +52,56 @@ data class RevealContour(
         return result
     }
 
+    /**
+     * Returns the polyline between [startFraction] and [endFraction] of this contour's
+     * length. Used by forward erase, which removes the leading part of a path first.
+     */
+    fun sliceRange(startFraction: Float, endFraction: Float): List<RevealPoint> {
+        val f0 = if (startFraction.isFinite()) startFraction.coerceIn(0f, 1f) else 0f
+        val f1 = if (endFraction.isFinite()) endFraction.coerceIn(0f, 1f) else 0f
+        if (f0 >= f1 || points.isEmpty()) return emptyList()
+        if (length <= EPSILON) return if (f0 <= 0f) points else emptyList()
+        if (f0 <= 0f && f1 >= 1f) return points
+        val startDistance = length * f0
+        val endDistance = length * f1
+        val result = ArrayList<RevealPoint>()
+        fun append(point: RevealPoint) {
+            if (result.isEmpty()) {
+                result.add(point)
+            } else {
+                val last = result.last()
+                if (hypot(point.x - last.x, point.y - last.y) > EPSILON) result.add(point)
+            }
+        }
+        append(pointAtDistance(startDistance))
+        for (i in points.indices) {
+            val d = cumulative[i]
+            if (d > startDistance + EPSILON && d < endDistance - EPSILON) append(points[i])
+        }
+        append(pointAtDistance(endDistance))
+        return result
+    }
+
+    private fun pointAtDistance(distance: Float): RevealPoint {
+        if (distance <= 0f) return points.first()
+        if (distance >= length) return points.last()
+        var lo = 0
+        var hi = cumulative.lastIndex
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (cumulative[mid] <= distance) lo = mid else hi = mid - 1
+        }
+        if (cumulative[lo] >= distance || lo >= points.lastIndex) return points[lo]
+        val next = lo + 1
+        val segStart = cumulative[lo]
+        val segLength = cumulative[next] - segStart
+        if (segLength <= EPSILON) return points[lo]
+        val t = ((distance - segStart) / segLength).coerceIn(0f, 1f)
+        val a = points[lo]
+        val b = points[next]
+        return RevealPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+    }
+
     companion object {
         private const val EPSILON = 0.0001f
 
@@ -131,6 +181,31 @@ fun RevealElement.traceSlices(fraction: Float): List<List<RevealPoint>> {
     return result
 }
 
+/**
+ * Visible suffix after erasing the leading [erasedFraction] of the total trace length.
+ * Forward erase uses this so the moving front travels in the same direction as draw.
+ */
+fun RevealElement.eraseSlices(erasedFraction: Float): List<List<RevealPoint>> {
+    val f = if (erasedFraction.isFinite()) erasedFraction.coerceIn(0f, 1f) else 0f
+    if (f >= 1f || contours.isEmpty()) return emptyList()
+    if (f <= 0f) return contours.map { it.points }
+    if (totalLength <= 0.0001f) return emptyList()
+    val keepFrom = totalLength * f
+    val result = ArrayList<List<RevealPoint>>(contours.size)
+    var cursor = 0f
+    for (contour in contours) {
+        val start = cursor
+        val end = cursor + contour.length
+        cursor = end
+        if (contour.length <= 0.0001f) continue
+        val from = (keepFrom - start).coerceIn(0f, contour.length)
+        if (from >= contour.length) continue
+        val points = contour.sliceRange(from / contour.length, 1f)
+        if (points.size >= 2) result.add(points)
+    }
+    return result
+}
+
 data class RevealWindow(val start: Float, val end: Float)
 
 data class RevealElementState(
@@ -138,7 +213,11 @@ data class RevealElementState(
     val complete: Boolean,
     val traceFraction: Float,
     val fillAlpha: Float,
-    val progress: Float = 0f
+    val progress: Float = 0f,
+    /** True while this element is being erased from the start of its path. */
+    val erasing: Boolean = false,
+    /** Leading fraction removed by forward erase (0 = intact, 1 = fully erased). */
+    val eraseFraction: Float = 0f
 )
 
 /**
@@ -195,7 +274,9 @@ class RevealPlan private constructor(
 
     /**
      * Forward-order erase: earlier elements disappear first while later elements
-     * stay complete. Starts identical to the final draw frame and ends as background.
+     * stay complete. Inside each element the leading part of its path is removed
+     * first, so the erasing front moves in the same direction as the draw stroke.
+     * Starts identical to the final draw frame and ends as background.
      */
     fun eraseFrameAt(progress: Float): List<RevealElementState> {
         val q = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
@@ -214,13 +295,23 @@ class RevealPlan private constructor(
                     complete = false,
                     traceFraction = 0f,
                     fillAlpha = 0f,
-                    progress = 0f
+                    progress = 0f,
+                    erasing = true,
+                    eraseFraction = 1f
                 )
                 else -> {
                     val raw = ((q - window.start) / (window.end - window.start))
                         .coerceIn(0f, 1f)
-                    val remaining = 1f - easeFor(raw)
-                    revealState(element, remaining)
+                    val erased = easeFor(raw)
+                    RevealElementState(
+                        element = element,
+                        complete = false,
+                        traceFraction = 1f,
+                        fillAlpha = if (element.filled) 1f - erased else 0f,
+                        progress = 1f - erased,
+                        erasing = true,
+                        eraseFraction = erased
+                    )
                 }
             }
         }

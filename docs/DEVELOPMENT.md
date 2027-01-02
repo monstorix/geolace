@@ -35,12 +35,12 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **133 tests**:
+`./gradlew :app:testDebugUnitTest` runs **134 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
   `EditorControllerTest` (16), `HomeScreenLogicTest` (2),
-  `RevealPlanTest` (11), `RevealCycleTest` (4), `AnimationVideoConfigTest` (6)
+  `RevealPlanTest` (12), `RevealCycleTest` (4), `AnimationVideoConfigTest` (6)
 - Robolectric/Compose: `PngExporterTest` (4), `DrawingRepositoryTest` (9),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (2),
   `SystemBarAppearanceTest` (1), `ThemeContrastTest` (2),
@@ -48,15 +48,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
   `UiRegressionTest` (4)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The 22 device
+resolve the same `CoroutineExceptionHandler` service provider. The 23 device
 tests in `app/src/androidTest/java/io/github/monstorix/geolace/` — eighteen
-gesture tests in `EditorGestureTest.kt` and four exporter checks in
+gesture tests in `EditorGestureTest.kt` and five exporter checks in
 `AnimationVideoExporterInstrumentedTest.kt` — run with
 `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass (133 tests). All 22 instrumentation tests
+The unit and Robolectric suites pass (134 tests). All 23 instrumentation tests
 passed on a connected 1440×3200 Android 17 device on 2027-01-03 after the
 complete Stage C animation options (order, tempo, frame, background,
 720p/1080p, 30/60 fps, loop styles and animated transform-copy transitions,

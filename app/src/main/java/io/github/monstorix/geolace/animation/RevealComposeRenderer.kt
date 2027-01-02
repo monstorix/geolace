@@ -69,6 +69,21 @@ private fun DrawScope.drawRevealElement(
     }
     val baseColor = if (isStroke) Color(stroke!!.style.color) else Color(shape.color)
 
+    if (state.erasing) {
+        drawForwardErase(
+            state = state,
+            shape = shape,
+            stroke = stroke,
+            isStroke = isStroke,
+            companion = companion,
+            basePath = basePath,
+            companionPath = companionPath,
+            baseColor = baseColor,
+            pixelsPerWorld = pixelsPerWorld
+        )
+        return
+    }
+
     if (element.filled && state.fillAlpha > 0f) {
         val fillColor = baseColor.copy(
             alpha = (baseColor.alpha * state.fillAlpha.coerceIn(0f, 1f)).coerceIn(0f, 1f)
@@ -90,6 +105,37 @@ private fun DrawScope.drawRevealElement(
             buildRevealPath(element.traceSlices(state.traceFraction), companion, state.progress)
         }
         drawTracePath(companionTrace, shape, stroke, isStroke, pixelsPerWorld)
+    }
+}
+
+private fun DrawScope.drawForwardErase(
+    state: RevealElementState,
+    shape: io.github.monstorix.geolace.model.GeoShape,
+    stroke: io.github.monstorix.geolace.model.InkPath?,
+    isStroke: Boolean,
+    companion: RevealCompanion?,
+    basePath: Path,
+    companionPath: Path?,
+    baseColor: Color,
+    pixelsPerWorld: Float
+) {
+    val erased = state.eraseFraction.coerceIn(0f, 1f)
+    if (erased >= 1f) return
+    if (state.element.filled) {
+        val fillColor = baseColor.copy(
+            alpha = (baseColor.alpha * (1f - erased)).coerceIn(0f, 1f)
+        )
+        if (fillColor.alpha > 0f) {
+            drawPath(path = basePath, color = fillColor)
+            if (companionPath != null) drawPath(path = companionPath, color = fillColor)
+        }
+    }
+    val slices = state.element.eraseSlices(erased)
+    val baseSuffix = buildRevealPath(slices, null, 0f)
+    drawTracePath(baseSuffix, shape, stroke, isStroke, pixelsPerWorld)
+    if (companion != null && companionPath != null) {
+        val companionSuffix = buildRevealPath(slices, companion, state.progress)
+        drawTracePath(companionSuffix, shape, stroke, isStroke, pixelsPerWorld)
     }
 }
 

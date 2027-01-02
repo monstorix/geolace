@@ -88,6 +88,10 @@ class RevealFrameRenderer(
         val companionPath = companion?.let {
             buildContourPath(element.contours.map { it.points }, it, state.progress)
         }
+        if (state.erasing) {
+            drawForwardErase(canvas, state, basePath, companionPath)
+            return
+        }
 
         if (element.filled && state.fillAlpha > 0f) {
             val baseColor = if (isStroke) stroke!!.style.color else shape.color
@@ -110,6 +114,34 @@ class RevealFrameRenderer(
                 buildContourPath(element.traceSlices(state.traceFraction), companion, state.progress)
             }
             drawTracePath(canvas, companionTrace, shape, stroke, isStroke)
+        }
+    }
+
+    private fun drawForwardErase(
+        canvas: Canvas,
+        state: RevealElementState,
+        basePath: AndroidPath,
+        companionPath: AndroidPath?
+    ) {
+        val element = state.element
+        val shape = element.shape
+        val stroke = shape.stroke
+        val isStroke = shape.shapeType == ShapeType.STROKE && stroke != null
+        val erased = state.eraseFraction.coerceIn(0f, 1f)
+        if (erased >= 1f) return
+        if (element.filled) {
+            val baseColor = if (isStroke) stroke!!.style.color else shape.color
+            paint.style = Paint.Style.FILL
+            paint.color = withAlpha(baseColor, 1f - erased)
+            canvas.drawPath(basePath, paint)
+            if (companionPath != null) canvas.drawPath(companionPath, paint)
+        }
+        val slices = element.eraseSlices(erased)
+        val baseSuffix = buildContourPath(slices, null, 0f)
+        drawTracePath(canvas, baseSuffix, shape, stroke, isStroke)
+        if (element.companion != null && companionPath != null) {
+            val companionSuffix = buildContourPath(slices, element.companion, state.progress)
+            drawTracePath(canvas, companionSuffix, shape, stroke, isStroke)
         }
     }
 
