@@ -13,20 +13,20 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -42,12 +42,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -63,11 +62,12 @@ import kotlin.math.roundToInt
 /**
  * Compose tutorial player.
  *
- * The player uses TextureView rather than a SurfaceView-backed video widget.
+ * The video uses TextureView rather than a SurfaceView-backed video widget.
  * A SurfaceView cannot be composited inside the clipped/graphics-layer hierarchy
  * Compose creates for rounded cards; TextureView draws into the ordinary view
  * hierarchy and works inside Compose clipping, rounded corners and scrolling
- * containers.
+ * containers. Playback controls live below the 16:9 picture in a separate
+ * transport bar instead of covering the bottom of the clip.
  */
 @Composable
 fun TutorialVideo(
@@ -85,6 +85,7 @@ fun TutorialVideo(
     var scrubbing by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val videoDescription = stringResource(R.string.tutorial_video_desc, title)
 
     DisposableEffect(lifecycleOwner, playerView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -98,163 +99,164 @@ fun TutorialVideo(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Box(
+    Column(
         modifier = modifier
-            .aspectRatio(16f / 9f)
+            .fillMaxWidth()
             .clip(GeolaceMediaShape)
-            .background(Color.Black)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
     ) {
-        AndroidView(
-            factory = { context ->
-                TutorialVideoView(context).apply {
-                    onPlayingChanged = { nowPlaying ->
-                        playing = nowPlaying
-                        if (nowPlaying) started = true
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(Color.Black)
+        ) {
+            AndroidView(
+                factory = { context ->
+                    TutorialVideoView(context).apply {
+                        onPlayingChanged = { nowPlaying ->
+                            playing = nowPlaying
+                            if (nowPlaying) started = true
+                        }
+                        onError = { failed = true }
+                        onProgress = { position, duration ->
+                            durationMs = duration
+                            if (!scrubbing) positionMs = position
+                        }
+                        setVideoResource(videoResource)
+                        playerView = this
                     }
-                    onError = { failed = true }
-                    onProgress = { position, duration ->
-                        durationMs = duration
-                        if (!scrubbing) positionMs = position
-                    }
-                    setVideoResource(videoResource)
-                    playerView = this
-                }
-            },
-            update = { it.setVideoResource(videoResource) },
-            onRelease = { it.release() },
-            modifier = Modifier.fillMaxSize()
-        )
-
-        if (!failed && posterResource != null && !started) {
-            Image(
-                painter = painterResource(posterResource),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+                },
+                update = { it.setVideoResource(videoResource) },
+                onRelease = { it.release() },
                 modifier = Modifier.fillMaxSize()
             )
+
+            if (!failed && posterResource != null && !started) {
+                Image(
+                    painter = painterResource(posterResource),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            if (failed) {
+                Text(
+                    stringResource(R.string.video_unavailable),
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics { contentDescription = videoDescription }
+                        .pointerInput(playerView) {
+                            detectTapGestures { playerView?.togglePlay() }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!playing) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.55f),
+                            contentColor = Color.White,
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_play),
+                                contentDescription = null,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
-        if (failed) {
-            Text(
-                stringResource(R.string.video_unavailable),
-                color = Color.White,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        } else {
+        if (!failed) {
             val label = if (playing) {
                 stringResource(R.string.tutorial_pause_desc, title)
             } else {
                 stringResource(R.string.tutorial_play_desc, title)
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics { contentDescription = label }
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = label
-                    ) { playerView?.togglePlay() },
-                contentAlignment = Alignment.Center
-            ) {
-                if (!playing) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.55f),
-                        contentColor = Color.White,
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_play),
-                            contentDescription = null,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                } else {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.55f),
-                        contentColor = Color.White,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                            .size(40.dp)
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_pause),
-                            contentDescription = null,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
+            val shownPosition = if (scrubbing) scrubPositionMs else positionMs
+            val shownClamped = if (durationMs > 0) {
+                shownPosition.coerceIn(0, durationMs)
+            } else {
+                0
             }
-
-            if (durationMs > 0) {
-                val shownPosition = if (scrubbing) scrubPositionMs else positionMs
-                val timeText = stringResource(
-                    R.string.tutorial_time_range,
-                    formatDuration(shownPosition),
-                    formatDuration(durationMs)
-                )
-                val progressDescription = stringResource(R.string.tutorial_progress_desc, title)
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))
-                            )
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+            val timeText = stringResource(
+                R.string.tutorial_time_range,
+                formatDuration(shownClamped),
+                formatDuration(durationMs)
+            )
+            val progressDescription = stringResource(R.string.tutorial_progress_desc, title)
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                thickness = 1.dp
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .padding(start = 4.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { playerView?.togglePlay() },
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Slider(
-                        value = shownPosition.toFloat().coerceIn(0f, durationMs.toFloat()),
-                        onValueChange = { value ->
+                    Icon(
+                        painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+                        contentDescription = label,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Slider(
+                    value = shownClamped.toFloat(),
+                    onValueChange = { value ->
+                        if (durationMs > 0) {
                             scrubbing = true
                             scrubPositionMs = value.roundToInt().coerceIn(0, durationMs)
+                        }
+                    },
+                    onValueChangeFinished = {
+                        if (durationMs > 0) {
+                            playerView?.seekTo(scrubPositionMs)
+                            positionMs = scrubPositionMs
+                        }
+                        scrubbing = false
+                    },
+                    valueRange = 0f..(if (durationMs > 0) durationMs.toFloat() else 1f),
+                    enabled = durationMs > 0,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .semantics {
+                            contentDescription = progressDescription
+                            stateDescription = timeText
                         },
-                        onValueChangeFinished = {
-                            if (durationMs > 0) {
-                                playerView?.seekTo(scrubPositionMs)
-                                positionMs = scrubPositionMs
-                            }
-                            scrubbing = false
-                        },
-                        valueRange = 0f..durationMs.toFloat(),
-                        enabled = durationMs > 0,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .semantics {
-                                contentDescription = progressDescription
-                                stateDescription = timeText
-                            },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                            activeTickColor = Color.Transparent,
-                            inactiveTickColor = Color.Transparent
-                        )
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                        disabledThumbColor = MaterialTheme.colorScheme.outline,
+                        disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                        disabledInactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        activeTickColor = Color.Transparent,
+                        inactiveTickColor = Color.Transparent
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            formatDuration(shownPosition),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            formatDuration(durationMs),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                }
+                )
+                Text(
+                    timeText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
             }
         }
     }

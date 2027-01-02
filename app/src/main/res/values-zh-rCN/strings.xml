@@ -248,6 +248,7 @@
     <string name="tutorial_depth_body">长按图形即可选中。打开“更多”可剪切并调整层级，复制、生成副本和删除仍保留在选择操作区。完成后点击空白处取消选择。</string>
     <string name="tutorial_depth_diagram_desc">叠放图形与层级菜单示意图</string>
     <string name="video_unavailable">视频不可用</string>
+    <string name="tutorial_video_desc">%1$s 教程视频</string>
     <string name="tutorial_play_desc">播放 %1$s 教程</string>
     <string name="tutorial_pause_desc">暂停 %1$s 教程</string>
     <string name="tutorial_progress_desc">%1$s 教程进度</string>

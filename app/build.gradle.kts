@@ -1,6 +1,8 @@
 import java.io.File
 import java.net.URI
 
+val recordTutorials = System.getenv("GEOLACE_RECORD_TUTORIALS") == "1"
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -55,6 +57,17 @@ android {
                     .dir(".robolectric-home").asFile.absolutePath
                 it.doFirst { File(robolectricHome).mkdirs() }
                 it.systemProperty("user.home", robolectricHome)
+                it.systemProperty("geolace.recordTutorials", recordTutorials.toString())
+                it.systemProperty(
+                    "geolace.tutorialOutput",
+                    System.getenv("GEOLACE_TUTORIAL_OUT")
+                        ?: rootProject.layout.projectDirectory
+                            .dir("build/tutorial-frames").asFile.absolutePath
+                )
+                if (!recordTutorials) {
+                    it.exclude("**/tutorial/TutorialRecorderTest.class")
+                }
+                it.outputs.upToDateWhen { !recordTutorials }
                 val proxy = System.getenv("https_proxy")
                     ?: System.getenv("http_proxy")
                 if (!proxy.isNullOrBlank()) {

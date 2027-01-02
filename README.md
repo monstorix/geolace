@@ -66,8 +66,9 @@ PNG.
   tutorial/sample buttons); both reflow to full-width stacked rows at large
   font sizes.
 - **Built-in help** — a bundled sample drawing with pan/zoom and one-tap
-  “Copy to edit”, plus short tutorial clips covering common gestures and
-  tools.
+  “Copy to edit”, plus short tutorial clips recorded from the real editor UI
+  covering common gestures and tools, with transport controls below the
+  picture.
 - **Settings and onboarding** — a first-run welcome screen and a settings
   screen for theme (system/light/dark), app colors (brand or system wallpaper
   palette on Android 12+, app chrome only), default stroke width, default

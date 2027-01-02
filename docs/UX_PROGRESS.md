@@ -336,6 +336,13 @@
 - 修复：擦除循环原先按“尾部回缩”（trace 前缀 1→0）擦除，与正倒放倒放段视觉方向接近。新增 `RevealContour.sliceRange` / `RevealElement.eraseSlices` / `RevealElementState.erasing+eraseFraction`，擦除时从每条轮廓/笔画的起点向终点保留后缀，擦除前沿与绘制方向一致（填充同步淡出，先画的对象先擦）；Compose 与 Android 渲染器均实现正向擦除。新增切片方向测试与设备正向擦除循环导出测试（500ms pass → 约 1000ms 视频）。
 - 验证：`RevealCycleTest`（4 项）覆盖相位、边界、循环包裹、双倍周期及倒放映射；`RevealPlanTest` 覆盖正序擦除顺序与相位映射；`RevealBitmapRendererTest` 验证 ERASE 起点等于静态末帧、终点只剩背景；设备导出测试覆盖 ping-pong 单循环时长（500ms pass → 约 1000ms 视频）。本机全套 **135 项**、设备 **23 项**（18 手势 + 5 导出）全部通过。GIF/WebP 动图仍未实现（避免引入编码依赖），MP4 单循环导出已覆盖“完整一组循环视频”的诉求，后续可把 `RevealCycle` 帧序列接入 GIF 编码器而不改动画核心。
 
+**教程真实界面重录与播放器控制栏（2027-01-03）**
+
+- 教程视频改由 `app/src/test/java/.../tutorial/TutorialRecorderTest.kt` 在 Robolectric NATIVE + `createAndroidComposeRule<MainActivity>` 下从真实应用界面录制：800×450dp 横屏视口（1600×900 @24fps）通过真实语义点击与低层 `MotionEvent` 驱动画布点击、弓形拖拽、双指缩放、工具栏/面板/滑杆与隐藏界面截图等完整交互，并在帧上叠加统一触控指示（悬停/按下圆点与涟漪）；不使用 Pillow 自绘示意图，也不使用真机截图。
+- `tools/generate_tutorials.py` 改为两段式流水线：默认以 `GEOLACE_RECORD_TUTORIALS=1` 运行录制器生成 `build/tutorial-frames/`，再用 ffmpeg 编码为 1280×720 / 24fps / H.264 静音 MP4 写入 `res/raw/`，并以每段末帧生成 1280×720 JPEG 海报；支持 `--encode-only` 复用已有帧。11 个片段时长 2.4–5.9 秒，覆盖闭合多边形、圆心画圆、拉出弓形、双指缩放、移除最后顶点、延长/缩短、点最后一点闭合、曲线笔画、变换副本镜像、线宽步进/滑杆与隐藏界面截图。
+- `ui/TutorialVideo.kt` 播放器重构：16:9 视频画面保持完整，播放/暂停按钮、当前/总时长与可拖动进度条移入视频下方独立控制栏（`surfaceContainerLowest` + 分隔线），不再遮挡画面底部；保留 44dp 触控目标、拖动 seek、时间状态语义、静音循环与单实例播放协调。视频区域仍可点击切换播放但以图像语义暴露（新增中英 `tutorial_video_desc`），控制按钮提供 `tutorial_play_desc` / `tutorial_pause_desc`。
+- 测试与验证：扩展 `MainActivitySmokeTest.tutorialsFeatureMainVideoAndCollapsibleGroups` 断言视频语义区域、进度控件位于视频画面下方且高度 ≥44dp、播放按钮可点击；录制器仅在 `GEOLACE_RECORD_TUTORIALS=1` 时纳入 Gradle Test，常规套件仍为 **135 项** 且全部通过。录制器本地完整运行 **11/11** 通过并生成 11 个 MP4/海报（ffprobe 确认 1280×720 / 24fps / H.264），Robolectric NATIVE 截图复核新海报与下方控制栏布局。本轮未复跑设备测试（改动不涉及画布手势/动画导出），待在设备上确认新视频播放/seek 与教程卡片外观。
+
 ## 参考文件
 
 - `ui/EditorScreen.kt`：编辑器画布、底栏、上下文操作、内联面板、调色板

@@ -1,6 +1,7 @@
 package io.github.monstorix.geolace
 
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -410,7 +411,25 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithContentDescription(s(R.string.cd_tutorials)).performClick()
         waitForText(s(R.string.tutorials_heading))
         composeRule.onNodeWithText(s(R.string.tutorial_featured)).assertExists()
-        composeRule.onNodeWithText(s(R.string.tutorial_close_polygon_title)).assertExists()
+        val featuredTitle = s(R.string.tutorial_close_polygon_title)
+        composeRule.onNodeWithText(featuredTitle).assertExists()
+        val videoBounds = composeRule.onNodeWithContentDescription(
+            s(R.string.tutorial_video_desc, featuredTitle)
+        ).fetchSemanticsNode().boundsInRoot
+        val progressNode = composeRule.onNodeWithContentDescription(
+            s(R.string.tutorial_progress_desc, featuredTitle)
+        ).fetchSemanticsNode()
+        assertTrue(
+            "transport controls must sit below the video picture",
+            progressNode.boundsInRoot.top >= videoBounds.bottom - 0.5f
+        )
+        assertTrue(
+            "progress control must keep a 44dp touch target",
+            progressNode.boundsInRoot.height >= 44f * composeRule.density.density - 0.5f
+        )
+        composeRule.onNodeWithContentDescription(
+            s(R.string.tutorial_play_desc, featuredTitle)
+        ).assertHasClickAction()
 
         val list = composeRule.onNode(hasScrollAction())
         list.performScrollToNode(hasText(s(R.string.tutorial_group_basics)))

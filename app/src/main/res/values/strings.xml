@@ -255,6 +255,7 @@
     <string name="tutorial_depth_body">Long-press a shape to select it. Open More for Cut and depth order, while Copy, Duplicate and Delete stay in the selection actions. Tap empty canvas to deselect.</string>
     <string name="tutorial_depth_diagram_desc">Illustration of stacked shapes and the depth-order menu</string>
     <string name="video_unavailable">Video unavailable</string>
+    <string name="tutorial_video_desc">%1$s tutorial video</string>
     <string name="tutorial_play_desc">Play %1$s tutorial</string>
     <string name="tutorial_pause_desc">Pause %1$s tutorial</string>
     <string name="tutorial_progress_desc">%1$s tutorial progress</string>
