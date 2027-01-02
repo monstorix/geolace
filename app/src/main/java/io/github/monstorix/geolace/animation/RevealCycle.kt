@@ -6,9 +6,8 @@ enum class RevealPhase { DRAW, REVERSE, ERASE }
 data class RevealSample(
     val phase: RevealPhase,
     val phaseIndex: Int,
-    val phaseProgress: Float,
-    /** Timeline progress passed to the renderer for [phase]. */
-    val progress: Float
+    /** Progress inside the phase (0..1); pass this to RevealPlan.statesAt for the phase mapping. */
+    val phaseProgress: Float
 )
 
 /**
@@ -44,16 +43,10 @@ class RevealCycle(
         } else {
             ((t - phaseStart).toFloat() / passDurationMs.toFloat()).coerceIn(0f, 1f)
         }
-        val progress = when (phase) {
-            RevealPhase.DRAW -> phaseFraction
-            RevealPhase.REVERSE -> 1f - phaseFraction
-            RevealPhase.ERASE -> phaseFraction
-        }
         return RevealSample(
             phase = phase,
             phaseIndex = index,
-            phaseProgress = phaseFraction,
-            progress = progress
+            phaseProgress = phaseFraction
         )
     }
 

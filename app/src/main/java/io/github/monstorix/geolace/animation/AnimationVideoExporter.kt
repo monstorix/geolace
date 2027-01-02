@@ -101,7 +101,7 @@ object AnimationVideoExporter {
                                     (totalFrames - 1).toLong())
                             }
                             val sample = cycle.sampleAt(elapsedMs)
-                            frameRenderer.render(bitmap, sample.progress, sample.phase)
+                            frameRenderer.render(bitmap, sample.phaseProgress, sample.phase)
                             bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
                             fillYuv420(image, pixels, width, height)
                             val presentationUs = frameIndex * 1_000_000L / fps

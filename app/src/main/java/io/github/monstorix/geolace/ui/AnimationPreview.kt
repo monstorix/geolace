@@ -431,7 +431,7 @@ private fun RevealPreviewContent(
                         .semantics { contentDescription = canvasDescription }
                         .clickable(role = Role.Button, onClick = ::togglePlayback)
                 ) {
-                    drawRevealFrame(plan, sample.progress, prepared, sample.phase)
+                    drawRevealFrame(plan, sample.phaseProgress, prepared, sample.phase)
                 }
             }
         }
