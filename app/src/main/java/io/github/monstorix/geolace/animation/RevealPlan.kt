@@ -117,33 +117,59 @@ data class RevealContour(
     }
 }
 
-/** Generated companion transform that can be animated from identity to its final spec. */
+/**
+ * Generated companion transform. The companion is always drawn at its final
+ * transformed pose; with transition enabled it reveals after a short stagger in
+ * place, so copies never fly across the canvas to a distant symmetric point.
+ */
 data class RevealCompanion(val spec: GeneratorSpec)
 
+/** Delay (as a fraction of the element's eased progress) before the companion starts. */
+internal const val COMPANION_REVEAL_DELAY = 0.30f
+
+data class CompanionReveal(
+    val traceFraction: Float,
+    val fillAlpha: Float
+)
+
 /**
- * Transforms a point by the generator spec interpolated from identity at [progress]=0
- * to the full final transform at [progress]=1. Mirrors interpolate through zero scale
- * so flips animate smoothly instead of popping.
+ * Companion reveal in its final position: it waits for [COMPANION_REVEAL_DELAY] of
+ * the element progress, then traces/fades in over the remaining window using the
+ * same trace/fill thresholds as regular elements.
  */
+fun RevealElement.companionRevealAt(progress: Float): CompanionReveal? {
+    if (companion == null) return null
+    val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    val delayed = ((p - COMPANION_REVEAL_DELAY) / (1f - COMPANION_REVEAL_DELAY))
+        .coerceIn(0f, 1f)
+    val trace = if (totalLength <= 0.0001f) {
+        if (delayed > 0f) 1f else 0f
+    } else {
+        (delayed / RevealPlan.TRACE_END).coerceIn(0f, 1f)
+    }
+    val fill = if (filled) {
+        ((delayed - RevealPlan.FILL_START) / (1f - RevealPlan.FILL_START)).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    return CompanionReveal(traceFraction = trace, fillAlpha = fill)
+}
+
+/** Applies the full final generator transform to one point (mirror → rotate → scale → offset). */
 internal fun transformCompanionPoint(
     point: RevealPoint,
-    spec: GeneratorSpec,
-    progress: Float
+    spec: GeneratorSpec
 ): RevealPoint {
-    val t = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
-    val mx = if (spec.mirrorStyle and 1 != 0) 1f - 2f * t else 1f
-    val my = if (spec.mirrorStyle and 2 != 0) 1f - 2f * t else 1f
-    val mirroredX = point.x * mx
-    val mirroredY = point.y * my
-    val radians = Math.toRadians(spec.rotation.toDouble() * t)
+    val mirroredX = if (spec.mirrorStyle and 1 != 0) -point.x else point.x
+    val mirroredY = if (spec.mirrorStyle and 2 != 0) -point.y else point.y
+    val radians = Math.toRadians(spec.rotation.toDouble())
     val cos = kotlin.math.cos(radians).toFloat()
     val sin = kotlin.math.sin(radians).toFloat()
     val rotatedX = mirroredX * cos - mirroredY * sin
     val rotatedY = mirroredX * sin + mirroredY * cos
-    val scale = 1f + (spec.scale - 1f) * t
     return RevealPoint(
-        x = rotatedX * scale + spec.offsetX * t,
-        y = rotatedY * scale + spec.offsetY * t
+        x = rotatedX * spec.scale + spec.offsetX,
+        y = rotatedY * spec.scale + spec.offsetY
     )
 }
 

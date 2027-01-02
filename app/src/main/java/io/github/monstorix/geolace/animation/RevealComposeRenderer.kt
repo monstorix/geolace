@@ -62,10 +62,10 @@ private fun DrawScope.drawRevealElement(
     val basePath = if (companion == null) {
         entry.path
     } else {
-        buildRevealPath(element.contours.map { it.points }, null, 0f)
+        buildRevealPath(element.contours.map { it.points }, null)
     }
     val companionPath = companion?.let { comp ->
-        buildRevealPath(element.contours.map { it.points }, comp, state.progress)
+        buildRevealPath(element.contours.map { it.points }, comp)
     }
     val baseColor = if (isStroke) Color(stroke!!.style.color) else Color(shape.color)
 
@@ -89,22 +89,31 @@ private fun DrawScope.drawRevealElement(
             alpha = (baseColor.alpha * state.fillAlpha.coerceIn(0f, 1f)).coerceIn(0f, 1f)
         )
         drawPath(path = basePath, color = fillColor)
-        if (companionPath != null) drawPath(path = companionPath, color = fillColor)
     }
-    if (state.traceFraction <= 0f) return
-    val baseTrace = if (state.traceFraction >= 1f) {
-        basePath
-    } else {
-        buildRevealPath(element.traceSlices(state.traceFraction), null, 0f)
-    }
-    drawTracePath(baseTrace, shape, stroke, isStroke, pixelsPerWorld)
-    if (companion != null && companionPath != null) {
-        val companionTrace = if (state.traceFraction >= 1f) {
-            companionPath
+    if (state.traceFraction > 0f) {
+        val baseTrace = if (state.traceFraction >= 1f) {
+            basePath
         } else {
-            buildRevealPath(element.traceSlices(state.traceFraction), companion, state.progress)
+            buildRevealPath(element.traceSlices(state.traceFraction), null)
         }
-        drawTracePath(companionTrace, shape, stroke, isStroke, pixelsPerWorld)
+        drawTracePath(baseTrace, shape, stroke, isStroke, pixelsPerWorld)
+    }
+    if (companion != null && companionPath != null) {
+        val reveal = element.companionRevealAt(state.progress) ?: return
+        if (element.filled && reveal.fillAlpha > 0f) {
+            val fillColor = baseColor.copy(
+                alpha = (baseColor.alpha * reveal.fillAlpha.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            )
+            drawPath(path = companionPath, color = fillColor)
+        }
+        if (reveal.traceFraction > 0f) {
+            val companionTrace = if (reveal.traceFraction >= 1f) {
+                companionPath
+            } else {
+                buildRevealPath(element.traceSlices(reveal.traceFraction), companion)
+            }
+            drawTracePath(companionTrace, shape, stroke, isStroke, pixelsPerWorld)
+        }
     }
 }
 
@@ -131,10 +140,10 @@ private fun DrawScope.drawForwardErase(
         }
     }
     val slices = state.element.eraseSlices(erased)
-    val baseSuffix = buildRevealPath(slices, null, 0f)
+    val baseSuffix = buildRevealPath(slices, null)
     drawTracePath(baseSuffix, shape, stroke, isStroke, pixelsPerWorld)
     if (companion != null && companionPath != null) {
-        val companionSuffix = buildRevealPath(slices, companion, state.progress)
+        val companionSuffix = buildRevealPath(slices, companion)
         drawTracePath(companionSuffix, shape, stroke, isStroke, pixelsPerWorld)
     }
 }
@@ -178,19 +187,18 @@ private fun DrawScope.drawTracePath(
 
 private fun buildRevealPath(
     contours: List<List<RevealPoint>>,
-    companion: RevealCompanion?,
-    progress: Float
+    companion: RevealCompanion?
 ): Path {
     val path = Path()
     for (points in contours) {
         if (points.size < 2) continue
         val first = if (companion == null) points[0] else {
-            transformCompanionPoint(points[0], companion.spec, progress)
+            transformCompanionPoint(points[0], companion.spec)
         }
         path.moveTo(first.x, first.y)
         for (i in 1 until points.size) {
             val point = if (companion == null) points[i] else {
-                transformCompanionPoint(points[i], companion.spec, progress)
+                transformCompanionPoint(points[i], companion.spec)
             }
             path.lineTo(point.x, point.y)
         }

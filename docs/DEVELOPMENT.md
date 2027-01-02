@@ -35,7 +35,7 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **134 tests**:
+`./gradlew :app:testDebugUnitTest` runs **135 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
@@ -44,7 +44,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - Robolectric/Compose: `PngExporterTest` (4), `DrawingRepositoryTest` (9),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (2),
   `SystemBarAppearanceTest` (1), `ThemeContrastTest` (2),
-  `RevealBitmapRendererTest` (6), `MainActivitySmokeTest` (15),
+  `RevealBitmapRendererTest` (7), `MainActivitySmokeTest` (15),
   `UiRegressionTest` (4)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
@@ -56,10 +56,10 @@ gesture tests in `EditorGestureTest.kt` and five exporter checks in
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass (134 tests). All 23 instrumentation tests
+The unit and Robolectric suites pass (135 tests). All 23 instrumentation tests
 passed on a connected 1440×3200 Android 17 device on 2027-01-03 after the
 complete Stage C animation options (order, tempo, frame, background,
-720p/1080p, 30/60 fps, loop styles and animated transform-copy transitions,
+720p/1080p, 30/60 fps, loop styles and staggered in-place transform-copy reveals,
 including one-cycle ping-pong export). Bright and
 dark canvas screenshots verified the adaptive status/navigation bar icons in
 the sample viewer, hidden-toolbar mode

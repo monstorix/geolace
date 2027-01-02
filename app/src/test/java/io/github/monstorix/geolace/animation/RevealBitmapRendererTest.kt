@@ -160,6 +160,40 @@ class RevealBitmapRendererTest {
     }
 
     @Test
+    fun companionRevealsAtItsFinalPoseWithoutFlyingDuringEarlyProgress() {
+        val shape = GeoShape(
+            points = listOf(20f, 0f, 80f, 0f, 20f, 60f),
+            shapeType = ShapeType.POLYGON,
+            color = 0xFF2E7D6E.toInt(),
+            fill = true,
+            mirrorStyle = 1
+        )
+        val plan = RevealPlan.build(
+            listOf(shape),
+            background,
+            generatorTransition = true
+        )!!
+        val bounds = GeoMath.bounds(listOf(shape))!!
+        val size = AnimationVideoConfig.sizeFor(bounds)
+        val renderer = RevealFrameRenderer(plan, size.width, size.height)
+        val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(size.width * size.height)
+        val centerX = size.width / 2
+
+        // Companion is delayed: at 0.1 only the base (right half) is being drawn.
+        renderer.render(bitmap, 0.1f)
+        bitmap.getPixels(pixels, 0, size.width, 0, 0, size.width, size.height)
+        assertTrue(pixels.indices.any { i -> i % size.width < centerX && pixels[i] != background } == false)
+        assertTrue(pixels.indices.any { i -> i % size.width > centerX && pixels[i] != background })
+
+        // Later the companion is fully revealed on the left at its final mirrored pose.
+        renderer.render(bitmap, 0.55f)
+        bitmap.getPixels(pixels, 0, size.width, 0, 0, size.width, size.height)
+        assertTrue(pixels.indices.any { i -> i % size.width < centerX && pixels[i] != background })
+        bitmap.recycle()
+    }
+
+    @Test
     fun customBackgroundOverridesPlanBackground() {
         val plan = RevealPlan.build(shapes, background)!!
         val bounds = GeoMath.bounds(shapes)!!

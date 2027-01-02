@@ -153,9 +153,9 @@ data/AppSettings.kt            # 仅增加 animationDurationSeconds（默认 3s�
   - `AnimationVideoQuality`：720p / 1080p（短边 720/1080，长边上限 1280/1920，均为偶数）。
   - `AnimationFrameRate`：30 / 60 fps。
   - 循环形式 `AnimationLoopMode`（`RevealCycle`）：不循环 / 正放循环 / 正倒放交替循环 / 正放-擦除循环；预览按选定循环播放，导出始终只生成一组完整循环（不算无限重复）：正放循环导出单次正放，正倒放导出“正放 + 倒放”，正放擦除导出“正放 + 正向擦除”：先画的元素先消失，且每个元素从路径起点向终点擦除（擦除前沿与绘制方向一致，填充同步淡出），导出时长随相位数变为 1× 或 2× 单次时长。单元/设备测试验证相位、正向擦除切片与循环导出时长。注：倒放段曾因 `RevealSample.progress` 与 `RevealPlan.statesAt` 双重反转而表现为正放，现统一由 `phaseProgress` + `statesAt` 单次映射修复。
-  - `animationCopyTransition`：Generator 伴生副本变换过渡——把几何/笔画的 Generator 变换拆为 `RevealCompanion`，渲染时从恒等变换按进度插值镜像（经过零轴翻转）、旋转、缩放与偏移，主体和副本同步描线/填充；完成后回退到静态 PreparedShape，保证末帧与静态绘制完全一致。
+  - `animationCopyTransition`：Generator 伴生副本过渡——把几何/笔画的 Generator 变换拆为 `RevealCompanion`，副本始终在最终镜像/旋转/缩放/偏移位置绘制，并在主体进度 30% 后错峰开始描线/填充显现（不再从原点飞到对称点）；正向擦除时副本也留在最终位置按绘制方向擦除；完成后回退到静态 PreparedShape，保证末帧与静态绘制完全一致。
 - 选项入口收在预览顶栏“更多（…）”图标，打开可滚动 `AlertDialog`（播放方式、节奏、画幅、背景、分辨率、帧率与两个 Switch），不改动主控制卡密度；应用级记忆且调整选项不打断当前播放状态。
-- **验收**：`RevealPlanTest` 覆盖顺序/节奏窗口与同步揭示、Generator 过渡轮廓与外推插值；`AnimationVideoConfigTest` 覆盖画幅与 1080p 尺寸；`RevealBitmapRendererTest` 覆盖静态末帧一致性（含 Generator 过渡）、自定义背景填充；`AppSettingsTest` 覆盖全部新字段默认值/持久化；`MainActivitySmokeTest` 通过选项对话框切换全部预设并断言设置值、提示文案与方形画布；`AnimationVideoExporterInstrumentedTest` 在设备验证 720p/30fps 采样、720×720 方形预设、以及 1080×1080/60fps/自定义背景视频（含首帧背景像素容差断言）。本机 **134 项** 与设备 **23 项** 测试通过。
+- **验收**：`RevealPlanTest` 覆盖顺序/节奏窗口与同步揭示、Generator 副本原地错峰显现与末帧一致性；`AnimationVideoConfigTest` 覆盖画幅与 1080p 尺寸；`RevealBitmapRendererTest` 覆盖静态末帧一致性（含 Generator 过渡）、自定义背景填充；`AppSettingsTest` 覆盖全部新字段默认值/持久化；`MainActivitySmokeTest` 通过选项对话框切换全部预设并断言设置值、提示文案与方形画布；`AnimationVideoExporterInstrumentedTest` 在设备验证 720p/30fps 采样、720×720 方形预设、以及 1080×1080/60fps/自定义背景视频（含首帧背景像素容差断言）。本机 **135 项** 与设备 **23 项** 测试通过。
 - 未纳入：GIF/WebP 动图（无第三方依赖且体积/编码成本较高，MP4 作为唯一视频格式）；逐对象时间线、关键帧、音频、相机轨迹仍保持不做。
 
 ## 7. 已确认与待确认决策

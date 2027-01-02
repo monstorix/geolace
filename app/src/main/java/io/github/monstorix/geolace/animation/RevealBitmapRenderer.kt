@@ -83,37 +83,45 @@ class RevealFrameRenderer(
         val basePath = if (companion == null) {
             fullPath
         } else {
-            buildContourPath(element.contours.map { it.points }, null, 0f)
+            buildContourPath(element.contours.map { it.points }, null)
         }
         val companionPath = companion?.let {
-            buildContourPath(element.contours.map { it.points }, it, state.progress)
+            buildContourPath(element.contours.map { it.points }, it)
         }
         if (state.erasing) {
             drawForwardErase(canvas, state, basePath, companionPath)
             return
         }
 
+        val baseColor = if (isStroke) stroke!!.style.color else shape.color
         if (element.filled && state.fillAlpha > 0f) {
-            val baseColor = if (isStroke) stroke!!.style.color else shape.color
             paint.style = Paint.Style.FILL
             paint.color = withAlpha(baseColor, state.fillAlpha)
             canvas.drawPath(basePath, paint)
-            if (companionPath != null) canvas.drawPath(companionPath, paint)
         }
-        if (state.traceFraction <= 0f) return
-        val baseTrace = if (state.traceFraction >= 1f) {
-            basePath
-        } else {
-            buildContourPath(element.traceSlices(state.traceFraction), null, 0f)
-        }
-        drawTracePath(canvas, baseTrace, shape, stroke, isStroke)
-        if (companion != null && companionPath != null) {
-            val companionTrace = if (state.traceFraction >= 1f) {
-                companionPath
+        if (state.traceFraction > 0f) {
+            val baseTrace = if (state.traceFraction >= 1f) {
+                basePath
             } else {
-                buildContourPath(element.traceSlices(state.traceFraction), companion, state.progress)
+                buildContourPath(element.traceSlices(state.traceFraction), null)
             }
-            drawTracePath(canvas, companionTrace, shape, stroke, isStroke)
+            drawTracePath(canvas, baseTrace, shape, stroke, isStroke)
+        }
+        if (companion != null && companionPath != null) {
+            val reveal = element.companionRevealAt(state.progress) ?: return
+            if (element.filled && reveal.fillAlpha > 0f) {
+                paint.style = Paint.Style.FILL
+                paint.color = withAlpha(baseColor, reveal.fillAlpha)
+                canvas.drawPath(companionPath, paint)
+            }
+            if (reveal.traceFraction > 0f) {
+                val companionTrace = if (reveal.traceFraction >= 1f) {
+                    companionPath
+                } else {
+                    buildContourPath(element.traceSlices(reveal.traceFraction), companion)
+                }
+                drawTracePath(canvas, companionTrace, shape, stroke, isStroke)
+            }
         }
     }
 
@@ -137,10 +145,10 @@ class RevealFrameRenderer(
             if (companionPath != null) canvas.drawPath(companionPath, paint)
         }
         val slices = element.eraseSlices(erased)
-        val baseSuffix = buildContourPath(slices, null, 0f)
+        val baseSuffix = buildContourPath(slices, null)
         drawTracePath(canvas, baseSuffix, shape, stroke, isStroke)
         if (element.companion != null && companionPath != null) {
-            val companionSuffix = buildContourPath(slices, element.companion, state.progress)
+            val companionSuffix = buildContourPath(slices, element.companion)
             drawTracePath(canvas, companionSuffix, shape, stroke, isStroke)
         }
     }
@@ -179,19 +187,18 @@ class RevealFrameRenderer(
 
     private fun buildContourPath(
         contours: List<List<RevealPoint>>,
-        companion: RevealCompanion?,
-        progress: Float
+        companion: RevealCompanion?
     ): AndroidPath {
         val path = AndroidPath()
         for (points in contours) {
             if (points.size < 2) continue
             val first = if (companion == null) points[0] else {
-                transformCompanionPoint(points[0], companion.spec, progress)
+                transformCompanionPoint(points[0], companion.spec)
             }
             path.moveTo(first.x, first.y)
             for (i in 1 until points.size) {
                 val point = if (companion == null) points[i] else {
-                    transformCompanionPoint(points[i], companion.spec, progress)
+                    transformCompanionPoint(points[i], companion.spec)
                 }
                 path.lineTo(point.x, point.y)
             }

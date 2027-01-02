@@ -136,11 +136,21 @@ class RevealPlanTest {
         assertEquals(1, companion!!.spec.mirrorStyle)
         assertEquals(90f, companion.spec.rotation, 0.001f)
         assertEquals(0.5f, companion.spec.scale, 0.001f)
-        val base = transformCompanionPoint(RevealPoint(20f, 10f), companion.spec, 0f)
-        assertEquals(RevealPoint(20f, 10f), base)
-        val finalPoint = transformCompanionPoint(RevealPoint(20f, 10f), companion.spec, 1f)
+        val finalPoint = transformCompanionPoint(RevealPoint(20f, 10f), companion.spec)
         assertEquals(-5f, finalPoint.x, 0.001f)
         assertEquals(-10f, finalPoint.y, 0.001f)
+        val delayed = element.companionRevealAt(0f)!!
+        assertEquals(0f, delayed.traceFraction, 0.001f)
+        assertEquals(0f, delayed.fillAlpha, 0.001f)
+        val waiting = element.companionRevealAt(0.25f)!!
+        assertEquals(0f, waiting.traceFraction, 0.001f)
+        val early = element.companionRevealAt(0.5f)!!
+        assertTrue(early.traceFraction > 0f && early.traceFraction < 1f)
+        val late = element.companionRevealAt(0.9f)!!
+        assertTrue(late.fillAlpha > 0f)
+        val done = element.companionRevealAt(1f)!!
+        assertEquals(1f, done.traceFraction, 0.001f)
+        assertEquals(1f, done.fillAlpha, 0.001f)
         val mid = transitionPlan.frameAt(0.5f).single()
         assertTrue(mid.progress > 0f)
         assertFalse(mid.complete)
