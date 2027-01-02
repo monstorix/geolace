@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.data.SettingsStore
 import io.github.monstorix.geolace.geometry.Palettes
 import org.junit.Assert.assertEquals
@@ -450,6 +452,8 @@ class MainActivitySmokeTest {
 
         // Finishing the one-shot preview switches the control to Replay.
         waitForDescription(s(R.string.cd_animation_replay))
+        composeRule.onNodeWithText(s(R.string.animation_save_video)).assertExists()
+        composeRule.onNodeWithText(s(R.string.animation_share_video)).assertExists()
 
         composeRule.onNodeWithContentDescription(s(R.string.animation_duration_label))
             .performSemanticsAction(SemanticsActions.SetProgress) { it(5.5f) }
@@ -459,6 +463,23 @@ class MainActivitySmokeTest {
             SettingsStore(composeRule.activity).load().animationDurationSeconds,
             0.01f
         )
+
+        composeRule.onNodeWithContentDescription(s(R.string.animation_options)).performClick()
+        waitForText(s(R.string.animation_order_label))
+        composeRule.onNodeWithText(s(R.string.animation_order_simultaneous)).performClick()
+        composeRule.onNodeWithText(s(R.string.animation_aspect_square)).performClick()
+        composeRule.onNodeWithText(s(R.string.animation_options_done)).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(s(R.string.animation_options))
+                .fetchSemanticsNodes().isEmpty()
+        }
+        waitForText(s(R.string.animation_order_hint_together))
+        val squareCanvas = composeRule.onNodeWithContentDescription(s(R.string.cd_animation_preview))
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(1f, squareCanvas.width / squareCanvas.height, 0.03f)
+        val savedSettings = SettingsStore(composeRule.activity).load()
+        assertEquals(AnimationOrder.SIMULTANEOUS, savedSettings.animationOrder)
+        assertEquals(AnimationAspect.SQUARE, savedSettings.animationAspect)
 
         composeRule.onNodeWithContentDescription(s(R.string.action_close)).performClick()
         waitForDescription(s(R.string.cd_colors))

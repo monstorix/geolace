@@ -345,4 +345,24 @@
     <string name="cd_animation_play">Play animation</string>
     <string name="cd_animation_pause">Pause animation</string>
     <string name="cd_animation_replay">Replay animation</string>
+
+    <string name="animation_save_video">Save video</string>
+    <string name="animation_share_video">Share</string>
+    <string name="animation_export_progress">Generating %1$d%%</string>
+    <string name="animation_cancel_export">Cancel</string>
+    <string name="animation_saved_video">Video saved</string>
+    <string name="animation_save_failed">Couldn\'t save video</string>
+    <string name="animation_share_failed">Couldn\'t share video</string>
+
+    <string name="animation_options">Animation options</string>
+    <string name="animation_options_done">Done</string>
+    <string name="animation_order_label">Playback order</string>
+    <string name="animation_order_sequential">Sequential</string>
+    <string name="animation_order_simultaneous">Together</string>
+    <string name="animation_order_hint_together">Objects play together</string>
+    <string name="animation_aspect_label">Frame</string>
+    <string name="animation_aspect_original">Original</string>
+    <string name="animation_aspect_square">1:1</string>
+    <string name="animation_aspect_landscape">16:9</string>
+    <string name="animation_aspect_portrait">9:16</string>
 </resources>

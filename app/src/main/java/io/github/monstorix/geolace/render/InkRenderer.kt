@@ -79,16 +79,26 @@ object InkRenderer {
 
     fun drawAndroid(canvas: Canvas, path: InkPath, minimumStrokeWorld: Float = 0f) {
         if (path.segments.isEmpty()) return
-        val androidPath = androidPath(path)
+        drawAndroidPath(canvas, androidPath(path), path, minimumStrokeWorld)
+    }
+
+    /** Draws a stroke using an already-built Android path (shared by static and animated renderers). */
+    fun drawAndroidPath(
+        canvas: Canvas,
+        androidPath: Path,
+        path: InkPath,
+        minimumStrokeWorld: Float = 0f
+    ) {
+        if (path.segments.isEmpty()) return
         val style = path.style
         if (InkRules.isFilled(path)) {
-            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
                 this.style = Paint.Style.FILL
                 color = style.color
             }
             canvas.drawPath(androidPath, fillPaint)
         }
-        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
             this.style = Paint.Style.STROKE
             color = style.color
             strokeWidth = maxOf(

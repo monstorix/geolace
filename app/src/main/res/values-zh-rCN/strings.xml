@@ -336,4 +336,24 @@
     <string name="cd_animation_play">播放动画</string>
     <string name="cd_animation_pause">暂停动画</string>
     <string name="cd_animation_replay">重播动画</string>
+
+    <string name="animation_save_video">保存视频</string>
+    <string name="animation_share_video">分享</string>
+    <string name="animation_export_progress">正在生成 %1$d%%</string>
+    <string name="animation_cancel_export">取消</string>
+    <string name="animation_saved_video">视频已保存</string>
+    <string name="animation_save_failed">无法保存视频</string>
+    <string name="animation_share_failed">无法分享视频</string>
+
+    <string name="animation_options">动画选项</string>
+    <string name="animation_options_done">完成</string>
+    <string name="animation_order_label">播放方式</string>
+    <string name="animation_order_sequential">依次播放</string>
+    <string name="animation_order_simultaneous">同时播放</string>
+    <string name="animation_order_hint_together">所有对象同时播放</string>
+    <string name="animation_aspect_label">画幅</string>
+    <string name="animation_aspect_original">原始</string>
+    <string name="animation_aspect_square">1:1</string>
+    <string name="animation_aspect_landscape">16:9</string>
+    <string name="animation_aspect_portrait">9:16</string>
 </resources>

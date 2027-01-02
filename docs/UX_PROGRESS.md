@@ -295,6 +295,25 @@
 - **阶段 A 后非目标复盘**：已更新 `ANIMATION_PLAN.md` 第 4 节——仍不做时间线/关键帧/音轨等专业复杂度；将“同时/依次播放、节奏档位、循环偏好、Generator 伴生变换、画幅/分辨率预设、背景来源”等列入后续按反馈评估的轻量预设，默认零配置并收进次级入口，不改变阶段 A 默认体验。
 - **设备验证**：本轮测试机断开连接，`EditorGestureTest` 未复跑；待设备恢复后需验证预览播放/暂停/时长滑动、示例与手绘多元素动画效果，并回归 18 项手势测试。
 
+### 简易动画阶段 B + 阶段 C 前期（2027-01-03）
+
+**阶段 B：MP4 导出与分享**
+
+- 渲染：`animation/RevealBitmapRenderer.kt` 提供 `AnimationVideoConfig` 与 `RevealFrameRenderer`；`ShapeRenderer`/`InkRenderer` 抽出 `drawPreparedShape` 与 `drawAndroidPath` 供静态与动画共享；导出时缓存每个元素的 Android Path，完成元素与静态位图走同一绘制函数，Robolectric NATIVE 像素测试证明 progress=1 与 `ShapeRenderer.drawBitmap` 完全一致。
+- 视频编码：`animation/AnimationVideoExporter.kt` 用平台 `MediaCodec`（H.264、YUV420Flexible）与 `MediaMuxer` 输出静音 MP4；`AnimationVideoConfig` 统一 30fps、短边 720px、长边上限 1280px、偶数尺寸与帧数/进度；逐帧 ARGB→YUV420 使用 Image 平面并复用像素数组；进度回调节流，导出运行在 `Dispatchers.Default`，取消/失败清理 codec、muxer 与临时文件。
+- 保存与分享：新增 `io/VideoSaver.kt`（Android 10+ 写 `MediaStore.Video` → `Movies/Geolace`，旧系统写公共 Movies 并扫描）；`ShareUtils` 新增 `shareFile`（复制到 `cacheDir/exports` 后 FileProvider chooser）并抽出共享 `safeTitle`。
+- 预览控制：底部卡片加入“保存视频”（主按钮）/“分享”（中性 tonal 按钮）；导出中显示确定式 `LinearProgressIndicator`、百分比与“取消”，同时禁用播放与时长滑杆并自动暂停预览；Android 9 及以下申请存储权限；成功/失败/分享失败有明确 Toast（“视频已保存”）。
+- 验证：新增 `AnimationVideoConfigTest`（5 项）、`RevealBitmapRendererTest`（3 项）、`MainActivitySmokeTest` 导出按钮断言与 `AnimationVideoExporterInstrumentedTest`（2 项）；本地 **122 项**通过，设备 **20 项**（18 手势 + 2 导出）通过。真机实测：示例导出为 `776×720 / 30fps / 3.000s / H.264 / 无音轨 / 78KB`；ffprobe 与抽帧确认中间帧逐层绘制、末帧与静态一致；保存文件落到 `Movies/Geolace`；分享弹出含 `湖畔习作 副本.mp4` 的系统面板；取消 8 秒导出后无新文件且 `cache/animation-export` 清空。
+
+**阶段 C 前期：轻量预设**
+
+- 新增 `animation/AnimationOptions.kt`：`AnimationOrder`（`SEQUENTIAL` 依次 / `SIMULTANEOUS` 同时）与 `AnimationAspect`（`ORIGINAL` / `SQUARE` 1:1 / `LANDSCAPE` 16:9 / `PORTRAIT` 9:16），默认值保持“依次 + 原始”。
+- `RevealPlan.build(..., order)`：同时播放时所有元素共享 `[0, 0.90]` 时间窗；`AnimationVideoConfig.sizeFor(bounds, aspectPreset)` 与 `AnimationVideoExporter.encode(..., aspect)` 应用画幅预设；预览画布 aspect 同步切换，`fitCamera` 自动把绘图居中放入所选画幅并以绘图背景填边。
+- 预览顶栏新增“动画选项”溢出图标（`ic_more`），打开紧凑 `AlertDialog`（播放方式、画幅两组主色 FilterChip + 完成）；选项修改立即写入 `AppSettings.animationOrder/animationAspect` 并从头重播预览；主控制卡仍保持简洁，不增加时间线或逐对象面板。
+- 验证：`RevealPlanTest` 新增同时顺序 1 项、`AnimationVideoConfigTest` 新增画幅 1 项、`AppSettingsTest` 覆盖默认值/持久化；`MainActivitySmokeTest` 通过对话框切到“同时播放 + 1:1”，断言提示文本、方形画布比例、持久化值；真机验证选项对话框布局、方形预览画布与 720×720 方形 MP4 导出。
+
+**阶段 C 仍待评估（不默认实现）**：节奏档位、循环预览偏好、Generator 伴生副本变换过渡、背景来源、分辨率/帧率档位、GIF/WebP；继续按“预设优先、默认零配置、次级面板收纳”的原则，根据反馈逐项决定。
+
 ## 参考文件
 
 - `ui/EditorScreen.kt`：编辑器画布、底栏、上下文操作、内联面板、调色板

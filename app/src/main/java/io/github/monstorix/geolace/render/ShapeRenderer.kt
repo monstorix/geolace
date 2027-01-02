@@ -129,28 +129,43 @@ object ShapeRenderer {
         ) minimumStrokePx / scale else 0f
         for (shape in shapes) {
             if (shape.deleted) continue
-            if (shape.shapeType == ShapeType.STROKE) {
-                shape.stroke?.let {
-                    InkRenderer.drawAndroid(canvas, it, minimumStrokeWorld = minimumStrokeWorld)
-                }
-                continue
-            }
-            paint.color = shape.color
-            if (shape.fill) {
-                paint.style = Paint.Style.FILL
-                canvas.drawPath(androidPath(shape), paint)
-            } else {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = maxOf(
-                    InkRules.clampThickness(shape.outlineThickness),
-                    minimumStrokeWorld
-                )
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.strokeJoin = Paint.Join.ROUND
-                canvas.drawPath(androidPath(shape), paint)
-            }
+            drawPreparedShape(canvas, shape, androidPath(shape), paint, minimumStrokeWorld)
         }
         canvas.restore()
         return bitmap
+    }
+
+    /**
+     * Draws one shape with a pre-built path. Shared by static bitmap export and
+     * animation frames so the final animation frame matches the static drawing.
+     */
+    fun drawPreparedShape(
+        canvas: Canvas,
+        shape: GeoShape,
+        path: AndroidPath,
+        paint: Paint,
+        minimumStrokeWorld: Float = 0f
+    ) {
+        if (shape.deleted) return
+        if (shape.shapeType == ShapeType.STROKE) {
+            shape.stroke?.let {
+                InkRenderer.drawAndroidPath(canvas, path, it, minimumStrokeWorld)
+            }
+            return
+        }
+        paint.color = shape.color
+        if (shape.fill) {
+            paint.style = Paint.Style.FILL
+            canvas.drawPath(path, paint)
+        } else {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = maxOf(
+                InkRules.clampThickness(shape.outlineThickness),
+                minimumStrokeWorld
+            )
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeJoin = Paint.Join.ROUND
+            canvas.drawPath(path, paint)
+        }
     }
 }

@@ -3,6 +3,8 @@ package io.github.monstorix.geolace.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,6 +30,8 @@ class AppSettingsTest {
         assertEquals(OneHandedMode.OFF, initial.oneHandedMode)
         assertTrue(initial.showToolbar)
         assertEquals(3f, initial.animationDurationSeconds, 0.01f)
+        assertEquals(AnimationOrder.SEQUENTIAL, initial.animationOrder)
+        assertEquals(AnimationAspect.ORIGINAL, initial.animationAspect)
 
         val changed = AppSettings(
             themeMode = ThemeMode.LIGHT,
@@ -37,7 +41,9 @@ class AppSettingsTest {
             defaultClosedFilled = false,
             oneHandedMode = OneHandedMode.LEFT,
             showToolbar = false,
-            animationDurationSeconds = 5.5f
+            animationDurationSeconds = 5.5f,
+            animationOrder = AnimationOrder.SIMULTANEOUS,
+            animationAspect = AnimationAspect.SQUARE
         )
         store.save(changed)
         assertEquals(changed, store.load())

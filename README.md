@@ -46,11 +46,12 @@ PNG.
   reference marks that keep their contrast against the drawing surface. The
   dot grid keeps subdividing as you zoom in; at the maximum zoom a border
   and a notice confirm that the finest grid has been reached.
-- **Animation preview** — preview a drawing as a simple layered pass: objects
-  are traced from bottom to top with fills fading in near the end of each
-  object's slice, with an adjustable 1.5–8 second duration. The preview plays
-  once with pause/replay controls, and its final frame matches the static
-  drawing.
+- **Animation preview and video** — preview a drawing as a simple layered pass:
+  objects are traced bottom-to-top (or all together) with fills fading in,
+  adjustable 1.5–8 second duration and frame presets (original, 1:1, 16:9,
+  9:16). The preview plays once with pause/replay controls; save a silent H.264
+  MP4 (30 fps, 720px short side) to the gallery or share it directly. The final
+  frame matches the static drawing.
 - **Files and export** — drawings are stored in a single `.gmm` file; import,
   rename, duplicate, trash/restore, share and export as `.gmm`, SVG or PNG,
   and save a 2× viewport image to the gallery. Auto-save stays silent on

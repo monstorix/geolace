@@ -145,6 +145,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.monstorix.geolace.R
+import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.DrawingRepository
 import io.github.monstorix.geolace.data.OneHandedMode
@@ -238,8 +240,16 @@ fun EditorScreen(
             showToolbar = settings.showToolbar,
             onShowToolbarChange = { onSettingsChange(settings.copy(showToolbar = it)) },
             animationDurationSeconds = settings.animationDurationSeconds,
+            animationOrder = settings.animationOrder,
+            animationAspect = settings.animationAspect,
             onAnimationDurationChange = {
                 onSettingsChange(settings.copy(animationDurationSeconds = it))
+            },
+            onAnimationOrderChange = {
+                onSettingsChange(settings.copy(animationOrder = it))
+            },
+            onAnimationAspectChange = {
+                onSettingsChange(settings.copy(animationAspect = it))
             }
         )
     }
@@ -254,7 +264,11 @@ private fun EditorContent(
     showToolbar: Boolean,
     onShowToolbarChange: (Boolean) -> Unit,
     animationDurationSeconds: Float,
-    onAnimationDurationChange: (Float) -> Unit
+    animationOrder: AnimationOrder,
+    animationAspect: AnimationAspect,
+    onAnimationDurationChange: (Float) -> Unit,
+    onAnimationOrderChange: (AnimationOrder) -> Unit,
+    onAnimationAspectChange: (AnimationAspect) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -431,8 +445,13 @@ private fun EditorContent(
         AnimationPreviewScreen(
             shapes = controller.shapes,
             bgColor = controller.bgColor,
+            title = controller.title,
             initialDurationSeconds = animationDurationSeconds,
+            initialOrder = animationOrder,
+            initialAspect = animationAspect,
             onDurationChange = onAnimationDurationChange,
+            onOrderChange = onAnimationOrderChange,
+            onAspectChange = onAnimationAspectChange,
             onClose = { showAnimationPreview = false }
         )
         return
@@ -3111,10 +3130,6 @@ private suspend fun writeBytes(context: Context, uri: Uri, bytes: ByteArray, @St
     ).show()
 }
 
-private fun safeTitle(context: Context, title: String, extension: String): String {
-    val cleaned = title.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { context.getString(R.string.drawing_file_fallback) }
-    return "$cleaned.$extension"
-}
 
 @Composable
 private fun inkTypeLabel(type: InkSegmentType): String = when (type) {

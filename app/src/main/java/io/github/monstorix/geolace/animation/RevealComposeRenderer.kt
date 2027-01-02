@@ -15,9 +15,6 @@ import io.github.monstorix.geolace.render.ComposeScene
 import io.github.monstorix.geolace.render.InkRenderer
 import io.github.monstorix.geolace.render.drawPreparedShape
 
-private const val TRACE_PEN_PX = 2.5f
-private const val MIN_CONTOUR_LENGTH = 0.0001f
-
 /**
  * Draws one reveal frame in a [DrawScope] using the same prepared shape paths as the
  * static editor/export renderer. The final state delegates to [drawPreparedShape], so
@@ -91,7 +88,7 @@ private fun DrawScope.drawRevealElement(
     } else {
         val color = Color(shape.color)
         val width = if (shape.fill) {
-            TRACE_PEN_PX / pixelsPerWorld
+            REVEAL_TRACE_PEN_PX / pixelsPerWorld
         } else {
             InkRules.previewThickness(shape.outlineThickness, pixelsPerWorld)
         }
@@ -109,20 +106,12 @@ private fun DrawScope.drawRevealElement(
 
 private fun buildTracePath(element: RevealElement, fraction: Float): Path {
     val path = Path()
-    if (element.totalLength <= MIN_CONTOUR_LENGTH) return path
-    var remaining = element.totalLength * fraction.coerceIn(0f, 1f)
-    for (contour in element.contours) {
-        if (remaining <= 0f) break
-        if (contour.length <= MIN_CONTOUR_LENGTH) continue
-        val take = if (remaining >= contour.length) 1f else remaining / contour.length
-        val points = contour.slice(take)
-        if (points.size >= 2) {
-            path.moveTo(points[0].x, points[0].y)
-            for (i in 1 until points.size) {
-                path.lineTo(points[i].x, points[i].y)
-            }
+    for (points in element.traceSlices(fraction)) {
+        if (points.size < 2) continue
+        path.moveTo(points[0].x, points[0].y)
+        for (i in 1 until points.size) {
+            path.lineTo(points[i].x, points[i].y)
         }
-        remaining -= contour.length
     }
     return path
 }

@@ -35,32 +35,32 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **113 tests**:
+`./gradlew :app:testDebugUnitTest` runs **122 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
   `EditorControllerTest` (16), `HomeScreenLogicTest` (2),
-  `RevealPlanTest` (7)
+  `RevealPlanTest` (8), `AnimationVideoConfigTest` (5)
 - Robolectric/Compose: `PngExporterTest` (4), `DrawingRepositoryTest` (9),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (2),
   `SystemBarAppearanceTest` (1), `ThemeContrastTest` (2),
-  `MainActivitySmokeTest` (15), `UiRegressionTest` (4)
+  `RevealBitmapRendererTest` (3), `MainActivitySmokeTest` (15),
+  `UiRegressionTest` (4)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The eighteen
-device gesture tests in
-`app/src/androidTest/java/io/github/monstorix/geolace/EditorGestureTest.kt`
-run with `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
+resolve the same `CoroutineExceptionHandler` service provider. The twenty
+device tests in `app/src/androidTest/java/io/github/monstorix/geolace/` —
+eighteen gesture tests in `EditorGestureTest.kt` and two exporter checks in
+`AnimationVideoExporterInstrumentedTest.kt` — run with
+`./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass (103 tests). All eighteen instrumentation
-tests passed on a connected 1440×3200 Android 17 device on 2026-12-31 after
-the first UX tier, the tutorial information-architecture change, the
-sample-copy/full-screen/system-bar change, and the second UI/UX walkthrough;
-the same 18 tests passed again on 2027-01-02 after the third walkthrough
-(save/lifecycle hardening, lazy tutorial groups, main-thread offload and
-shared scene rendering). Bright and
+The unit and Robolectric suites pass (122 tests). All twenty instrumentation
+tests passed on a connected 1440×3200 Android 17 device on 2027-01-03 after
+Stage B and early Stage C of the animation feature (silent H.264 MP4, 30 fps,
+even dimensions with 720px short side / 1280px long-side cap; optional square
+frame and together playback preset). Bright and
 dark canvas screenshots verified the adaptive status/navigation bar icons in
 the sample viewer, hidden-toolbar mode
 and camera mode. A manual full-matrix check across every theme and one-handed
@@ -99,12 +99,17 @@ app/src/main/java/io/github/monstorix/geolace/
   io/GmmCodec.kt             # .gmm v5 reader (v2/v4 compatible) / writer
   io/SvgExporter.kt          # SVG export including point-defined stroke paths
   io/GallerySaver.kt         # MediaStore / pre-Q public Pictures/Geolace capture
+  io/VideoSaver.kt           # MediaStore / pre-Q public Movies/Geolace MP4 save
   render/ShapeRenderer.kt    # Compose Path / Android Canvas shape drawing
   render/ComposeScene.kt     # shared prepared-path Compose scene renderer
   render/InkRenderer.kt      # Compose/Android adapters for shared stroke geometry
   render/PngExporter.kt      # off-screen PNG export + 2x editor viewport capture
   animation/RevealPlan.kt    # pure timeline/contour planning for animation preview
+  animation/AnimationOptions.kt # order/aspect preset enums
+  animation/AnimationVideoConfig.kt # size/frame-count math for MP4 export
   animation/RevealComposeRenderer.kt # Compose renderer for reveal frames
+  animation/RevealBitmapRenderer.kt # Android Canvas frame renderer for export
+  animation/AnimationVideoExporter.kt # MediaCodec + MediaMuxer silent H.264 MP4
   data/DrawingRepository.kt  # drawing files + JSON index, trash/restore, exports
   data/SampleDrawing.kt      # bundled sample loaded on demand
   ui/EditorController.kt     # editor state, undo/redo, stroke and geometry state, saving

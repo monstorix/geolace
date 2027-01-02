@@ -97,6 +97,28 @@ class RevealPlanTest {
     }
 
     @Test
+    fun simultaneousOrderSharesWindowAndRevealsTogether() {
+        val shapes = listOf(
+            polygon(),
+            polygon(listOf(0f, 50f, 20f, 50f, 20f, 70f))
+        )
+        val sequential = RevealPlan.build(shapes, 0xFFFFFFFF.toInt())!!
+        val together = RevealPlan.build(
+            shapes,
+            0xFFFFFFFF.toInt(),
+            AnimationOrder.SIMULTANEOUS
+        )!!
+        assertTrue(sequential.windows[1].start > sequential.windows[0].start)
+        assertEquals(0f, together.windows[0].start, 0.001f)
+        assertEquals(RevealPlan.ACTIVE_END, together.windows[0].end, 0.001f)
+        assertEquals(together.windows[0], together.windows[1])
+        val mid = together.frameAt(0.4f)
+        assertTrue(mid[0].traceFraction > 0f)
+        assertEquals(mid[0].traceFraction, mid[1].traceFraction, 0.001f)
+        assertTrue(together.frameAt(RevealPlan.ACTIVE_END).all { it.complete })
+    }
+
+    @Test
     fun closedPolygonContourHasPerimeterLengthAndSlicesMonotonically() {
         val plan = RevealPlan.build(listOf(polygon()), 0xFFFFFFFF.toInt())!!
         val contour = plan.elements.single().contours.single()

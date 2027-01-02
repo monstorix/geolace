@@ -74,6 +74,29 @@ data class RevealElement(
     val filled: Boolean
 )
 
+/** Width of the temporary growth pen for filled geometry, in screen pixels. */
+internal const val REVEAL_TRACE_PEN_PX = 2.5f
+
+/**
+ * Splits [fraction] of the element total trace length across its contours in order.
+ * Shared by Compose preview and Android video frame rendering.
+ */
+fun RevealElement.traceSlices(fraction: Float): List<List<RevealPoint>> {
+    val f = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f
+    if (f <= 0f || totalLength <= 0.0001f || contours.isEmpty()) return emptyList()
+    var remaining = totalLength * f
+    val result = ArrayList<List<RevealPoint>>(contours.size)
+    for (contour in contours) {
+        if (remaining <= 0f) break
+        if (contour.length <= 0.0001f) continue
+        val take = if (remaining >= contour.length) 1f else remaining / contour.length
+        val sliced = contour.slice(take)
+        if (sliced.isNotEmpty()) result.add(sliced)
+        remaining -= contour.length
+    }
+    return result
+}
+
 data class RevealWindow(val start: Float, val end: Float)
 
 data class RevealElementState(
@@ -149,7 +172,11 @@ class RevealPlan private constructor(
         private const val CIRCLE_SEGMENTS = 64
         private const val ARC_SEGMENTS = 48
 
-        fun build(shapes: List<GeoShape>, bgColor: Int): RevealPlan? {
+        fun build(
+            shapes: List<GeoShape>,
+            bgColor: Int,
+            order: AnimationOrder = AnimationOrder.SEQUENTIAL
+        ): RevealPlan? {
             val visible = shapes.filter { !it.deleted }
             if (visible.isEmpty()) return null
             val bounds = GeoMath.bounds(visible) ?: return null
@@ -158,15 +185,20 @@ class RevealPlan private constructor(
             }
             if (elements.isEmpty()) return null
             val n = elements.size
-            val span = if (n == 1) {
-                ACTIVE_END
-            } else {
-                (ACTIVE_END / n * (1f + WINDOW_OVERLAP)).coerceAtMost(ACTIVE_END)
-            }
-            val step = if (n == 1) 0f else (ACTIVE_END - span) / (n - 1)
-            val windows = List(n) { index ->
-                val start = if (n == 1) 0f else index * step
-                RevealWindow(start, (start + span).coerceAtMost(ACTIVE_END))
+            val windows = when (order) {
+                AnimationOrder.SIMULTANEOUS -> List(n) { RevealWindow(0f, ACTIVE_END) }
+                AnimationOrder.SEQUENTIAL -> {
+                    val span = if (n == 1) {
+                        ACTIVE_END
+                    } else {
+                        (ACTIVE_END / n * (1f + WINDOW_OVERLAP)).coerceAtMost(ACTIVE_END)
+                    }
+                    val step = if (n == 1) 0f else (ACTIVE_END - span) / (n - 1)
+                    List(n) { index ->
+                        val start = if (n == 1) 0f else index * step
+                        RevealWindow(start, (start + span).coerceAtMost(ACTIVE_END))
+                    }
+                }
             }
             return RevealPlan(elements, windows, bounds, bgColor)
         }

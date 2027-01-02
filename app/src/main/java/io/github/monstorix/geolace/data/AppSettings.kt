@@ -1,6 +1,8 @@
 package io.github.monstorix.geolace.data
 
 import android.content.Context
+import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.model.DEFAULT_INK_THICKNESS
 
 enum class ThemeMode(val key: String) {
@@ -51,7 +53,9 @@ data class AppSettings(
     val defaultClosedFilled: Boolean = true,
     val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
     val showToolbar: Boolean = true,
-    val animationDurationSeconds: Float = DEFAULT_ANIMATION_DURATION_SECONDS
+    val animationDurationSeconds: Float = DEFAULT_ANIMATION_DURATION_SECONDS,
+    val animationOrder: AnimationOrder = AnimationOrder.SEQUENTIAL,
+    val animationAspect: AnimationAspect = AnimationAspect.ORIGINAL
 )
 
 /** Small, local-only preference store. No account, analytics or network state is kept here. */
@@ -70,7 +74,9 @@ class SettingsStore(context: Context) {
         showToolbar = prefs.getBoolean(KEY_SHOW_TOOLBAR, true),
         animationDurationSeconds = clampAnimationDurationSeconds(
             prefs.getFloat(KEY_ANIMATION_DURATION, DEFAULT_ANIMATION_DURATION_SECONDS)
-        )
+        ),
+        animationOrder = AnimationOrder.fromKey(prefs.getString(KEY_ANIMATION_ORDER, null)),
+        animationAspect = AnimationAspect.fromKey(prefs.getString(KEY_ANIMATION_ASPECT, null))
     )
 
     fun save(settings: AppSettings) {
@@ -86,6 +92,8 @@ class SettingsStore(context: Context) {
                 KEY_ANIMATION_DURATION,
                 clampAnimationDurationSeconds(settings.animationDurationSeconds)
             )
+            .putString(KEY_ANIMATION_ORDER, settings.animationOrder.key)
+            .putString(KEY_ANIMATION_ASPECT, settings.animationAspect.key)
             .apply()
     }
 
@@ -98,6 +106,8 @@ class SettingsStore(context: Context) {
         const val KEY_ONE_HANDED = "one_handed_mode"
         const val KEY_SHOW_TOOLBAR = "show_toolbar"
         const val KEY_ANIMATION_DURATION = "animation_duration_seconds"
+        const val KEY_ANIMATION_ORDER = "animation_order"
+        const val KEY_ANIMATION_ASPECT = "animation_aspect"
         const val MAX_THICKNESS = 200_000f
     }
 }
