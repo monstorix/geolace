@@ -236,21 +236,8 @@ fun EditorScreen(
         EditorContent(
             controller = controller,
             onBack = { leaveEditor() },
-            oneHandedMode = settings.oneHandedMode,
-            showToolbar = settings.showToolbar,
-            onShowToolbarChange = { onSettingsChange(settings.copy(showToolbar = it)) },
-            animationDurationSeconds = settings.animationDurationSeconds,
-            animationOrder = settings.animationOrder,
-            animationAspect = settings.animationAspect,
-            onAnimationDurationChange = {
-                onSettingsChange(settings.copy(animationDurationSeconds = it))
-            },
-            onAnimationOrderChange = {
-                onSettingsChange(settings.copy(animationOrder = it))
-            },
-            onAnimationAspectChange = {
-                onSettingsChange(settings.copy(animationAspect = it))
-            }
+            settings = settings,
+            onSettingsChange = onSettingsChange
         )
     }
 }
@@ -260,16 +247,12 @@ fun EditorScreen(
 private fun EditorContent(
     controller: EditorController,
     onBack: () -> Unit,
-    oneHandedMode: OneHandedMode,
-    showToolbar: Boolean,
-    onShowToolbarChange: (Boolean) -> Unit,
-    animationDurationSeconds: Float,
-    animationOrder: AnimationOrder,
-    animationAspect: AnimationAspect,
-    onAnimationDurationChange: (Float) -> Unit,
-    onAnimationOrderChange: (AnimationOrder) -> Unit,
-    onAnimationAspectChange: (AnimationAspect) -> Unit
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit
 ) {
+    val oneHandedMode = settings.oneHandedMode
+    val showToolbar = settings.showToolbar
+    val onShowToolbarChange: (Boolean) -> Unit = { onSettingsChange(settings.copy(showToolbar = it)) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showPalette by remember { mutableStateOf(false) }
@@ -446,12 +429,8 @@ private fun EditorContent(
             shapes = controller.shapes,
             bgColor = controller.bgColor,
             title = controller.title,
-            initialDurationSeconds = animationDurationSeconds,
-            initialOrder = animationOrder,
-            initialAspect = animationAspect,
-            onDurationChange = onAnimationDurationChange,
-            onOrderChange = onAnimationOrderChange,
-            onAspectChange = onAnimationAspectChange,
+            settings = settings,
+            onSettingsChange = onSettingsChange,
             onClose = { showAnimationPreview = false }
         )
         return

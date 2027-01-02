@@ -4,8 +4,10 @@ import io.github.monstorix.geolace.geometry.Bounds
 import io.github.monstorix.geolace.geometry.GeoMath
 import io.github.monstorix.geolace.geometry.InkRules
 import io.github.monstorix.geolace.geometry.StrokeMath
+import io.github.monstorix.geolace.model.GeneratorSpec
 import io.github.monstorix.geolace.model.GeoShape
 import io.github.monstorix.geolace.model.ShapeType
+import io.github.monstorix.geolace.model.generatorSpec
 import kotlin.math.hypot
 
 /** A point in world space used by the reveal timeline. */
@@ -65,13 +67,45 @@ data class RevealContour(
     }
 }
 
+/** Generated companion transform that can be animated from identity to its final spec. */
+data class RevealCompanion(val spec: GeneratorSpec)
+
+/**
+ * Transforms a point by the generator spec interpolated from identity at [progress]=0
+ * to the full final transform at [progress]=1. Mirrors interpolate through zero scale
+ * so flips animate smoothly instead of popping.
+ */
+internal fun transformCompanionPoint(
+    point: RevealPoint,
+    spec: GeneratorSpec,
+    progress: Float
+): RevealPoint {
+    val t = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    val mx = if (spec.mirrorStyle and 1 != 0) 1f - 2f * t else 1f
+    val my = if (spec.mirrorStyle and 2 != 0) 1f - 2f * t else 1f
+    val mirroredX = point.x * mx
+    val mirroredY = point.y * my
+    val radians = Math.toRadians(spec.rotation.toDouble() * t)
+    val cos = kotlin.math.cos(radians).toFloat()
+    val sin = kotlin.math.sin(radians).toFloat()
+    val rotatedX = mirroredX * cos - mirroredY * sin
+    val rotatedY = mirroredX * sin + mirroredY * cos
+    val scale = 1f + (spec.scale - 1f) * t
+    return RevealPoint(
+        x = rotatedX * scale + spec.offsetX * t,
+        y = rotatedY * scale + spec.offsetY * t
+    )
+}
+
 /** One top-level drawing object and its traced contours. */
 data class RevealElement(
     val shape: GeoShape,
     val contours: List<RevealContour>,
     val totalLength: Float,
     /** Whether the object has a filled region that fades in near the end of its window. */
-    val filled: Boolean
+    val filled: Boolean,
+    /** When set, the companion transform animates from identity to its final spec. */
+    val companion: RevealCompanion? = null
 )
 
 /** Width of the temporary growth pen for filled geometry, in screen pixels. */
@@ -103,7 +137,8 @@ data class RevealElementState(
     val element: RevealElement,
     val complete: Boolean,
     val traceFraction: Float,
-    val fillAlpha: Float
+    val fillAlpha: Float,
+    val progress: Float = 0f
 )
 
 /**
@@ -115,7 +150,8 @@ class RevealPlan private constructor(
     val elements: List<RevealElement>,
     val windows: List<RevealWindow>,
     val bounds: Bounds?,
-    val bgColor: Int
+    val bgColor: Int,
+    val tempo: AnimationTempo
 ) {
     /**
      * [progress] is 0..1 over the whole timeline. The last 10% holds the finished
@@ -130,18 +166,24 @@ class RevealPlan private constructor(
                     element = element,
                     complete = true,
                     traceFraction = 1f,
-                    fillAlpha = if (element.filled) 1f else 0f
+                    fillAlpha = if (element.filled) 1f else 0f,
+                    progress = 1f
                 )
                 p <= window.start -> RevealElementState(
                     element = element,
                     complete = false,
                     traceFraction = 0f,
-                    fillAlpha = 0f
+                    fillAlpha = 0f,
+                    progress = 0f
                 )
                 else -> {
                     val raw = ((p - window.start) / (window.end - window.start))
                         .coerceIn(0f, 1f)
-                    val eased = easeOutCubic(raw)
+                    val eased = when (tempo) {
+                        AnimationTempo.GENTLE -> easeInOutCubic(raw)
+                        AnimationTempo.STANDARD -> easeOutCubic(raw)
+                        AnimationTempo.CRISP -> easeOutQuart(raw)
+                    }
                     val trace = if (element.totalLength <= MIN_LENGTH) {
                         if (eased > 0f) 1f else 0f
                     } else {
@@ -156,7 +198,8 @@ class RevealPlan private constructor(
                         element = element,
                         complete = false,
                         traceFraction = trace,
-                        fillAlpha = fill
+                        fillAlpha = fill,
+                        progress = eased
                     )
                 }
             }
@@ -175,39 +218,93 @@ class RevealPlan private constructor(
         fun build(
             shapes: List<GeoShape>,
             bgColor: Int,
-            order: AnimationOrder = AnimationOrder.SEQUENTIAL
+            order: AnimationOrder = AnimationOrder.SEQUENTIAL,
+            tempo: AnimationTempo = AnimationTempo.STANDARD,
+            generatorTransition: Boolean = false
         ): RevealPlan? {
             val visible = shapes.filter { !it.deleted }
             if (visible.isEmpty()) return null
             val bounds = GeoMath.bounds(visible) ?: return null
             val elements = visible.mapNotNull { shape ->
-                buildElement(shape)
+                buildElement(shape, generatorTransition)
             }
             if (elements.isEmpty()) return null
             val n = elements.size
+            val activeEnd = activeEndFor(tempo)
+            val overlap = overlapFor(tempo)
             val windows = when (order) {
-                AnimationOrder.SIMULTANEOUS -> List(n) { RevealWindow(0f, ACTIVE_END) }
+                AnimationOrder.SIMULTANEOUS -> List(n) { RevealWindow(0f, activeEnd) }
                 AnimationOrder.SEQUENTIAL -> {
                     val span = if (n == 1) {
-                        ACTIVE_END
+                        activeEnd
                     } else {
-                        (ACTIVE_END / n * (1f + WINDOW_OVERLAP)).coerceAtMost(ACTIVE_END)
+                        (activeEnd / n * (1f + overlap)).coerceAtMost(activeEnd)
                     }
-                    val step = if (n == 1) 0f else (ACTIVE_END - span) / (n - 1)
+                    val step = if (n == 1) 0f else (activeEnd - span) / (n - 1)
                     List(n) { index ->
                         val start = if (n == 1) 0f else index * step
-                        RevealWindow(start, (start + span).coerceAtMost(ACTIVE_END))
+                        RevealWindow(start, (start + span).coerceAtMost(activeEnd))
                     }
                 }
             }
-            return RevealPlan(elements, windows, bounds, bgColor)
+            return RevealPlan(elements, windows, bounds, bgColor, tempo)
         }
 
-        private fun buildElement(shape: GeoShape): RevealElement? {
-            val contours = if (shape.shapeType == ShapeType.STROKE) {
-                strokeContours(shape)
+        private fun activeEndFor(tempo: AnimationTempo): Float = when (tempo) {
+            AnimationTempo.GENTLE -> 0.93f
+            AnimationTempo.STANDARD -> ACTIVE_END
+            AnimationTempo.CRISP -> 0.88f
+        }
+
+        private fun overlapFor(tempo: AnimationTempo): Float = when (tempo) {
+            AnimationTempo.GENTLE -> 0.10f
+            AnimationTempo.STANDARD -> WINDOW_OVERLAP
+            AnimationTempo.CRISP -> 0.42f
+        }
+
+        private fun buildElement(shape: GeoShape, generatorTransition: Boolean): RevealElement? {
+            var workingShape = shape
+            var companion: RevealCompanion? = null
+            if (generatorTransition) {
+                val spec = if (shape.shapeType == ShapeType.STROKE) {
+                    shape.stroke?.style?.generatorSpec()
+                } else {
+                    shape.generatorSpec()
+                }
+                if (spec != null && spec.isActive) {
+                    workingShape = if (shape.shapeType == ShapeType.STROKE) {
+                        val stroke = shape.stroke
+                        if (stroke != null) {
+                            shape.copy(
+                                stroke = stroke.copy(
+                                    style = stroke.style.copy(
+                                        mirrorStyle = 0,
+                                        generatorRotation = 0f,
+                                        generatorScale = 1f,
+                                        generatorOffsetX = 0f,
+                                        generatorOffsetY = 0f
+                                    )
+                                )
+                            )
+                        } else {
+                            shape
+                        }
+                    } else {
+                        shape.copy(
+                            mirrorStyle = 0,
+                            generatorRotation = 0f,
+                            generatorScale = 1f,
+                            generatorOffsetX = 0f,
+                            generatorOffsetY = 0f
+                        )
+                    }
+                    companion = RevealCompanion(spec)
+                }
+            }
+            val contours = if (workingShape.shapeType == ShapeType.STROKE) {
+                strokeContours(workingShape)
             } else {
-                geometryContours(shape)
+                geometryContours(workingShape)
             }
             val totalLength = contours.sumOf { it.length.toDouble() }.toFloat()
             val filled = if (shape.shapeType == ShapeType.STROKE) {
@@ -220,7 +317,8 @@ class RevealPlan private constructor(
                 shape = shape,
                 contours = contours,
                 totalLength = totalLength,
-                filled = filled
+                filled = filled,
+                companion = companion
             )
         }
 
@@ -289,6 +387,14 @@ class RevealPlan private constructor(
         private fun easeOutCubic(t: Float): Float {
             val u = 1f - t
             return 1f - u * u * u
+        }
+
+        private fun easeInOutCubic(t: Float): Float =
+            if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
+
+        private fun easeOutQuart(t: Float): Float {
+            val u = 1f - t
+            return 1f - u * u * u * u
         }
     }
 }

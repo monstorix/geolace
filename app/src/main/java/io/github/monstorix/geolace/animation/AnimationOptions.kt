@@ -11,6 +11,29 @@ enum class AnimationOrder(val key: String) {
     }
 }
 
+/** Pacing/rhythm preset controlling overlap, hold and easing. */
+enum class AnimationTempo(val key: String) {
+    GENTLE("gentle"),
+    STANDARD("standard"),
+    CRISP("crisp");
+
+    companion object {
+        fun fromKey(key: String?): AnimationTempo =
+            entries.firstOrNull { it.key == key } ?: STANDARD
+    }
+}
+
+/** Background used for preview and export. */
+enum class AnimationBackground(val key: String) {
+    ORIGINAL("original"),
+    APP("app");
+
+    companion object {
+        fun fromKey(key: String?): AnimationBackground =
+            entries.firstOrNull { it.key == key } ?: ORIGINAL
+    }
+}
+
 /** Output frame preset for preview and video export. */
 enum class AnimationAspect(val key: String, val aspect: Float?) {
     ORIGINAL("original", null),
@@ -21,5 +44,27 @@ enum class AnimationAspect(val key: String, val aspect: Float?) {
     companion object {
         fun fromKey(key: String?): AnimationAspect =
             entries.firstOrNull { it.key == key } ?: ORIGINAL
+    }
+}
+
+/** Export resolution preset (short side and long-side cap). */
+enum class AnimationVideoQuality(val key: String, val shortSide: Int, val maxLongSide: Int) {
+    HD_720("720p", 720, 1280),
+    FHD_1080("1080p", 1080, 1920);
+
+    companion object {
+        fun fromKey(key: String?): AnimationVideoQuality =
+            entries.firstOrNull { it.key == key } ?: HD_720
+    }
+}
+
+/** Export frame rate preset. */
+enum class AnimationFrameRate(val key: String, val fps: Int) {
+    FPS_30("30", 30),
+    FPS_60("60", 60);
+
+    companion object {
+        fun fromKey(key: String?): AnimationFrameRate =
+            entries.firstOrNull { it.key == key } ?: FPS_30
     }
 }

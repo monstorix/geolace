@@ -2,7 +2,11 @@ package io.github.monstorix.geolace.data
 
 import android.content.Context
 import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationBackground
+import io.github.monstorix.geolace.animation.AnimationFrameRate
 import io.github.monstorix.geolace.animation.AnimationOrder
+import io.github.monstorix.geolace.animation.AnimationTempo
+import io.github.monstorix.geolace.animation.AnimationVideoQuality
 import io.github.monstorix.geolace.model.DEFAULT_INK_THICKNESS
 
 enum class ThemeMode(val key: String) {
@@ -55,7 +59,13 @@ data class AppSettings(
     val showToolbar: Boolean = true,
     val animationDurationSeconds: Float = DEFAULT_ANIMATION_DURATION_SECONDS,
     val animationOrder: AnimationOrder = AnimationOrder.SEQUENTIAL,
-    val animationAspect: AnimationAspect = AnimationAspect.ORIGINAL
+    val animationTempo: AnimationTempo = AnimationTempo.STANDARD,
+    val animationLoop: Boolean = false,
+    val animationCopyTransition: Boolean = false,
+    val animationAspect: AnimationAspect = AnimationAspect.ORIGINAL,
+    val animationBackground: AnimationBackground = AnimationBackground.ORIGINAL,
+    val animationQuality: AnimationVideoQuality = AnimationVideoQuality.HD_720,
+    val animationFrameRate: AnimationFrameRate = AnimationFrameRate.FPS_30
 )
 
 /** Small, local-only preference store. No account, analytics or network state is kept here. */
@@ -76,7 +86,13 @@ class SettingsStore(context: Context) {
             prefs.getFloat(KEY_ANIMATION_DURATION, DEFAULT_ANIMATION_DURATION_SECONDS)
         ),
         animationOrder = AnimationOrder.fromKey(prefs.getString(KEY_ANIMATION_ORDER, null)),
-        animationAspect = AnimationAspect.fromKey(prefs.getString(KEY_ANIMATION_ASPECT, null))
+        animationTempo = AnimationTempo.fromKey(prefs.getString(KEY_ANIMATION_TEMPO, null)),
+        animationLoop = prefs.getBoolean(KEY_ANIMATION_LOOP, false),
+        animationCopyTransition = prefs.getBoolean(KEY_ANIMATION_COPY_TRANSITION, false),
+        animationAspect = AnimationAspect.fromKey(prefs.getString(KEY_ANIMATION_ASPECT, null)),
+        animationBackground = AnimationBackground.fromKey(prefs.getString(KEY_ANIMATION_BACKGROUND, null)),
+        animationQuality = AnimationVideoQuality.fromKey(prefs.getString(KEY_ANIMATION_QUALITY, null)),
+        animationFrameRate = AnimationFrameRate.fromKey(prefs.getString(KEY_ANIMATION_FRAME_RATE, null))
     )
 
     fun save(settings: AppSettings) {
@@ -93,7 +109,13 @@ class SettingsStore(context: Context) {
                 clampAnimationDurationSeconds(settings.animationDurationSeconds)
             )
             .putString(KEY_ANIMATION_ORDER, settings.animationOrder.key)
+            .putString(KEY_ANIMATION_TEMPO, settings.animationTempo.key)
+            .putBoolean(KEY_ANIMATION_LOOP, settings.animationLoop)
+            .putBoolean(KEY_ANIMATION_COPY_TRANSITION, settings.animationCopyTransition)
             .putString(KEY_ANIMATION_ASPECT, settings.animationAspect.key)
+            .putString(KEY_ANIMATION_BACKGROUND, settings.animationBackground.key)
+            .putString(KEY_ANIMATION_QUALITY, settings.animationQuality.key)
+            .putString(KEY_ANIMATION_FRAME_RATE, settings.animationFrameRate.key)
             .apply()
     }
 
@@ -107,7 +129,13 @@ class SettingsStore(context: Context) {
         const val KEY_SHOW_TOOLBAR = "show_toolbar"
         const val KEY_ANIMATION_DURATION = "animation_duration_seconds"
         const val KEY_ANIMATION_ORDER = "animation_order"
+        const val KEY_ANIMATION_TEMPO = "animation_tempo"
+        const val KEY_ANIMATION_LOOP = "animation_loop"
+        const val KEY_ANIMATION_COPY_TRANSITION = "animation_copy_transition"
         const val KEY_ANIMATION_ASPECT = "animation_aspect"
+        const val KEY_ANIMATION_BACKGROUND = "animation_background"
+        const val KEY_ANIMATION_QUALITY = "animation_quality"
+        const val KEY_ANIMATION_FRAME_RATE = "animation_frame_rate"
         const val MAX_THICKNESS = 200_000f
     }
 }

@@ -44,6 +44,28 @@ class AnimationVideoConfigTest {
     }
 
     @Test
+    fun qualityPresetScalesShortSideAndLongCap() {
+        val bounds = Bounds(0f, 0f, 160f, 90f)
+        assertEquals(
+            AnimationVideoSize(1280, 720),
+            AnimationVideoConfig.sizeFor(bounds, AnimationAspect.ORIGINAL, AnimationVideoQuality.HD_720)
+        )
+        assertEquals(
+            AnimationVideoSize(1920, 1080),
+            AnimationVideoConfig.sizeFor(bounds, AnimationAspect.ORIGINAL, AnimationVideoQuality.FHD_1080)
+        )
+        assertEquals(
+            AnimationVideoSize(1080, 1080),
+            AnimationVideoConfig.sizeFor(bounds, AnimationAspect.SQUARE, AnimationVideoQuality.FHD_1080)
+        )
+        assertEquals(
+            AnimationVideoSize(1080, 1920),
+            AnimationVideoConfig.sizeFor(bounds, AnimationAspect.PORTRAIT, AnimationVideoQuality.FHD_1080)
+        )
+        assertEquals(60, AnimationVideoConfig.frameCount(1000L, 60))
+    }
+
+    @Test
     fun frameCountAndProgressCoverStartAndCompleteEnd() {
         assertEquals(90, AnimationVideoConfig.frameCount(3000L))
         assertEquals(45, AnimationVideoConfig.frameCount(1500L))

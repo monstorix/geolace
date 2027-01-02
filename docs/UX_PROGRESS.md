@@ -314,6 +314,14 @@
 
 **阶段 C 仍待评估（不默认实现）**：节奏档位、循环预览偏好、Generator 伴生副本变换过渡、背景来源、分辨率/帧率档位、GIF/WebP；继续按“预设优先、默认零配置、次级面板收纳”的原则，根据反馈逐项决定。
 
+**阶段 C 其余方向（2027-01-03）
+
+- 行为预设：新增 `AnimationTempo`（舒缓/标准/利落，对应不同重叠比例、有效结束点与缓动曲线）并接入 `RevealPlan`；`animationLoop` 仅影响预览（650ms 停留后重播，导出保持单次）；`animationCopyTransition` 通过 `RevealCompanion` 把 Generator 变换副本从恒等变换插值到最终镜像（经过零轴翻转）、旋转、缩放、偏移，Compose 与 Android 渲染器共用同一插值点变换，完成态仍走静态 PreparedShape 保证末帧一致。
+- 格式预设：`AnimationBackground`（绘图背景 / 应用背景，导出使用实际解析背景色）、`AnimationVideoQuality`（720p/1080p，短边 720/1080、长边 1280/1920）、`AnimationFrameRate`（30/60fps）；`AnimationVideoExporter` 接受画质、帧率、背景色参数，按 30/60fps 生成帧数并写入元数据；预览画布同步应用背景/画幅。
+- 选项 UI：顶栏“更多（…）”图标打开可滚动“动画选项”对话框（播放方式、节奏、画幅、背景、分辨率、帧率 + 循环预览 / 变换副本过渡两个 Switch），分组 FilterChip 使用主色选中态；对话框最大高度 560dp，常见手机上全部选项可见，横屏/大字体可滚动。主控制卡保持不变，不打断播放状态。
+- 验证：`RevealPlanTest` 新增节奏/Generator 过渡（共 10 项）；`AnimationVideoConfigTest` 新增画质（共 6 项）；`RevealBitmapRendererTest` 新增自定义背景与 Generator 过渡末帧一致性（共 5 项）；`AppSettingsTest` 覆盖全部新字段；`MainActivitySmokeTest` 在预览选项对话框切换全部预设并断言持久化、提示文案与方形画布；设备 `AnimationVideoExporterInstrumentedTest` 新增 1080×1080 / 60fps / 自定义背景用例（首帧背景像素按 H.264 有损容差校验）。本机 **127 项**、设备 **21 项** 全部通过。
+- 未实现并说明：GIF/WebP 动图（避免引入编码依赖与体积失控，MP4 为唯一视频格式）；专业时间线/关键帧/音频/相机轨迹仍不做。`
+
 ## 参考文件
 
 - `ui/EditorScreen.kt`：编辑器画布、底栏、上下文操作、内联面板、调色板

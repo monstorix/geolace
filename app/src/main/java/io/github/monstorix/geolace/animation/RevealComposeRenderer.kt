@@ -57,27 +57,52 @@ private fun DrawScope.drawRevealElement(
     val shape = element.shape
     val stroke = shape.stroke
     val isStroke = shape.shapeType == ShapeType.STROKE && stroke != null
-
-    if (element.filled && state.fillAlpha > 0f) {
-        val baseColor = if (isStroke) Color(stroke!!.style.color) else Color(shape.color)
-        drawPath(
-            path = entry.path,
-            color = baseColor.copy(
-                alpha = (baseColor.alpha * state.fillAlpha.coerceIn(0f, 1f)).coerceIn(0f, 1f)
-            )
-        )
-    }
-    if (state.traceFraction <= 0f) return
-    val tracePath = if (state.traceFraction >= 1f) {
+    val companion = element.companion
+    val basePath = if (companion == null) {
         entry.path
     } else {
-        buildTracePath(element, state.traceFraction)
+        buildRevealPath(element.contours.map { it.points }, null, 0f)
     }
+    val companionPath = companion?.let { comp ->
+        buildRevealPath(element.contours.map { it.points }, comp, state.progress)
+    }
+    val baseColor = if (isStroke) Color(stroke!!.style.color) else Color(shape.color)
 
-    if (isStroke) {
-        val style = stroke!!.style
+    if (element.filled && state.fillAlpha > 0f) {
+        val fillColor = baseColor.copy(
+            alpha = (baseColor.alpha * state.fillAlpha.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+        )
+        drawPath(path = basePath, color = fillColor)
+        if (companionPath != null) drawPath(path = companionPath, color = fillColor)
+    }
+    if (state.traceFraction <= 0f) return
+    val baseTrace = if (state.traceFraction >= 1f) {
+        basePath
+    } else {
+        buildRevealPath(element.traceSlices(state.traceFraction), null, 0f)
+    }
+    drawTracePath(baseTrace, shape, stroke, isStroke, pixelsPerWorld)
+    if (companion != null && companionPath != null) {
+        val companionTrace = if (state.traceFraction >= 1f) {
+            companionPath
+        } else {
+            buildRevealPath(element.traceSlices(state.traceFraction), companion, state.progress)
+        }
+        drawTracePath(companionTrace, shape, stroke, isStroke, pixelsPerWorld)
+    }
+}
+
+private fun DrawScope.drawTracePath(
+    path: Path,
+    shape: io.github.monstorix.geolace.model.GeoShape,
+    stroke: io.github.monstorix.geolace.model.InkPath?,
+    isStroke: Boolean,
+    pixelsPerWorld: Float
+) {
+    if (isStroke && stroke != null) {
+        val style = stroke.style
         drawPath(
-            path = tracePath,
+            path = path,
             color = Color(style.color),
             style = Stroke(
                 width = InkRules.previewThickness(style.thickness, pixelsPerWorld),
@@ -93,7 +118,7 @@ private fun DrawScope.drawRevealElement(
             InkRules.previewThickness(shape.outlineThickness, pixelsPerWorld)
         }
         drawPath(
-            path = tracePath,
+            path = path,
             color = color,
             style = Stroke(
                 width = width,
@@ -104,13 +129,23 @@ private fun DrawScope.drawRevealElement(
     }
 }
 
-private fun buildTracePath(element: RevealElement, fraction: Float): Path {
+private fun buildRevealPath(
+    contours: List<List<RevealPoint>>,
+    companion: RevealCompanion?,
+    progress: Float
+): Path {
     val path = Path()
-    for (points in element.traceSlices(fraction)) {
+    for (points in contours) {
         if (points.size < 2) continue
-        path.moveTo(points[0].x, points[0].y)
+        val first = if (companion == null) points[0] else {
+            transformCompanionPoint(points[0], companion.spec, progress)
+        }
+        path.moveTo(first.x, first.y)
         for (i in 1 until points.size) {
-            path.lineTo(points[i].x, points[i].y)
+            val point = if (companion == null) points[i] else {
+                transformCompanionPoint(points[i], companion.spec, progress)
+            }
+            path.lineTo(point.x, point.y)
         }
     }
     return path

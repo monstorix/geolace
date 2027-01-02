@@ -101,6 +101,58 @@ class RevealBitmapRendererTest {
     }
 
     @Test
+    fun generatorTransitionFinalFrameStillMatchesStaticRendering() {
+        val generated = listOf(
+            shapes.first().copy(
+                mirrorStyle = 1,
+                generatorRotation = 45f,
+                generatorScale = 0.6f,
+                generatorOffsetX = 30f,
+                generatorOffsetY = -20f
+            )
+        )
+        val plan = RevealPlan.build(generated, background, generatorTransition = true)!!
+        val bounds = GeoMath.bounds(generated)!!
+        val size = AnimationVideoConfig.sizeFor(bounds)
+        val renderer = RevealFrameRenderer(plan, size.width, size.height)
+        val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        renderer.render(bitmap, 1f)
+        val fit = GeoMath.fitCamera(bounds, size.width.toFloat() / size.height)
+        val expected = ShapeRenderer.drawBitmap(
+            generated,
+            background,
+            size.width,
+            size.height,
+            fit.first,
+            fit.second,
+            fit.third,
+            1.2f
+        )
+        assertTrue(bitmap.sameAs(expected))
+        renderer.render(bitmap, 0.45f)
+        val pixels = IntArray(size.width * size.height)
+        bitmap.getPixels(pixels, 0, size.width, 0, 0, size.width, size.height)
+        assertTrue(pixels.any { it != background })
+        bitmap.recycle()
+        expected.recycle()
+    }
+
+    @Test
+    fun customBackgroundOverridesPlanBackground() {
+        val plan = RevealPlan.build(shapes, background)!!
+        val bounds = GeoMath.bounds(shapes)!!
+        val size = AnimationVideoConfig.sizeFor(bounds)
+        val custom = 0xFF101820.toInt()
+        val renderer = RevealFrameRenderer(plan, size.width, size.height, backgroundColor = custom)
+        val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        renderer.render(bitmap, 0f)
+        val pixels = IntArray(size.width * size.height)
+        bitmap.getPixels(pixels, 0, size.width, 0, 0, size.width, size.height)
+        assertTrue(pixels.all { it == custom })
+        bitmap.recycle()
+    }
+
+    @Test
     fun emptyPlanDoesNotProduceRenderer() {
         assertEquals(null, RevealPlan.build(emptyList(), background))
         assertFalse(RevealPlan.build(listOf(shapes.first().copy(deleted = true)), background) != null)

@@ -14,33 +14,42 @@ object AnimationVideoConfig {
     const val SHORT_SIDE = 720
     const val MAX_LONG_SIDE = 1280
 
-    fun sizeForAspect(aspect: Float): AnimationVideoSize {
+    fun sizeForAspect(
+        aspect: Float,
+        quality: AnimationVideoQuality = AnimationVideoQuality.HD_720
+    ): AnimationVideoSize {
         val safe = if (aspect.isFinite() && aspect > 0f) aspect else 1f
+        val shortSide = quality.shortSide.toFloat()
+        val maxLong = quality.maxLongSide.toFloat()
         var width: Float
         var height: Float
         if (safe >= 1f) {
-            height = SHORT_SIDE.toFloat()
+            height = shortSide
             width = height * safe
-            if (width > MAX_LONG_SIDE) {
-                width = MAX_LONG_SIDE.toFloat()
+            if (width > maxLong) {
+                width = maxLong
                 height = width / safe
             }
         } else {
-            width = SHORT_SIDE.toFloat()
+            width = shortSide
             height = width / safe
-            if (height > MAX_LONG_SIDE) {
-                height = MAX_LONG_SIDE.toFloat()
+            if (height > maxLong) {
+                height = maxLong
                 width = height * safe
             }
         }
         return AnimationVideoSize(even(width), even(height))
     }
 
-    fun sizeFor(bounds: Bounds): AnimationVideoSize =
-        sizeForAspect(bounds.width.coerceAtLeast(1f) / bounds.height.coerceAtLeast(1f))
-
-    fun sizeFor(bounds: Bounds, aspectPreset: AnimationAspect): AnimationVideoSize =
-        aspectPreset.aspect?.let(::sizeForAspect) ?: sizeFor(bounds)
+    fun sizeFor(
+        bounds: Bounds,
+        aspectPreset: AnimationAspect = AnimationAspect.ORIGINAL,
+        quality: AnimationVideoQuality = AnimationVideoQuality.HD_720
+    ): AnimationVideoSize {
+        val aspect = aspectPreset.aspect
+            ?: (bounds.width.coerceAtLeast(1f) / bounds.height.coerceAtLeast(1f))
+        return sizeForAspect(aspect, quality)
+    }
 
     fun frameCount(durationMs: Long, fps: Int = FPS): Int =
         ((durationMs.coerceAtLeast(1L) * fps) / 1000.0).roundToInt().coerceAtLeast(1)

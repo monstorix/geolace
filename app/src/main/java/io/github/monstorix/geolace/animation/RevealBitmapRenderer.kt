@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.Path as AndroidPath
 import io.github.monstorix.geolace.geometry.GeoMath
 import io.github.monstorix.geolace.geometry.InkRules
+import io.github.monstorix.geolace.model.GeoShape
+import io.github.monstorix.geolace.model.InkPath
 import io.github.monstorix.geolace.model.ShapeType
 import io.github.monstorix.geolace.render.InkRenderer
 import io.github.monstorix.geolace.render.ShapeRenderer
@@ -21,7 +23,8 @@ class RevealFrameRenderer(
     private val plan: RevealPlan,
     val width: Int,
     val height: Int,
-    minimumStrokePx: Float = 1.2f
+    minimumStrokePx: Float = 1.2f,
+    private val backgroundColor: Int = plan.bgColor
 ) {
     private val fit = plan.bounds?.let { GeoMath.fitCamera(it, width.toFloat() / height) }
     private val scale: Float = fit?.let { height / (2f * it.third) } ?: 1f
@@ -42,7 +45,7 @@ class RevealFrameRenderer(
     }
 
     fun draw(canvas: Canvas, progress: Float) {
-        canvas.drawColor(plan.bgColor)
+        canvas.drawColor(backgroundColor)
         val camera = fit ?: return
         if (width <= 0 || height <= 0 || scale <= 0f) return
         canvas.save()
@@ -76,21 +79,49 @@ class RevealFrameRenderer(
         val shape = element.shape
         val stroke = shape.stroke
         val isStroke = shape.shapeType == ShapeType.STROKE && stroke != null
+        val companion = element.companion
+        val basePath = if (companion == null) {
+            fullPath
+        } else {
+            buildContourPath(element.contours.map { it.points }, null, 0f)
+        }
+        val companionPath = companion?.let {
+            buildContourPath(element.contours.map { it.points }, it, state.progress)
+        }
 
         if (element.filled && state.fillAlpha > 0f) {
             val baseColor = if (isStroke) stroke!!.style.color else shape.color
             paint.style = Paint.Style.FILL
             paint.color = withAlpha(baseColor, state.fillAlpha)
-            canvas.drawPath(fullPath, paint)
+            canvas.drawPath(basePath, paint)
+            if (companionPath != null) canvas.drawPath(companionPath, paint)
         }
         if (state.traceFraction <= 0f) return
-        val tracePath = if (state.traceFraction >= 1f) {
-            fullPath
+        val baseTrace = if (state.traceFraction >= 1f) {
+            basePath
         } else {
-            buildTracePath(element, state.traceFraction)
+            buildContourPath(element.traceSlices(state.traceFraction), null, 0f)
         }
-        if (isStroke) {
-            val style = stroke!!.style
+        drawTracePath(canvas, baseTrace, shape, stroke, isStroke)
+        if (companion != null && companionPath != null) {
+            val companionTrace = if (state.traceFraction >= 1f) {
+                companionPath
+            } else {
+                buildContourPath(element.traceSlices(state.traceFraction), companion, state.progress)
+            }
+            drawTracePath(canvas, companionTrace, shape, stroke, isStroke)
+        }
+    }
+
+    private fun drawTracePath(
+        canvas: Canvas,
+        path: AndroidPath,
+        shape: GeoShape,
+        stroke: InkPath?,
+        isStroke: Boolean
+    ) {
+        if (isStroke && stroke != null) {
+            val style = stroke.style
             paint.style = Paint.Style.STROKE
             paint.color = style.color
             paint.strokeWidth = maxOf(
@@ -99,7 +130,7 @@ class RevealFrameRenderer(
             )
             paint.strokeCap = InkRenderer.androidCap(style.lineCap)
             paint.strokeJoin = InkRenderer.androidJoin(style.lineJoin)
-            canvas.drawPath(tracePath, paint)
+            canvas.drawPath(path, paint)
         } else {
             paint.style = Paint.Style.STROKE
             paint.color = shape.color
@@ -110,17 +141,27 @@ class RevealFrameRenderer(
             }
             paint.strokeCap = Paint.Cap.ROUND
             paint.strokeJoin = Paint.Join.ROUND
-            canvas.drawPath(tracePath, paint)
+            canvas.drawPath(path, paint)
         }
     }
 
-    private fun buildTracePath(element: RevealElement, fraction: Float): AndroidPath {
+    private fun buildContourPath(
+        contours: List<List<RevealPoint>>,
+        companion: RevealCompanion?,
+        progress: Float
+    ): AndroidPath {
         val path = AndroidPath()
-        for (points in element.traceSlices(fraction)) {
+        for (points in contours) {
             if (points.size < 2) continue
-            path.moveTo(points[0].x, points[0].y)
+            val first = if (companion == null) points[0] else {
+                transformCompanionPoint(points[0], companion.spec, progress)
+            }
+            path.moveTo(first.x, first.y)
             for (i in 1 until points.size) {
-                path.lineTo(points[i].x, points[i].y)
+                val point = if (companion == null) points[i] else {
+                    transformCompanionPoint(points[i], companion.spec, progress)
+                }
+                path.lineTo(point.x, point.y)
             }
         }
         return path

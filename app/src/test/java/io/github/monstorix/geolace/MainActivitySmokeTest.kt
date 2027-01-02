@@ -24,7 +24,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationBackground
+import io.github.monstorix.geolace.animation.AnimationFrameRate
 import io.github.monstorix.geolace.animation.AnimationOrder
+import io.github.monstorix.geolace.animation.AnimationTempo
+import io.github.monstorix.geolace.animation.AnimationVideoQuality
 import io.github.monstorix.geolace.data.SettingsStore
 import io.github.monstorix.geolace.geometry.Palettes
 import org.junit.Assert.assertEquals
@@ -466,8 +470,14 @@ class MainActivitySmokeTest {
 
         composeRule.onNodeWithContentDescription(s(R.string.animation_options)).performClick()
         waitForText(s(R.string.animation_order_label))
-        composeRule.onNodeWithText(s(R.string.animation_order_simultaneous)).performClick()
-        composeRule.onNodeWithText(s(R.string.animation_aspect_square)).performClick()
+        composeRule.onNodeWithText(s(R.string.animation_order_simultaneous)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_tempo_crisp)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_aspect_square)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_background_app)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_quality_1080p)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_fps_60)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_loop_label)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_copy_transition_label)).performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.animation_options_done)).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText(s(R.string.animation_options))
@@ -479,7 +489,13 @@ class MainActivitySmokeTest {
         assertEquals(1f, squareCanvas.width / squareCanvas.height, 0.03f)
         val savedSettings = SettingsStore(composeRule.activity).load()
         assertEquals(AnimationOrder.SIMULTANEOUS, savedSettings.animationOrder)
+        assertEquals(AnimationTempo.CRISP, savedSettings.animationTempo)
+        assertTrue(savedSettings.animationLoop)
+        assertTrue(savedSettings.animationCopyTransition)
         assertEquals(AnimationAspect.SQUARE, savedSettings.animationAspect)
+        assertEquals(AnimationBackground.APP, savedSettings.animationBackground)
+        assertEquals(AnimationVideoQuality.FHD_1080, savedSettings.animationQuality)
+        assertEquals(AnimationFrameRate.FPS_60, savedSettings.animationFrameRate)
 
         composeRule.onNodeWithContentDescription(s(R.string.action_close)).performClick()
         waitForDescription(s(R.string.cd_colors))

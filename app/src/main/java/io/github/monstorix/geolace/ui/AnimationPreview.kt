@@ -1,7 +1,6 @@
 package io.github.monstorix.geolace.ui
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -30,6 +29,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,13 +48,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -73,11 +76,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.monstorix.geolace.R
 import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationBackground
+import io.github.monstorix.geolace.animation.AnimationFrameRate
 import io.github.monstorix.geolace.animation.AnimationOrder
+import io.github.monstorix.geolace.animation.AnimationTempo
 import io.github.monstorix.geolace.animation.AnimationVideoExporter
+import io.github.monstorix.geolace.animation.AnimationVideoQuality
 import io.github.monstorix.geolace.animation.RevealPlan
 import io.github.monstorix.geolace.animation.drawRevealFrame
 import io.github.monstorix.geolace.animation.revealAspect
+import io.github.monstorix.geolace.data.AppSettings
 import io.github.monstorix.geolace.data.MAX_ANIMATION_DURATION_SECONDS
 import io.github.monstorix.geolace.data.MIN_ANIMATION_DURATION_SECONDS
 import io.github.monstorix.geolace.data.clampAnimationDurationSeconds
@@ -87,11 +95,14 @@ import io.github.monstorix.geolace.render.ComposeScene
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+
+private const val LOOP_HOLD_MS = 650L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,27 +110,26 @@ fun AnimationPreviewScreen(
     shapes: List<GeoShape>,
     bgColor: Int,
     title: String,
-    initialDurationSeconds: Float,
-    initialOrder: AnimationOrder,
-    initialAspect: AnimationAspect,
-    onDurationChange: (Float) -> Unit,
-    onOrderChange: (AnimationOrder) -> Unit,
-    onAspectChange: (AnimationAspect) -> Unit,
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
     onClose: () -> Unit
 ) {
-    val basePlan = remember(shapes, bgColor) { RevealPlan.build(shapes, bgColor) }
-    var order by remember { mutableStateOf(initialOrder) }
-    var aspect by remember { mutableStateOf(initialAspect) }
-    var showOptions by remember { mutableStateOf(false) }
-    val plan = remember(basePlan, order) {
-        if (basePlan == null) {
-            null
-        } else if (order == AnimationOrder.SEQUENTIAL) {
-            basePlan
-        } else {
-            RevealPlan.build(shapes, bgColor, order) ?: basePlan
-        }
+    val plan = remember(
+        shapes,
+        bgColor,
+        settings.animationOrder,
+        settings.animationTempo,
+        settings.animationCopyTransition
+    ) {
+        RevealPlan.build(
+            shapes = shapes,
+            bgColor = bgColor,
+            order = settings.animationOrder,
+            tempo = settings.animationTempo,
+            generatorTransition = settings.animationCopyTransition
+        )
     }
+    var showOptions by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -162,35 +172,19 @@ fun AnimationPreviewScreen(
                     )
                 }
             } else {
-                key(order, aspect) {
-                    RevealPreviewContent(
-                        plan = plan,
-                        title = title,
-                        order = order,
-                        aspectPreset = aspect,
-                        initialDurationSeconds = initialDurationSeconds,
-                        onDurationChange = onDurationChange
-                    )
-                }
+                RevealPreviewContent(
+                    plan = plan,
+                    title = title,
+                    settings = settings,
+                    onSettingsChange = onSettingsChange
+                )
             }
         }
     }
     if (showOptions && plan != null) {
         AnimationOptionsDialog(
-            order = order,
-            aspect = aspect,
-            onOrderSelect = { selected ->
-                if (order != selected) {
-                    order = selected
-                    onOrderChange(selected)
-                }
-            },
-            onAspectSelect = { selected ->
-                if (aspect != selected) {
-                    aspect = selected
-                    onAspectChange(selected)
-                }
-            },
+            settings = settings,
+            onSettingsChange = onSettingsChange,
             onDismiss = { showOptions = false }
         )
     }
@@ -200,14 +194,12 @@ fun AnimationPreviewScreen(
 private fun RevealPreviewContent(
     plan: RevealPlan,
     title: String,
-    order: AnimationOrder,
-    aspectPreset: AnimationAspect,
-    initialDurationSeconds: Float,
-    onDurationChange: (Float) -> Unit
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val initial = clampAnimationDurationSeconds(initialDurationSeconds)
+    val initial = clampAnimationDurationSeconds(settings.animationDurationSeconds)
     var durationSeconds by rememberSaveable { mutableStateOf(initial) }
     val progressAnim = remember { Animatable(0f) }
     var playing by remember { mutableStateOf(true) }
@@ -219,8 +211,15 @@ private fun RevealPreviewContent(
     val activeExportKey = remember { AtomicLong(0L) }
     val totalMs = (durationSeconds * 1000f).roundToLong().coerceAtLeast(1L)
     val progress = progressAnim.value.coerceIn(0f, 1f)
+    val loop = settings.animationLoop
+    val appBackgroundColor = MaterialTheme.colorScheme.background.toArgb()
+    val effectiveBackground = if (settings.animationBackground == AnimationBackground.APP) {
+        appBackgroundColor
+    } else {
+        plan.bgColor
+    }
 
-    LaunchedEffect(playing, totalMs, restartNonce) {
+    LaunchedEffect(playing, totalMs, restartNonce, loop) {
         if (!playing) {
             if (restartNonce != handledNonce) {
                 handledNonce = restartNonce
@@ -234,18 +233,25 @@ private fun RevealPreviewContent(
             progressAnim.snapTo(0f)
             finished = false
         }
-        val remainingMs = ((1f - progressAnim.value.coerceIn(0f, 1f)) * totalMs)
-            .roundToLong()
-            .coerceAtLeast(1L)
-        progressAnim.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = remainingMs.toInt(),
-                easing = LinearEasing
+        while (true) {
+            val remainingMs = ((1f - progressAnim.value.coerceIn(0f, 1f)) * totalMs)
+                .roundToLong()
+                .coerceAtLeast(1L)
+            progressAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = remainingMs.toInt(),
+                    easing = LinearEasing
+                )
             )
-        )
-        finished = true
-        playing = false
+            if (!loop) {
+                finished = true
+                playing = false
+                break
+            }
+            delay(LOOP_HOLD_MS)
+            progressAnim.snapTo(0f)
+        }
     }
 
     fun togglePlayback() {
@@ -268,6 +274,11 @@ private fun RevealPreviewContent(
         playing = false
         val durationSnapshot = totalMs
         val titleSnapshot = title
+        val planSnapshot = plan
+        val aspectSnapshot = settings.animationAspect
+        val qualitySnapshot = settings.animationQuality
+        val frameRateSnapshot = settings.animationFrameRate
+        val backgroundSnapshot = effectiveBackground
         val job = scope.launch {
             var temp: File? = null
             try {
@@ -275,10 +286,13 @@ private fun RevealPreviewContent(
                 val file = File(dir, "animation-$key.mp4")
                 temp = file
                 val encoded = AnimationVideoExporter.encode(
-                    plan = plan,
+                    plan = planSnapshot,
                     durationMs = durationSnapshot,
                     outputFile = file,
-                    aspect = aspectPreset,
+                    aspect = aspectSnapshot,
+                    quality = qualitySnapshot,
+                    frameRate = frameRateSnapshot,
+                    backgroundColor = backgroundSnapshot,
                     onProgress = { done, total ->
                         if (total > 0 && activeExportKey.get() == key) {
                             val fraction = done.toFloat() / total.toFloat()
@@ -369,7 +383,8 @@ private fun RevealPreviewContent(
     val prepared = remember(plan) {
         ComposeScene.prepare(plan.elements.map { it.shape })
     }
-    val canvasAspect = aspectPreset.aspect ?: remember(plan) { revealAspect(plan) }
+    val fallbackAspect = remember(plan) { revealAspect(plan) }
+    val canvasAspect = settings.animationAspect.aspect ?: fallbackAspect
     val canvasDescription = stringResource(R.string.cd_animation_preview)
     val exporting = exportProgress != null
 
@@ -400,7 +415,7 @@ private fun RevealPreviewContent(
                     modifier = Modifier
                         .size(canvasWidth, canvasHeight)
                         .clip(GeolaceMediaShape)
-                        .background(Color(plan.bgColor))
+                        .background(Color(effectiveBackground))
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, GeolaceMediaShape)
                         .semantics { contentDescription = canvasDescription }
                         .clickable(role = Role.Button, onClick = ::togglePlayback)
@@ -467,7 +482,7 @@ private fun RevealPreviewContent(
                                     durationSeconds = clamped
                                     restartNonce += 1
                                     finished = false
-                                    onDurationChange(clamped)
+                                    onSettingsChange(settings.copy(animationDurationSeconds = clamped))
                                 }
                             },
                             enabled = !exporting,
@@ -508,7 +523,7 @@ private fun RevealPreviewContent(
                     val saveLabel = stringResource(R.string.animation_save_video)
                     val shareLabel = stringResource(R.string.animation_share_video)
                     val hintLabel = stringResource(
-                        if (order == AnimationOrder.SIMULTANEOUS) {
+                        if (settings.animationOrder == AnimationOrder.SIMULTANEOUS) {
                             R.string.animation_order_hint_together
                         } else {
                             R.string.animation_order_hint
@@ -581,50 +596,57 @@ private fun RevealPreviewContent(
     }
 }
 
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnimationOptionsDialog(
-    order: AnimationOrder,
-    aspect: AnimationAspect,
-    onOrderSelect: (AnimationOrder) -> Unit,
-    onAspectSelect: (AnimationAspect) -> Unit,
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.animation_options)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.animation_order_label),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AnimationOptionSection(stringResource(R.string.animation_order_label)) {
                     listOf(
                         AnimationOrder.SEQUENTIAL to R.string.animation_order_sequential,
                         AnimationOrder.SIMULTANEOUS to R.string.animation_order_simultaneous
                     ).forEach { (value, labelRes) ->
                         AnimationOptionChip(
                             label = stringResource(labelRes),
-                            selected = order == value,
-                            onClick = { onOrderSelect(value) }
+                            selected = settings.animationOrder == value,
+                            onClick = {
+                                if (settings.animationOrder != value) {
+                                    onSettingsChange(settings.copy(animationOrder = value))
+                                }
+                            }
                         )
                     }
                 }
-                Text(
-                    stringResource(R.string.animation_aspect_label),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                AnimationOptionSection(stringResource(R.string.animation_tempo_label)) {
+                    listOf(
+                        AnimationTempo.GENTLE to R.string.animation_tempo_gentle,
+                        AnimationTempo.STANDARD to R.string.animation_tempo_standard,
+                        AnimationTempo.CRISP to R.string.animation_tempo_crisp
+                    ).forEach { (value, labelRes) ->
+                        AnimationOptionChip(
+                            label = stringResource(labelRes),
+                            selected = settings.animationTempo == value,
+                            onClick = {
+                                if (settings.animationTempo != value) {
+                                    onSettingsChange(settings.copy(animationTempo = value))
+                                }
+                            }
+                        )
+                    }
+                }
+                AnimationOptionSection(stringResource(R.string.animation_aspect_label)) {
                     listOf(
                         AnimationAspect.ORIGINAL to R.string.animation_aspect_original,
                         AnimationAspect.SQUARE to R.string.animation_aspect_square,
@@ -633,10 +655,108 @@ private fun AnimationOptionsDialog(
                     ).forEach { (value, labelRes) ->
                         AnimationOptionChip(
                             label = stringResource(labelRes),
-                            selected = aspect == value,
-                            onClick = { onAspectSelect(value) }
+                            selected = settings.animationAspect == value,
+                            onClick = {
+                                if (settings.animationAspect != value) {
+                                    onSettingsChange(settings.copy(animationAspect = value))
+                                }
+                            }
                         )
                     }
+                }
+                AnimationOptionSection(stringResource(R.string.animation_background_label)) {
+                    listOf(
+                        AnimationBackground.ORIGINAL to R.string.animation_background_original,
+                        AnimationBackground.APP to R.string.animation_background_app
+                    ).forEach { (value, labelRes) ->
+                        AnimationOptionChip(
+                            label = stringResource(labelRes),
+                            selected = settings.animationBackground == value,
+                            onClick = {
+                                if (settings.animationBackground != value) {
+                                    onSettingsChange(settings.copy(animationBackground = value))
+                                }
+                            }
+                        )
+                    }
+                }
+                AnimationOptionSection(stringResource(R.string.animation_quality_label)) {
+                    listOf(
+                        AnimationVideoQuality.HD_720 to R.string.animation_quality_720p,
+                        AnimationVideoQuality.FHD_1080 to R.string.animation_quality_1080p
+                    ).forEach { (value, labelRes) ->
+                        AnimationOptionChip(
+                            label = stringResource(labelRes),
+                            selected = settings.animationQuality == value,
+                            onClick = {
+                                if (settings.animationQuality != value) {
+                                    onSettingsChange(settings.copy(animationQuality = value))
+                                }
+                            }
+                        )
+                    }
+                }
+                AnimationOptionSection(stringResource(R.string.animation_frame_rate_label)) {
+                    listOf(
+                        AnimationFrameRate.FPS_30 to R.string.animation_fps_30,
+                        AnimationFrameRate.FPS_60 to R.string.animation_fps_60
+                    ).forEach { (value, labelRes) ->
+                        AnimationOptionChip(
+                            label = stringResource(labelRes),
+                            selected = settings.animationFrameRate == value,
+                            onClick = {
+                                if (settings.animationFrameRate != value) {
+                                    onSettingsChange(settings.copy(animationFrameRate = value))
+                                }
+                            }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = settings.animationLoop,
+                            role = Role.Switch,
+                            onValueChange = {
+                                onSettingsChange(settings.copy(animationLoop = it))
+                            }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.animation_loop_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = settings.animationLoop,
+                        onCheckedChange = null
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = settings.animationCopyTransition,
+                            role = Role.Switch,
+                            onValueChange = {
+                                onSettingsChange(settings.copy(animationCopyTransition = it))
+                            }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.animation_copy_transition_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = settings.animationCopyTransition,
+                        onCheckedChange = null
+                    )
                 }
             }
         },
@@ -646,6 +766,27 @@ private fun AnimationOptionsDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnimationOptionSection(
+    label: String,
+    content: @Composable () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            content()
+        }
+    }
 }
 
 @Composable

@@ -4,7 +4,11 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationBackground
+import io.github.monstorix.geolace.animation.AnimationFrameRate
 import io.github.monstorix.geolace.animation.AnimationOrder
+import io.github.monstorix.geolace.animation.AnimationTempo
+import io.github.monstorix.geolace.animation.AnimationVideoQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,7 +35,13 @@ class AppSettingsTest {
         assertTrue(initial.showToolbar)
         assertEquals(3f, initial.animationDurationSeconds, 0.01f)
         assertEquals(AnimationOrder.SEQUENTIAL, initial.animationOrder)
+        assertEquals(AnimationTempo.STANDARD, initial.animationTempo)
+        assertFalse(initial.animationLoop)
+        assertFalse(initial.animationCopyTransition)
         assertEquals(AnimationAspect.ORIGINAL, initial.animationAspect)
+        assertEquals(AnimationBackground.ORIGINAL, initial.animationBackground)
+        assertEquals(AnimationVideoQuality.HD_720, initial.animationQuality)
+        assertEquals(AnimationFrameRate.FPS_30, initial.animationFrameRate)
 
         val changed = AppSettings(
             themeMode = ThemeMode.LIGHT,
@@ -43,7 +53,13 @@ class AppSettingsTest {
             showToolbar = false,
             animationDurationSeconds = 5.5f,
             animationOrder = AnimationOrder.SIMULTANEOUS,
-            animationAspect = AnimationAspect.SQUARE
+            animationTempo = AnimationTempo.CRISP,
+            animationLoop = true,
+            animationCopyTransition = true,
+            animationAspect = AnimationAspect.SQUARE,
+            animationBackground = AnimationBackground.APP,
+            animationQuality = AnimationVideoQuality.FHD_1080,
+            animationFrameRate = AnimationFrameRate.FPS_60
         )
         store.save(changed)
         assertEquals(changed, store.load())

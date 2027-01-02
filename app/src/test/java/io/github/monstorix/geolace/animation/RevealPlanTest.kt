@@ -119,6 +119,58 @@ class RevealPlanTest {
     }
 
     @Test
+    fun generatorTransitionKeepsBaseContoursAndExposesCompanionSpec() {
+        val generated = polygon(mirror = 1).copy(generatorRotation = 90f, generatorScale = 0.5f)
+        val staticPlan = RevealPlan.build(listOf(generated), 0xFFFFFFFF.toInt())!!
+        val transitionPlan = RevealPlan.build(
+            listOf(generated),
+            0xFFFFFFFF.toInt(),
+            generatorTransition = true
+        )!!
+        assertEquals(2, staticPlan.elements.single().contours.size)
+        assertNull(staticPlan.elements.single().companion)
+        val element = transitionPlan.elements.single()
+        assertEquals(1, element.contours.size)
+        val companion = element.companion
+        assertNotNull(companion)
+        assertEquals(1, companion!!.spec.mirrorStyle)
+        assertEquals(90f, companion.spec.rotation, 0.001f)
+        assertEquals(0.5f, companion.spec.scale, 0.001f)
+        val base = transformCompanionPoint(RevealPoint(20f, 10f), companion.spec, 0f)
+        assertEquals(RevealPoint(20f, 10f), base)
+        val finalPoint = transformCompanionPoint(RevealPoint(20f, 10f), companion.spec, 1f)
+        assertEquals(-5f, finalPoint.x, 0.001f)
+        assertEquals(-10f, finalPoint.y, 0.001f)
+        val mid = transitionPlan.frameAt(0.5f).single()
+        assertTrue(mid.progress > 0f)
+        assertFalse(mid.complete)
+        assertTrue(transitionPlan.frameAt(1f).single().complete)
+    }
+
+    @Test
+    fun tempoPresetsChangeWindowsAndEasing() {
+        val shapes = listOf(
+            polygon(),
+            polygon(listOf(0f, 50f, 20f, 50f, 20f, 70f))
+        )
+        val gentle = RevealPlan.build(shapes, 0xFFFFFFFF.toInt(), tempo = AnimationTempo.GENTLE)!!
+        val standard = RevealPlan.build(shapes, 0xFFFFFFFF.toInt(), tempo = AnimationTempo.STANDARD)!!
+        val crisp = RevealPlan.build(shapes, 0xFFFFFFFF.toInt(), tempo = AnimationTempo.CRISP)!!
+        assertEquals(0.93f, gentle.windows.last().end, 0.001f)
+        assertEquals(RevealPlan.ACTIVE_END, standard.windows.last().end, 0.001f)
+        assertEquals(0.88f, crisp.windows.last().end, 0.001f)
+        assertTrue(crisp.windows[1].start < standard.windows[1].start)
+        assertTrue(gentle.windows[1].start > standard.windows[1].start)
+        val gentleTrace = gentle.frameAt(0.1f)[0].traceFraction
+        val standardTrace = standard.frameAt(0.1f)[0].traceFraction
+        val crispTrace = crisp.frameAt(0.1f)[0].traceFraction
+        assertTrue(gentleTrace < standardTrace)
+        assertTrue(standardTrace < crispTrace)
+        assertTrue(gentle.frameAt(1f).all { it.complete })
+        assertTrue(crisp.frameAt(1f).all { it.complete })
+    }
+
+    @Test
     fun closedPolygonContourHasPerimeterLengthAndSlicesMonotonically() {
         val plan = RevealPlan.build(listOf(polygon()), 0xFFFFFFFF.toInt())!!
         val contour = plan.elements.single().contours.single()

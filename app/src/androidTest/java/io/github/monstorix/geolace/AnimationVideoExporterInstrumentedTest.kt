@@ -4,8 +4,10 @@ import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.monstorix.geolace.animation.AnimationAspect
+import io.github.monstorix.geolace.animation.AnimationFrameRate
 import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.animation.AnimationVideoConfig
+import io.github.monstorix.geolace.animation.AnimationVideoQuality
 import io.github.monstorix.geolace.animation.AnimationVideoExporter
 import io.github.monstorix.geolace.animation.RevealPlan
 import io.github.monstorix.geolace.model.GeoShape
@@ -22,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class AnimationVideoExporterInstrumentedTest {
@@ -131,6 +134,57 @@ class AnimationVideoExporterInstrumentedTest {
                 ?.toIntOrNull()
             assertEquals(720, width)
             assertEquals(720, height)
+        } finally {
+            retriever.release()
+            output.delete()
+        }
+    }
+
+    @Test
+    fun exports1080p60WithCustomBackground() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val shapes = listOf(
+            GeoShape(
+                points = listOf(0f, 0f, 120f, 0f, 120f, 80f, 0f, 80f),
+                shapeType = ShapeType.POLYGON,
+                color = 0xFF2E7D6E.toInt(),
+                fill = true
+            )
+        )
+        val plan = RevealPlan.build(shapes, 0xFFF7F5F0.toInt())
+        assertNotNull(plan)
+        val output = File(context.cacheDir, "animation-export-1080p-test.mp4")
+        if (output.exists()) output.delete()
+        val customBackground = 0xFF101820.toInt()
+        val result = runBlocking {
+            AnimationVideoExporter.encode(
+                plan = plan!!,
+                durationMs = 500L,
+                outputFile = output,
+                aspect = AnimationAspect.SQUARE,
+                quality = AnimationVideoQuality.FHD_1080,
+                frameRate = AnimationFrameRate.FPS_60,
+                backgroundColor = customBackground
+            )
+        }
+        assertTrue(result.exists() && result.length() > 1000)
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(output.absolutePath)
+            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                ?.toIntOrNull()
+            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                ?.toIntOrNull()
+            assertEquals(1080, width)
+            assertEquals(1080, height)
+            val frame = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            assertNotNull(frame)
+            val pixel = frame!!.getPixel(0, 0)
+            // H.264 is lossy, so allow a small per-channel rounding error.
+            assertTrue(abs(((customBackground shr 16) and 0xFF) - ((pixel shr 16) and 0xFF)) <= 8)
+            assertTrue(abs(((customBackground shr 8) and 0xFF) - ((pixel shr 8) and 0xFF)) <= 8)
+            assertTrue(abs((customBackground and 0xFF) - (pixel and 0xFF)) <= 8)
+            frame.recycle()
         } finally {
             retriever.release()
             output.delete()

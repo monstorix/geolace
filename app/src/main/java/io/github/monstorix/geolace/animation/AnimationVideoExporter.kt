@@ -28,15 +28,23 @@ object AnimationVideoExporter {
         durationMs: Long,
         outputFile: File,
         aspect: AnimationAspect = AnimationAspect.ORIGINAL,
+        quality: AnimationVideoQuality = AnimationVideoQuality.HD_720,
+        frameRate: AnimationFrameRate = AnimationFrameRate.FPS_30,
+        backgroundColor: Int = plan.bgColor,
         onProgress: (doneFrames: Int, totalFrames: Int) -> Unit = { _, _ -> }
     ): File = withContext(Dispatchers.Default) {
         val bounds = plan.bounds ?: error("Nothing to encode")
-        val size = AnimationVideoConfig.sizeFor(bounds, aspect)
+        val size = AnimationVideoConfig.sizeFor(bounds, aspect, quality)
         val width = size.width
         val height = size.height
-        val fps = AnimationVideoConfig.FPS
+        val fps = frameRate.fps
         val totalFrames = AnimationVideoConfig.frameCount(durationMs, fps)
-        val frameRenderer = RevealFrameRenderer(plan, width, height)
+        val frameRenderer = RevealFrameRenderer(
+            plan = plan,
+            width = width,
+            height = height,
+            backgroundColor = backgroundColor
+        )
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(width * height)
         outputFile.parentFile?.mkdirs()
@@ -54,7 +62,7 @@ object AnimationVideoExporter {
                 )
                 setInteger(
                     MediaFormat.KEY_BIT_RATE,
-                    (width.toLong() * height.toLong() * 4L).coerceIn(2_000_000L, 6_000_000L).toInt()
+                    (width.toLong() * height.toLong() * 4L).coerceIn(2_000_000L, 8_000_000L).toInt()
                 )
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)

@@ -365,4 +365,21 @@
     <string name="animation_aspect_square">1:1</string>
     <string name="animation_aspect_landscape">16:9</string>
     <string name="animation_aspect_portrait">9:16</string>
+
+    <string name="animation_tempo_label">Tempo</string>
+    <string name="animation_tempo_gentle">Gentle</string>
+    <string name="animation_tempo_standard">Standard</string>
+    <string name="animation_tempo_crisp">Crisp</string>
+    <string name="animation_background_label">Background</string>
+    <string name="animation_background_original">Drawing</string>
+    <string name="animation_background_app">App</string>
+    <string name="animation_quality_label">Video size</string>
+    <string name="animation_quality_720p">720p</string>
+    <string name="animation_quality_1080p">1080p</string>
+    <string name="animation_frame_rate_label">Frame rate</string>
+    <string name="animation_fps_30">30 fps</string>
+    <string name="animation_fps_60">60 fps</string>
+    <string name="animation_loop_label">Loop preview</string>
+
+    <string name="animation_copy_transition_label">Animate transform copy</string>
 </resources>

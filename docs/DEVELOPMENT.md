@@ -35,32 +35,31 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **122 tests**:
+`./gradlew :app:testDebugUnitTest` runs **127 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
   `EditorControllerTest` (16), `HomeScreenLogicTest` (2),
-  `RevealPlanTest` (8), `AnimationVideoConfigTest` (5)
+  `RevealPlanTest` (10), `AnimationVideoConfigTest` (6)
 - Robolectric/Compose: `PngExporterTest` (4), `DrawingRepositoryTest` (9),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (2),
   `SystemBarAppearanceTest` (1), `ThemeContrastTest` (2),
-  `RevealBitmapRendererTest` (3), `MainActivitySmokeTest` (15),
+  `RevealBitmapRendererTest` (5), `MainActivitySmokeTest` (15),
   `UiRegressionTest` (4)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The twenty
-device tests in `app/src/androidTest/java/io/github/monstorix/geolace/` —
-eighteen gesture tests in `EditorGestureTest.kt` and two exporter checks in
+resolve the same `CoroutineExceptionHandler` service provider. The 21 device
+tests in `app/src/androidTest/java/io/github/monstorix/geolace/` — eighteen
+gesture tests in `EditorGestureTest.kt` and three exporter checks in
 `AnimationVideoExporterInstrumentedTest.kt` — run with
 `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass (122 tests). All twenty instrumentation
-tests passed on a connected 1440×3200 Android 17 device on 2027-01-03 after
-Stage B and early Stage C of the animation feature (silent H.264 MP4, 30 fps,
-even dimensions with 720px short side / 1280px long-side cap; optional square
-frame and together playback preset). Bright and
+The unit and Robolectric suites pass (127 tests). All 21 instrumentation tests
+passed on a connected 1440×3200 Android 17 device on 2027-01-03 after the
+complete Stage C animation options (playback order, tempo, frame, background,
+720p/1080p, 30/60 fps, loop preview and animated transform-copy transitions). Bright and
 dark canvas screenshots verified the adaptive status/navigation bar icons in
 the sample viewer, hidden-toolbar mode
 and camera mode. A manual full-matrix check across every theme and one-handed
