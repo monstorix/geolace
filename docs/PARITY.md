@@ -99,10 +99,10 @@ implemented.
 - `./gradlew :app:assembleRelease` succeeds with R8 minification and resource
   shrinking (`proguard-rules.pro` kept minimal); `app-release-unsigned.apk` is
   about 2.1 MB vs. 16 MB for the debug APK.
-- `./gradlew :app:testDebugUnitTest` passes **132 tests**:
+- `./gradlew :app:testDebugUnitTest` passes **133 tests**:
   `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4), `PngExporterTest` (4), `DrawingRepositoryTest` (9),
-  `HomeScreenLogicTest` (2), `RevealPlanTest` (11), `RevealCycleTest` (3),
+  `HomeScreenLogicTest` (2), `RevealPlanTest` (11), `RevealCycleTest` (4),
   `AnimationVideoConfigTest` (6), `EditorControllerTest` (16), `PalettesTest` (5),
   `CanvasContrastTest` (2), `AppSettingsTest` (2), `SystemBarAppearanceTest` (1),
   `ThemeContrastTest` (2), `RevealBitmapRendererTest` (6),
@@ -284,9 +284,15 @@ implemented.
   forward/off; two passes for ping-pong and draw-erase), so exported durations
   double for the alternating modes and the last frame meets the first for
   seamless looping. Legacy `animation_loop` boolean preferences migrate to
-  forward/off. Tests add `RevealCycleTest` (3), erase-frame/renderer checks and
-  a device ping-pong cycle duration test; local suite passes **132 tests** and
+  forward/off. Tests add `RevealCycleTest` (4), erase-frame/renderer checks and
+  a device ping-pong cycle duration test; local suite passes **133 tests** and
   device suite passes **22 tests**.
+- 2027-01-03 ping-pong preview fix: `RevealSample.progress` pre-inverted reverse
+  progress while `RevealPlan.statesAt(REVERSE, progress)` inverted it again, so
+  the reverse phase drew forward in preview and export. `RevealSample` now carries
+  only phase-local `phaseProgress`; DRAW/REVERSE/ERASE mapping happens once in
+  `RevealPlan.statesAt`. Added an integration test verifying reverse samples map
+  to the descending timeline (start full, quarter = 0.75, end empty).
 - 2027-01-03 Stage C completion: extended the animation plan with
   `AnimationTempo` (gentle/standard/crisp: different window overlap, hold and
   easing), animated generator companion transforms (`RevealCompanion` +

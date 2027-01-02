@@ -331,7 +331,8 @@
   - `FORWARD_ERASE`：预览正放后按正序擦除再重播；导出一组“正放 + 正序擦除”（2× 单次时长）。`RevealPlan.eraseFrameAt` 让先画的元素先隐藏/缩回，未轮到或已擦除的元素保持完整或空白，切换相位时与正放末帧/首帧无缝衔接。
 - 预览以 `Animatable` 在整个循环周期（单相位或双相位总时长）上线性推进，再通过 `RevealCycle.sampleAt` 映射为相位与相位内进度；预览和导出共用 `RevealPhase` 渲染（Compose/Android/导出器）。
 - 设置迁移：`animationLoop` 布尔值替换为 `animationLoopMode`（保留旧布尔键读取：true→FORWARD，false→NONE）；选项对话框增加“循环”四选一 FilterChip，移除原“循环预览” Switch，对话框高度按屏幕 72% 自适应（最高约 680dp），手机竖屏可完整显示全部选项。
-- 验证：`RevealCycleTest`（3 项）覆盖相位、边界、循环包裹与双倍周期；`RevealPlanTest` 覆盖正序擦除顺序与相位映射；`RevealBitmapRendererTest` 验证 ERASE 起点等于静态末帧、终点只剩背景；设备导出测试新增 ping-pong 单循环时长（500ms pass → 约 1000ms 视频）。本机全套 **132 项**、设备 **22 项**（18 手势 + 4 导出）全部通过。GIF/WebP 动图仍未实现（避免引入编码依赖），MP4 单循环导出已覆盖“完整一组循环视频”的诉求，后续可把 `RevealCycle` 帧序列接入 GIF 编码器而不改动画核心。
+- 修复：`RevealSample` 同时保存反转后的 `progress` 时，`RevealPlan.statesAt(REVERSE, …)` 又做了一次 `1 - progress`，导致正倒放循环的倒放段实际按正放绘制（预览与导出均受影响）。现在 `RevealSample` 只携带相位内的 `phaseProgress`，由 `statesAt` 统一完成 DRAW/REVERSE/ERASE 映射；新增周期与计划集成测试验证倒放起点为完整帧、1/4 处对应 0.75 时间线、终点为空。
+- 验证：`RevealCycleTest`（4 项）覆盖相位、边界、循环包裹、双倍周期及倒放映射；`RevealPlanTest` 覆盖正序擦除顺序与相位映射；`RevealBitmapRendererTest` 验证 ERASE 起点等于静态末帧、终点只剩背景；设备导出测试覆盖 ping-pong 单循环时长（500ms pass → 约 1000ms 视频）。本机全套 **133 项**、设备 **22 项**（18 手势 + 4 导出）全部通过。GIF/WebP 动图仍未实现（避免引入编码依赖），MP4 单循环导出已覆盖“完整一组循环视频”的诉求，后续可把 `RevealCycle` 帧序列接入 GIF 编码器而不改动画核心。
 
 ## 参考文件
 
