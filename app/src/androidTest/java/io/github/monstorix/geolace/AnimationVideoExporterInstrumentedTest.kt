@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.monstorix.geolace.animation.AnimationAspect
 import io.github.monstorix.geolace.animation.AnimationFrameRate
+import io.github.monstorix.geolace.animation.AnimationLoopMode
 import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.animation.AnimationVideoConfig
 import io.github.monstorix.geolace.animation.AnimationVideoQuality
@@ -134,6 +135,43 @@ class AnimationVideoExporterInstrumentedTest {
                 ?.toIntOrNull()
             assertEquals(720, width)
             assertEquals(720, height)
+        } finally {
+            retriever.release()
+            output.delete()
+        }
+    }
+
+    @Test
+    fun exportsOneCompletePingPongCycleWithDoubleDuration() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val shapes = listOf(
+            GeoShape(
+                points = listOf(0f, 0f, 120f, 0f, 120f, 80f, 0f, 80f),
+                shapeType = ShapeType.POLYGON,
+                color = 0xFF2E7D6E.toInt(),
+                fill = true
+            )
+        )
+        val plan = RevealPlan.build(shapes, 0xFFF7F5F0.toInt())
+        assertNotNull(plan)
+        val output = File(context.cacheDir, "animation-export-pingpong-test.mp4")
+        if (output.exists()) output.delete()
+        val result = runBlocking {
+            AnimationVideoExporter.encode(
+                plan = plan!!,
+                durationMs = 500L,
+                outputFile = output,
+                loopMode = AnimationLoopMode.PING_PONG
+            )
+        }
+        assertTrue(result.exists() && result.length() > 1000)
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(output.absolutePath)
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+            assertNotNull(duration)
+            assertTrue("Expected one 1000ms cycle, got $duration", duration!! in 850L..1150L)
         } finally {
             retriever.release()
             output.delete()

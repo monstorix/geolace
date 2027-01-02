@@ -138,6 +138,28 @@ class RevealBitmapRendererTest {
     }
 
     @Test
+    fun erasePhaseStartMatchesStaticFinalFrameAndEndIsBackground() {
+        val plan = RevealPlan.build(shapes, background)!!
+        val bounds = GeoMath.bounds(shapes)!!
+        val size = AnimationVideoConfig.sizeFor(bounds)
+        val renderer = RevealFrameRenderer(plan, size.width, size.height)
+        val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        renderer.render(bitmap, 0f, RevealPhase.ERASE)
+        val fit = GeoMath.fitCamera(bounds, size.width.toFloat() / size.height)
+        val expected = ShapeRenderer.drawBitmap(
+            shapes, background, size.width, size.height,
+            fit.first, fit.second, fit.third, 1.2f
+        )
+        assertTrue(bitmap.sameAs(expected))
+        renderer.render(bitmap, 1f, RevealPhase.ERASE)
+        val pixels = IntArray(size.width * size.height)
+        bitmap.getPixels(pixels, 0, size.width, 0, 0, size.width, size.height)
+        assertTrue(pixels.all { it == background })
+        bitmap.recycle()
+        expected.recycle()
+    }
+
+    @Test
     fun customBackgroundOverridesPlanBackground() {
         val plan = RevealPlan.build(shapes, background)!!
         val bounds = GeoMath.bounds(shapes)!!

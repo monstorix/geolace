@@ -47,6 +47,19 @@ enum class AnimationAspect(val key: String, val aspect: Float?) {
     }
 }
 
+/** How the preview loops and how one complete exported cycle is composed. */
+enum class AnimationLoopMode(val key: String) {
+    NONE("none"),
+    FORWARD("forward"),
+    PING_PONG("ping_pong"),
+    FORWARD_ERASE("forward_erase");
+
+    companion object {
+        fun fromKey(key: String?): AnimationLoopMode =
+            entries.firstOrNull { it.key == key } ?: NONE
+    }
+}
+
 /** Export resolution preset (short side and long-side cap). */
 enum class AnimationVideoQuality(val key: String, val shortSide: Int, val maxLongSide: Int) {
     HD_720("720p", 720, 1280),

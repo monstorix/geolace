@@ -179,31 +179,77 @@ class RevealPlan private constructor(
                 else -> {
                     val raw = ((p - window.start) / (window.end - window.start))
                         .coerceIn(0f, 1f)
-                    val eased = when (tempo) {
-                        AnimationTempo.GENTLE -> easeInOutCubic(raw)
-                        AnimationTempo.STANDARD -> easeOutCubic(raw)
-                        AnimationTempo.CRISP -> easeOutQuart(raw)
-                    }
-                    val trace = if (element.totalLength <= MIN_LENGTH) {
-                        if (eased > 0f) 1f else 0f
-                    } else {
-                        (eased / TRACE_END).coerceIn(0f, 1f)
-                    }
-                    val fill = if (element.filled) {
-                        ((eased - FILL_START) / (1f - FILL_START)).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-                    RevealElementState(
-                        element = element,
-                        complete = false,
-                        traceFraction = trace,
-                        fillAlpha = fill,
-                        progress = eased
-                    )
+                    val eased = easeFor(raw)
+                    revealState(element, eased)
                 }
             }
         }
+    }
+
+    /** Samples the timeline for one phase ([RevealPhase.DRAW/REVERSE/ERASE]). */
+    fun statesAt(phase: RevealPhase, phaseProgress: Float): List<RevealElementState> = when (phase) {
+        RevealPhase.DRAW -> frameAt(phaseProgress)
+        RevealPhase.REVERSE -> frameAt(1f - phaseProgress.coerceIn(0f, 1f))
+        RevealPhase.ERASE -> eraseFrameAt(phaseProgress)
+    }
+
+    /**
+     * Forward-order erase: earlier elements disappear first while later elements
+     * stay complete. Starts identical to the final draw frame and ends as background.
+     */
+    fun eraseFrameAt(progress: Float): List<RevealElementState> {
+        val q = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+        return elements.mapIndexed { index, element ->
+            val window = windows[index]
+            when {
+                q <= window.start -> RevealElementState(
+                    element = element,
+                    complete = true,
+                    traceFraction = 1f,
+                    fillAlpha = if (element.filled) 1f else 0f,
+                    progress = 1f
+                )
+                q >= window.end -> RevealElementState(
+                    element = element,
+                    complete = false,
+                    traceFraction = 0f,
+                    fillAlpha = 0f,
+                    progress = 0f
+                )
+                else -> {
+                    val raw = ((q - window.start) / (window.end - window.start))
+                        .coerceIn(0f, 1f)
+                    val remaining = 1f - easeFor(raw)
+                    revealState(element, remaining)
+                }
+            }
+        }
+    }
+
+    private fun revealState(element: RevealElement, eased: Float): RevealElementState {
+        val trace = if (element.totalLength <= MIN_LENGTH) {
+            if (eased > 0f) 1f else 0f
+        } else {
+            (eased / TRACE_END).coerceIn(0f, 1f)
+        }
+        val fill = if (element.filled) {
+            ((eased - FILL_START) / (1f - FILL_START)).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        return RevealElementState(
+            element = element,
+            complete = false,
+            traceFraction = trace,
+            fillAlpha = fill,
+            progress = eased
+        )
+    }
+
+    private fun easeFor(raw: Float): Float = when (tempo) {
+        AnimationTempo.GENTLE -> easeInOutCubic(raw)
+        AnimationTempo.STANDARD -> easeOutCubic(raw)
+        AnimationTempo.CRISP -> easeOutQuart(raw)
     }
 
     companion object {

@@ -30,6 +30,7 @@ object AnimationVideoExporter {
         aspect: AnimationAspect = AnimationAspect.ORIGINAL,
         quality: AnimationVideoQuality = AnimationVideoQuality.HD_720,
         frameRate: AnimationFrameRate = AnimationFrameRate.FPS_30,
+        loopMode: AnimationLoopMode = AnimationLoopMode.NONE,
         backgroundColor: Int = plan.bgColor,
         onProgress: (doneFrames: Int, totalFrames: Int) -> Unit = { _, _ -> }
     ): File = withContext(Dispatchers.Default) {
@@ -38,7 +39,8 @@ object AnimationVideoExporter {
         val width = size.width
         val height = size.height
         val fps = frameRate.fps
-        val totalFrames = AnimationVideoConfig.frameCount(durationMs, fps)
+        val cycle = RevealCycle(durationMs, loopMode)
+        val totalFrames = AnimationVideoConfig.frameCount(cycle.totalDurationMs, fps)
         val frameRenderer = RevealFrameRenderer(
             plan = plan,
             width = width,
@@ -92,10 +94,14 @@ object AnimationVideoExporter {
                         if (frameIndex < totalFrames) {
                             val image = encoder.getInputImage(inputIndex)
                                 ?: error("Encoder input image unavailable")
-                            frameRenderer.render(
-                                bitmap,
-                                AnimationVideoConfig.progressAt(frameIndex, totalFrames)
-                            )
+                            val elapsedMs = if (totalFrames <= 1) {
+                                cycle.totalDurationMs
+                            } else {
+                                (frameIndex.toLong() * cycle.totalDurationMs /
+                                    (totalFrames - 1).toLong())
+                            }
+                            val sample = cycle.sampleAt(elapsedMs)
+                            frameRenderer.render(bitmap, sample.progress, sample.phase)
                             bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
                             fillYuv420(image, pixels, width, height)
                             val presentationUs = frameIndex * 1_000_000L / fps

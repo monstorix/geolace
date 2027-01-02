@@ -379,7 +379,12 @@
     <string name="animation_frame_rate_label">Frame rate</string>
     <string name="animation_fps_30">30 fps</string>
     <string name="animation_fps_60">60 fps</string>
-    <string name="animation_loop_label">Loop preview</string>
+    <string name="animation_loop_label">Loop</string>
 
     <string name="animation_copy_transition_label">Animate transform copy</string>
+
+    <string name="animation_loop_none">No loop</string>
+    <string name="animation_loop_forward">Forward loop</string>
+    <string name="animation_loop_ping_pong">Back &amp; forth</string>
+    <string name="animation_loop_forward_erase">Draw &amp; erase</string>
 </resources>

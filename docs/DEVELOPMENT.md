@@ -35,31 +35,32 @@ APK with:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`./gradlew :app:testDebugUnitTest` runs **127 tests**:
+`./gradlew :app:testDebugUnitTest` runs **132 tests**:
 
 - JVM: `GmmCodecTest` (10), `GeoMathTest` (11), `ShapeBuilderTest` (8),
   `SvgExporterTest` (5), `InkRendererTest` (6), `InkRulesTest` (4),
   `EditorControllerTest` (16), `HomeScreenLogicTest` (2),
-  `RevealPlanTest` (10), `AnimationVideoConfigTest` (6)
+  `RevealPlanTest` (11), `RevealCycleTest` (3), `AnimationVideoConfigTest` (6)
 - Robolectric/Compose: `PngExporterTest` (4), `DrawingRepositoryTest` (9),
   `PalettesTest` (5), `CanvasContrastTest` (2), `AppSettingsTest` (2),
   `SystemBarAppearanceTest` (1), `ThemeContrastTest` (2),
-  `RevealBitmapRendererTest` (5), `MainActivitySmokeTest` (15),
+  `RevealBitmapRendererTest` (6), `MainActivitySmokeTest` (15),
   `UiRegressionTest` (4)
 
 The debug build adds `kotlinx-coroutines-test:1.7.3` so the app and test APKs
-resolve the same `CoroutineExceptionHandler` service provider. The 21 device
+resolve the same `CoroutineExceptionHandler` service provider. The 22 device
 tests in `app/src/androidTest/java/io/github/monstorix/geolace/` — eighteen
-gesture tests in `EditorGestureTest.kt` and three exporter checks in
+gesture tests in `EditorGestureTest.kt` and four exporter checks in
 `AnimationVideoExporterInstrumentedTest.kt` — run with
 `./gradlew :app:connectedDebugAndroidTest`. Keep the device awake
 while running instrumentation tests; a sleeping screen pauses the activity
 and can produce Compose "no compose hierarchies" failures.
 
-The unit and Robolectric suites pass (127 tests). All 21 instrumentation tests
+The unit and Robolectric suites pass (132 tests). All 22 instrumentation tests
 passed on a connected 1440×3200 Android 17 device on 2027-01-03 after the
-complete Stage C animation options (playback order, tempo, frame, background,
-720p/1080p, 30/60 fps, loop preview and animated transform-copy transitions). Bright and
+complete Stage C animation options (order, tempo, frame, background,
+720p/1080p, 30/60 fps, loop styles and animated transform-copy transitions,
+including one-cycle ping-pong export). Bright and
 dark canvas screenshots verified the adaptive status/navigation bar icons in
 the sample viewer, hidden-toolbar mode
 and camera mode. A manual full-matrix check across every theme and one-handed
@@ -106,6 +107,7 @@ app/src/main/java/io/github/monstorix/geolace/
   animation/RevealPlan.kt    # pure timeline/contour planning for animation preview
   animation/AnimationOptions.kt # order/aspect preset enums
   animation/AnimationVideoConfig.kt # size/frame-count math for MP4 export
+  animation/RevealCycle.kt   # one complete loop cycle: draw/reverse/erase phases
   animation/RevealComposeRenderer.kt # Compose renderer for reveal frames
   animation/RevealBitmapRenderer.kt # Android Canvas frame renderer for export
   animation/AnimationVideoExporter.kt # MediaCodec + MediaMuxer silent H.264 MP4

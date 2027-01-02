@@ -23,7 +23,8 @@ import io.github.monstorix.geolace.render.drawPreparedShape
 fun DrawScope.drawRevealFrame(
     plan: RevealPlan,
     progress: Float,
-    prepared: List<ComposeScene.PreparedShape>
+    prepared: List<ComposeScene.PreparedShape>,
+    phase: RevealPhase = RevealPhase.DRAW
 ) {
     val bounds = plan.bounds ?: return
     if (size.width <= 0f || size.height <= 0f) return
@@ -31,7 +32,7 @@ fun DrawScope.drawRevealFrame(
     val fit = GeoMath.fitCamera(bounds, aspect)
     val pixelsPerWorld = size.height / (2f * fit.third)
     if (!pixelsPerWorld.isFinite() || pixelsPerWorld <= 0f) return
-    val states = plan.frameAt(progress)
+    val states = plan.statesAt(phase, progress)
     translate(left = size.width / 2f, top = size.height / 2f) {
         scale(scaleX = pixelsPerWorld, scaleY = -pixelsPerWorld, pivot = androidx.compose.ui.geometry.Offset.Zero) {
             translate(left = -fit.first, top = -fit.second) {

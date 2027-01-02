@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.animation.AnimationAspect
 import io.github.monstorix.geolace.animation.AnimationBackground
 import io.github.monstorix.geolace.animation.AnimationFrameRate
+import io.github.monstorix.geolace.animation.AnimationLoopMode
 import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.animation.AnimationTempo
 import io.github.monstorix.geolace.animation.AnimationVideoQuality
@@ -36,7 +37,7 @@ class AppSettingsTest {
         assertEquals(3f, initial.animationDurationSeconds, 0.01f)
         assertEquals(AnimationOrder.SEQUENTIAL, initial.animationOrder)
         assertEquals(AnimationTempo.STANDARD, initial.animationTempo)
-        assertFalse(initial.animationLoop)
+        assertEquals(AnimationLoopMode.NONE, initial.animationLoopMode)
         assertFalse(initial.animationCopyTransition)
         assertEquals(AnimationAspect.ORIGINAL, initial.animationAspect)
         assertEquals(AnimationBackground.ORIGINAL, initial.animationBackground)
@@ -54,7 +55,7 @@ class AppSettingsTest {
             animationDurationSeconds = 5.5f,
             animationOrder = AnimationOrder.SIMULTANEOUS,
             animationTempo = AnimationTempo.CRISP,
-            animationLoop = true,
+            animationLoopMode = AnimationLoopMode.PING_PONG,
             animationCopyTransition = true,
             animationAspect = AnimationAspect.SQUARE,
             animationBackground = AnimationBackground.APP,

@@ -171,6 +171,28 @@ class RevealPlanTest {
     }
 
     @Test
+    fun eraseFrameRunsForwardOrderAndEndsAsBackground() {
+        val plan = RevealPlan.build(
+            listOf(polygon(), polygon(listOf(0f, 50f, 20f, 50f, 20f, 70f))),
+            0xFFFFFFFF.toInt()
+        )!!
+        val start = plan.eraseFrameAt(0f)
+        assertTrue(start.all { it.complete })
+        val mid = plan.eraseFrameAt(0.5f)
+        assertFalse(mid[0].complete)
+        assertFalse(mid[1].complete)
+        val late = plan.eraseFrameAt(0.75f)
+        assertEquals(0f, late[0].traceFraction, 0.001f)
+        assertEquals(0f, late[0].fillAlpha, 0.001f)
+        assertTrue(late[1].traceFraction > 0f)
+        val end = plan.eraseFrameAt(1f)
+        assertTrue(end.all { !it.complete && it.traceFraction == 0f && it.fillAlpha == 0f })
+        val reverse = plan.statesAt(RevealPhase.REVERSE, 0.25f)
+        val direct = plan.frameAt(0.75f)
+        assertEquals(direct.map { it.traceFraction }, reverse.map { it.traceFraction })
+    }
+
+    @Test
     fun closedPolygonContourHasPerimeterLengthAndSlicesMonotonically() {
         val plan = RevealPlan.build(listOf(polygon()), 0xFFFFFFFF.toInt())!!
         val contour = plan.elements.single().contours.single()

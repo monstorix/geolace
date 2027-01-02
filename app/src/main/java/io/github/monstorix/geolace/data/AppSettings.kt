@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.monstorix.geolace.animation.AnimationAspect
 import io.github.monstorix.geolace.animation.AnimationBackground
 import io.github.monstorix.geolace.animation.AnimationFrameRate
+import io.github.monstorix.geolace.animation.AnimationLoopMode
 import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.animation.AnimationTempo
 import io.github.monstorix.geolace.animation.AnimationVideoQuality
@@ -60,7 +61,7 @@ data class AppSettings(
     val animationDurationSeconds: Float = DEFAULT_ANIMATION_DURATION_SECONDS,
     val animationOrder: AnimationOrder = AnimationOrder.SEQUENTIAL,
     val animationTempo: AnimationTempo = AnimationTempo.STANDARD,
-    val animationLoop: Boolean = false,
+    val animationLoopMode: AnimationLoopMode = AnimationLoopMode.NONE,
     val animationCopyTransition: Boolean = false,
     val animationAspect: AnimationAspect = AnimationAspect.ORIGINAL,
     val animationBackground: AnimationBackground = AnimationBackground.ORIGINAL,
@@ -87,7 +88,13 @@ class SettingsStore(context: Context) {
         ),
         animationOrder = AnimationOrder.fromKey(prefs.getString(KEY_ANIMATION_ORDER, null)),
         animationTempo = AnimationTempo.fromKey(prefs.getString(KEY_ANIMATION_TEMPO, null)),
-        animationLoop = prefs.getBoolean(KEY_ANIMATION_LOOP, false),
+        animationLoopMode = prefs.getString(KEY_ANIMATION_LOOP_MODE, null)
+            ?.let { stored -> AnimationLoopMode.entries.firstOrNull { it.key == stored } }
+            ?: if (prefs.getBoolean(KEY_ANIMATION_LOOP, false)) {
+                AnimationLoopMode.FORWARD
+            } else {
+                AnimationLoopMode.NONE
+            },
         animationCopyTransition = prefs.getBoolean(KEY_ANIMATION_COPY_TRANSITION, false),
         animationAspect = AnimationAspect.fromKey(prefs.getString(KEY_ANIMATION_ASPECT, null)),
         animationBackground = AnimationBackground.fromKey(prefs.getString(KEY_ANIMATION_BACKGROUND, null)),
@@ -110,7 +117,8 @@ class SettingsStore(context: Context) {
             )
             .putString(KEY_ANIMATION_ORDER, settings.animationOrder.key)
             .putString(KEY_ANIMATION_TEMPO, settings.animationTempo.key)
-            .putBoolean(KEY_ANIMATION_LOOP, settings.animationLoop)
+            .putString(KEY_ANIMATION_LOOP_MODE, settings.animationLoopMode.key)
+            .remove(KEY_ANIMATION_LOOP)
             .putBoolean(KEY_ANIMATION_COPY_TRANSITION, settings.animationCopyTransition)
             .putString(KEY_ANIMATION_ASPECT, settings.animationAspect.key)
             .putString(KEY_ANIMATION_BACKGROUND, settings.animationBackground.key)
@@ -131,6 +139,7 @@ class SettingsStore(context: Context) {
         const val KEY_ANIMATION_ORDER = "animation_order"
         const val KEY_ANIMATION_TEMPO = "animation_tempo"
         const val KEY_ANIMATION_LOOP = "animation_loop"
+        const val KEY_ANIMATION_LOOP_MODE = "animation_loop_mode"
         const val KEY_ANIMATION_COPY_TRANSITION = "animation_copy_transition"
         const val KEY_ANIMATION_ASPECT = "animation_aspect"
         const val KEY_ANIMATION_BACKGROUND = "animation_background"

@@ -39,12 +39,12 @@ class RevealFrameRenderer(
             0f
         }
 
-    fun render(bitmap: Bitmap, progress: Float) {
+    fun render(bitmap: Bitmap, progress: Float, phase: RevealPhase = RevealPhase.DRAW) {
         val canvas = Canvas(bitmap)
-        draw(canvas, progress)
+        draw(canvas, progress, phase)
     }
 
-    fun draw(canvas: Canvas, progress: Float) {
+    fun draw(canvas: Canvas, progress: Float, phase: RevealPhase = RevealPhase.DRAW) {
         canvas.drawColor(backgroundColor)
         val camera = fit ?: return
         if (width <= 0 || height <= 0 || scale <= 0f) return
@@ -52,7 +52,7 @@ class RevealFrameRenderer(
         canvas.translate(width / 2f, height / 2f)
         canvas.scale(scale, -scale)
         canvas.translate(-camera.first, -camera.second)
-        val states = plan.frameAt(progress)
+        val states = plan.statesAt(phase, progress)
         states.forEachIndexed { index, state ->
             val path = preparedPaths.getOrNull(index) ?: return@forEachIndexed
             if (state.complete) {

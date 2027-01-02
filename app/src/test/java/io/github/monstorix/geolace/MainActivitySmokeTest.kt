@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.monstorix.geolace.animation.AnimationAspect
 import io.github.monstorix.geolace.animation.AnimationBackground
 import io.github.monstorix.geolace.animation.AnimationFrameRate
+import io.github.monstorix.geolace.animation.AnimationLoopMode
 import io.github.monstorix.geolace.animation.AnimationOrder
 import io.github.monstorix.geolace.animation.AnimationTempo
 import io.github.monstorix.geolace.animation.AnimationVideoQuality
@@ -476,7 +477,7 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithText(s(R.string.animation_background_app)).performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.animation_quality_1080p)).performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.animation_fps_60)).performScrollTo().performClick()
-        composeRule.onNodeWithText(s(R.string.animation_loop_label)).performScrollTo().performClick()
+        composeRule.onNodeWithText(s(R.string.animation_loop_ping_pong)).performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.animation_copy_transition_label)).performScrollTo().performClick()
         composeRule.onNodeWithText(s(R.string.animation_options_done)).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
@@ -490,7 +491,7 @@ class MainActivitySmokeTest {
         val savedSettings = SettingsStore(composeRule.activity).load()
         assertEquals(AnimationOrder.SIMULTANEOUS, savedSettings.animationOrder)
         assertEquals(AnimationTempo.CRISP, savedSettings.animationTempo)
-        assertTrue(savedSettings.animationLoop)
+        assertEquals(AnimationLoopMode.PING_PONG, savedSettings.animationLoopMode)
         assertTrue(savedSettings.animationCopyTransition)
         assertEquals(AnimationAspect.SQUARE, savedSettings.animationAspect)
         assertEquals(AnimationBackground.APP, savedSettings.animationBackground)

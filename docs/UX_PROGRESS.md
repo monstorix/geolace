@@ -322,6 +322,17 @@
 - 验证：`RevealPlanTest` 新增节奏/Generator 过渡（共 10 项）；`AnimationVideoConfigTest` 新增画质（共 6 项）；`RevealBitmapRendererTest` 新增自定义背景与 Generator 过渡末帧一致性（共 5 项）；`AppSettingsTest` 覆盖全部新字段；`MainActivitySmokeTest` 在预览选项对话框切换全部预设并断言持久化、提示文案与方形画布；设备 `AnimationVideoExporterInstrumentedTest` 新增 1080×1080 / 60fps / 自定义背景用例（首帧背景像素按 H.264 有损容差校验）。本机 **127 项**、设备 **21 项** 全部通过。
 - 未实现并说明：GIF/WebP 动图（避免引入编码依赖与体积失控，MP4 为唯一视频格式）；专业时间线/关键帧/音频/相机轨迹仍不做。`
 
+**循环形式与完整循环导出（2027-01-03）**
+
+- 新增 `animation/RevealCycle.kt`：将一次播放拆为相位列表（DRAW / REVERSE / ERASE），把循环枚举变为 `AnimationLoopMode`：
+  - `NONE`：不循环，预览一次后停留重播入口，导出单次正放。
+  - `FORWARD`：预览反复正放；导出一组单次正放。
+  - `PING_PONG`：预览正放后倒放交替；导出一组“正放 + 倒放”（2× 单次时长）。
+  - `FORWARD_ERASE`：预览正放后按正序擦除再重播；导出一组“正放 + 正序擦除”（2× 单次时长）。`RevealPlan.eraseFrameAt` 让先画的元素先隐藏/缩回，未轮到或已擦除的元素保持完整或空白，切换相位时与正放末帧/首帧无缝衔接。
+- 预览以 `Animatable` 在整个循环周期（单相位或双相位总时长）上线性推进，再通过 `RevealCycle.sampleAt` 映射为相位与相位内进度；预览和导出共用 `RevealPhase` 渲染（Compose/Android/导出器）。
+- 设置迁移：`animationLoop` 布尔值替换为 `animationLoopMode`（保留旧布尔键读取：true→FORWARD，false→NONE）；选项对话框增加“循环”四选一 FilterChip，移除原“循环预览” Switch，对话框高度按屏幕 72% 自适应（最高约 680dp），手机竖屏可完整显示全部选项。
+- 验证：`RevealCycleTest`（3 项）覆盖相位、边界、循环包裹与双倍周期；`RevealPlanTest` 覆盖正序擦除顺序与相位映射；`RevealBitmapRendererTest` 验证 ERASE 起点等于静态末帧、终点只剩背景；设备导出测试新增 ping-pong 单循环时长（500ms pass → 约 1000ms 视频）。本机全套 **132 项**、设备 **22 项**（18 手势 + 4 导出）全部通过。GIF/WebP 动图仍未实现（避免引入编码依赖），MP4 单循环导出已覆盖“完整一组循环视频”的诉求，后续可把 `RevealCycle` 帧序列接入 GIF 编码器而不改动画核心。
+
 ## 参考文件
 
 - `ui/EditorScreen.kt`：编辑器画布、底栏、上下文操作、内联面板、调色板

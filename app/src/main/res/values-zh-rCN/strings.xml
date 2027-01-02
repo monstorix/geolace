@@ -370,7 +370,12 @@
     <string name="animation_frame_rate_label">帧率</string>
     <string name="animation_fps_30">30 fps</string>
     <string name="animation_fps_60">60 fps</string>
-    <string name="animation_loop_label">循环预览</string>
+    <string name="animation_loop_label">循环</string>
 
     <string name="animation_copy_transition_label">变换副本过渡</string>
+
+    <string name="animation_loop_none">不循环</string>
+    <string name="animation_loop_forward">正放循环</string>
+    <string name="animation_loop_ping_pong">正倒放循环</string>
+    <string name="animation_loop_forward_erase">正放擦除循环</string>
 </resources>
